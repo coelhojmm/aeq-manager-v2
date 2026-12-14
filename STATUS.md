@@ -14,13 +14,13 @@ Actualizado: 2026-12-14
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
 - Não submissões ficam fora do denominador do relatório mensal (decisão de 24/11/2026).
 - 2026-12-14 — Resultados educativos ficam fora do denominador mensal.
+- 2026-12-14 — UK NEQAS é o 2.º organizador (fatia 3).
 - 2026-12-14 — Frontend em React + TypeScript (escolha de José Coelho).
 
 ## Por decidir (bloqueiam partes específicas)
 - Denominador mensal: incluir resultados não avaliados pelo organizador?
 - Taxa de não submissão: fórmula proposta = não submetidas / (tratadas + não submetidas).
 - Subcategorias de nível 2 da taxonomia de falhas (proposta em `taxonomy.py`).
-- Confirmar UK NEQAS como 2.º organizador.
 
 ## Próximos passos
 1. Serviço de importação (via única de escrita): idempotência por hash, reimportação, correcção
