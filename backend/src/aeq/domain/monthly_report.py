@@ -4,10 +4,10 @@
 
 Regras aprovadas pelo responsável científico:
   * não submissões ficam FORA do denominador e têm taxa própria;
+  * resultados educativos ficam FORA do denominador (decisão de 14/12/2026);
   * denominador 0 ⇒ "não aplicável" (``None``), nunca 0 %.
 
-Regras AINDA NÃO DECIDIDAS (por isso são parâmetros obrigatórios, sem valor por defeito):
-  * incluir resultados educativos no denominador?
+Regra AINDA NÃO DECIDIDA (por isso é parâmetro obrigatório, sem valor por defeito):
   * incluir resultados não avaliados pelo organizador no denominador?
 Reavaliações: conta-se uma resposta uma única vez (grão = resposta), com a avaliação vigente.
 Taxa de não submissão: PROPOSTA = não submetidas / (tratadas + não submetidas); a validar.
@@ -44,8 +44,8 @@ class Response:
 
 @dataclass(frozen=True, slots=True)
 class DenominatorPolicy:
-    include_educational: bool
     include_not_evaluated: bool
+    include_educational: bool = False  # decidido: educativos fora (14/12/2026)
 
 
 @dataclass(frozen=True, slots=True)

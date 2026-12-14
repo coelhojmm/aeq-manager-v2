@@ -113,7 +113,7 @@ def test_indeterminada_nao_e_analitica() -> None:
 
 # --- Relatório mensal ---------------------------------------------------------------------
 
-POLICY = DenominatorPolicy(include_educational=False, include_not_evaluated=False)
+POLICY = DenominatorPolicy(include_not_evaluated=False)
 
 
 def r(
@@ -157,7 +157,7 @@ def test_grao_duplicado_e_recusado() -> None:
         compute_monthly([r("1", ResponseStatus.SUBMITTED_EVALUATED)] * 2, POLICY)
 
 
-def test_politica_educativos_e_explicita() -> None:
+def test_educativos_fora_por_defeito() -> None:
     rows = [r("1", ResponseStatus.EDUCATIONAL), r("2", ResponseStatus.SUBMITTED_EVALUATED)]
     assert compute_monthly(rows, POLICY).responses_handled == 1
     incl = DenominatorPolicy(include_educational=True, include_not_evaluated=False)
