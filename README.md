@@ -3,7 +3,14 @@
 Aplicação de gestão da Avaliação Externa da Qualidade (AEQ) de um laboratório clínico:
 receção de relatórios dos organizadores, extração, validação, avaliação, casos/CAPA e relatório mensal.
 
-Estado actual: **fatia 0 — núcleo científico** (ver `STATUS.md`). Ainda não há base de dados, API nem interface.
+Estado actual: **fatia 0 — núcleo científico e esquema da base** (ver `STATUS.md`). Ainda não há API nem interface.
+
+## Base de dados local (opcional)
+
+1. Copiar `.env.example` para `.env` e escolher uma password local.
+2. `docker compose up -d db`
+3. `set -a; source .env; set +a; uv run alembic upgrade head`
+4. Para os testes de integração: `AEQ_TEST_ADMIN_URL=postgresql://aeq:<password>@localhost:5432/postgres uv run pytest`
 
 ## Correr os testes (passo a passo)
 

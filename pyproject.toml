@@ -3,7 +3,11 @@ name = "aeq-manager"
 version = "2.0.0a0"
 description = "AEQ Manager 2.0 — gestão da Avaliação Externa da Qualidade em laboratório clínico"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "alembic>=1.14",
+    "psycopg[binary]>=3.2",
+    "sqlalchemy>=2.0",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "mypy>=1.13"]

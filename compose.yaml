@@ -1,0 +1,17 @@
+# Ambiente de desenvolvimento local. Não usar em produção.
+# Arranque:  docker compose up -d db
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aeq
+      POSTGRES_PASSWORD: ${AEQ_DB_PASSWORD:?defina AEQ_DB_PASSWORD no ficheiro .env}
+      POSTGRES_DB: aeq
+    ports: ["127.0.0.1:5432:5432"]   # só acessível no próprio computador
+    volumes: [aeq_db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "aeq"]
+      interval: 5s
+      retries: 10
+volumes:
+  aeq_db:
