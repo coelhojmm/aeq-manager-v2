@@ -5,7 +5,10 @@ description = "AEQ Manager 2.0 — gestão da Avaliação Externa da Qualidade e
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.14",
+    "openpyxl>=3.1",
+    "pdfplumber>=0.11",
     "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
     "sqlalchemy>=2.0",
 ]
 
@@ -36,3 +39,6 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 strict = true
 mypy_path = "backend/src"
 packages = ["aeq"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E501"]
