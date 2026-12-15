@@ -19,8 +19,8 @@ apenas a regra implementada e onde está no código.
 - Peer group com n < 10 → frente a todos os métodos, se esse grupo tiver n ≥ 10. BIAS% e SDI
   frente a todos são CALCULADOS pelo AEQ Manager (média e SD de «All methods»; SD censurado →
   sem SDI). Código: `aeq/domain/comparison.py`.
-- CV% de todos os métodos > 10% (Plano 4.1 b): a escolha mantém-se mas fica assinalada — a
-  confirmar se deve bloquear a avaliação estatística.
+- CV% de todos os métodos > 10% (Plano 4.1 b): a escolha mantém-se e fica assinalada para
+  revisão (decisão de José Coelho, 2026-12-15).
 - Nenhum grupo com n ≥ 10 → só o BIAS (frente ao peer) pode decidir.
 - A escolha automática poderá ser substituída manualmente, com registo de quem, quando e porquê.
 

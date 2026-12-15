@@ -6,7 +6,7 @@ Regras (Plano de AEQ do departamento, 4.1 b, e decisão do responsável de 2026-
     robustez estatística, desde que esse grupo tenha n ≥ 10;
   * o plano só admite o consenso de todos os participantes com homogeneidade entre métodos
     (CV% ≤ 10%); acima disso a escolha mantém-se mas fica ASSINALADA para revisão
-    (a confirmar pelo responsável se deve bloquear a avaliação estatística);
+    (decisão do responsável, 2026-12-15: não bloqueia);
   * nenhum grupo com n ≥ 10 → sem grupo estatisticamente válido (decide só o BIAS).
 
 A escolha automática pode ser substituída manualmente; a substituição é registada (quem,
