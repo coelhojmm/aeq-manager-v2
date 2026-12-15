@@ -1,0 +1,405 @@
+"""Aplicação FastAPI.
+
+Arranque em desenvolvimento:
+
+    AEQ_DATABASE_URL=postgresql://... AEQ_AUTH_MODE=dev \\
+        uv run uvicorn aeq.api.app:app --reload
+
+Documentação interactiva em /docs (OpenAPI; serve também para gerar os tipos do frontend).
+
+Regras:
+* Números decimais saem SEMPRE como texto (``"5.30"``), nunca como float — o frontend
+  formata, mas não perde casas decimais nem introduz erros de arredondamento (invariante I7).
+* Literais do relatório (``metrics_literal``) saem tal como foram extraídos.
+* A escrita passa exclusivamente pelos serviços (``aeq.services``), que fazem auditoria.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Any
+
+import psycopg
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
+from psycopg.rows import dict_row
+from pydantic import BaseModel, Field
+
+from aeq.api.deps import Conn, User
+from aeq.services import records
+
+app = FastAPI(
+    title="AEQ Manager 2.0",
+    version="2.0.0a0",
+    description="Gestão da Avaliação Externa da Qualidade — API interna.",
+)
+
+
+@app.exception_handler(records.RecordError)
+async def _record_error(_: Request, exc: records.RecordError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(psycopg.errors.InsufficientPrivilege)
+async def _immutable(_: Request, exc: psycopg.errors.InsufficientPrivilege) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc).splitlines()[0]})
+
+
+# ---------------------------------------------------------------------------------------------
+# Utilitários
+# ---------------------------------------------------------------------------------------------
+def _plain(value: Any) -> Any:
+    """Decimal → texto (I7), recursivamente."""
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, Mapping):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_plain(v) for v in value]
+    return value
+
+
+def _rows(conn: psycopg.Connection[Any], sql: str, params: Sequence[Any] = ()) -> list[Any]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, params)
+        return [_plain(r) for r in cur.fetchall()]
+
+
+def _one(conn: psycopg.Connection[Any], sql: str, params: Sequence[Any], what: str) -> Any:
+    rows = _rows(conn, sql, params)
+    if not rows:
+        raise HTTPException(404, f"{what} não encontrado")
+    return rows[0]
+
+
+# Linha de resultado com decisão vigente, valores do grupo e nome do analito.
+RESULT_SELECT = """
+SELECT d.result_key_id, s.code AS scheme_code, s.name AS scheme_name, d.round_label,
+       d.sample_label, d.analyte_code, a.name AS analyte_name, d.status, d.value_kind,
+       d.operator, d.value_numeric, d.qualitative, d.unit, d.target_numeric, d.target_type,
+       d.version_no, d.outcome, d.justification, d.decision_group, d.comparison_reason,
+       d.comparison_flags, d.group_n, d.bias_pct, d.bias_origin, d.sdi, d.sdi_origin,
+       d.eta_pct, d.eta_source, d.sdi_limit, d.decided_at,
+       r.metrics_literal, r.result_literal, r.target_literal, r.page AS source_page,
+       (SELECT count(*) FROM v_result_comment_current c
+         WHERE c.result_key_id = d.result_key_id) AS comment_count,
+       (SELECT count(*) FROM case_result cr
+         WHERE cr.result_key_id = d.result_key_id) AS case_count
+FROM v_decision_current d
+JOIN scheme s ON s.id = d.scheme_id
+JOIN analyte a ON a.code = d.analyte_code
+JOIN raw_result r ON r.id = d.raw_result_id
+"""
+
+
+# ---------------------------------------------------------------------------------------------
+# Leitura
+# ---------------------------------------------------------------------------------------------
+@app.get("/api/saude")
+def health() -> dict[str, str]:
+    return {"estado": "ok"}
+
+
+@app.get("/api/utilizador")
+def whoami(user: User) -> dict[str, str]:
+    return {"utilizador": user}
+
+
+@app.get("/api/programas")
+def schemes(conn: Conn, _: User) -> list[Any]:
+    return _rows(
+        conn,
+        "SELECT s.id, s.code, s.name, p.code AS provider, "
+        "count(DISTINCT rk.round_label) AS rounds, count(rk.id) AS results "
+        "FROM scheme s JOIN provider p ON p.id = s.provider_id "
+        "LEFT JOIN result_key rk ON rk.scheme_id = s.id "
+        "GROUP BY s.id, p.code ORDER BY s.code",
+    )
+
+
+@app.get("/api/resumo")
+def summary(conn: Conn, _: User, programa: str | None = None) -> dict[str, Any]:
+    """Contagens por decisão (grão: 1 resultado vigente) e por grupo de comparação."""
+    where, params = ("WHERE s.code = %s", [programa]) if programa else ("", [])
+    base = "FROM v_decision_current d JOIN scheme s ON s.id = d.scheme_id " + where
+    return {
+        "por_decisao": _rows(
+            conn, f"SELECT d.outcome, count(*) AS n {base} GROUP BY 1 ORDER BY 1", params
+        ),
+        "por_grupo": _rows(
+            conn,
+            f"SELECT d.decision_group, count(*) AS n {base} GROUP BY 1 ORDER BY 1",
+            params,
+        ),
+        "pendentes": len(records.pending_classification(conn)),
+    }
+
+
+@app.get("/api/resultados")
+def results(
+    conn: Conn,
+    _: User,
+    programa: str | None = None,
+    ronda: str | None = None,
+    analito: int | None = None,
+    decisao: Annotated[list[str] | None, Query()] = None,
+) -> list[Any]:
+    filters: list[str] = []
+    params: list[Any] = []
+    for column, value in (
+        ("s.code", programa),
+        ("d.round_label", ronda),
+        ("d.analyte_code", analito),
+    ):
+        if value is not None:
+            filters.append(f"{column} = %s")
+            params.append(value)
+    if decisao:
+        filters.append("d.outcome = ANY(%s)")
+        params.append(decisao)
+    where = ("WHERE " + " AND ".join(filters)) if filters else ""
+    return _rows(
+        conn,
+        f"{RESULT_SELECT} {where} ORDER BY s.code, d.round_label, a.name, d.sample_label",
+        params,
+    )
+
+
+@app.get("/api/resultados/{result_key_id}")
+def result_detail(conn: Conn, _: User, result_key_id: int) -> dict[str, Any]:
+    """Resultado vigente + histórico de versões e decisões + comentários + casos ligados."""
+    row = _one(conn, f"{RESULT_SELECT} WHERE d.result_key_id = %s", (result_key_id,), "Resultado")
+    row["versoes"] = _rows(
+        conn,
+        "SELECT rv.id, rv.version_no, rv.value_numeric, rv.target_numeric, rv.is_current, "
+        "rv.created_at, rv.created_by, ce.kind AS correction_kind, ce.reason AS correction_reason "
+        "FROM result_version rv LEFT JOIN correction_event ce ON ce.to_version_id = rv.id "
+        "WHERE rv.result_key_id = %s ORDER BY rv.version_no",
+        (result_key_id,),
+    )
+    row["decisoes"] = _rows(
+        conn,
+        "SELECT d.id, rv.version_no, d.outcome, d.justification, d.eta_pct, d.sdi_limit, "
+        "d.comparison_group, d.is_current, d.created_at, d.created_by, "
+        "c.file_name AS criteria_file, e.file_name AS eta_file "
+        "FROM decision d JOIN result_version rv ON rv.id = d.result_version_id "
+        "JOIN reference_table_version c ON c.id = d.criteria_table_id "
+        "JOIN reference_table_version e ON e.id = d.eta_table_id "
+        "WHERE rv.result_key_id = %s ORDER BY d.id",
+        (result_key_id,),
+    )
+    row["comentarios"] = _rows(
+        conn,
+        "SELECT c.id, c.text, c.author, c.created_at, c.supersedes_id, "
+        "NOT EXISTS (SELECT 1 FROM result_comment n WHERE n.supersedes_id = c.id) AS is_current "
+        "FROM result_comment c WHERE c.result_key_id = %s ORDER BY c.id",
+        (result_key_id,),
+    )
+    row["casos"] = _rows(
+        conn,
+        "SELECT ic.id, ic.status, ic.category, ic.subcategory, ic.opened_at "
+        "FROM case_result cr JOIN investigation_case ic ON ic.id = cr.case_id "
+        "WHERE cr.result_key_id = %s ORDER BY ic.id",
+        (result_key_id,),
+    )
+    return dict(row)
+
+
+@app.get("/api/analitos/{analyte_code}/serie")
+def analyte_series(
+    conn: Conn, _: User, analyte_code: int, programa: str | None = None
+) -> dict[str, Any]:
+    """Série temporal de um analito (para os gráficos de tendência e do triângulo ETa)."""
+    analyte = _one(
+        conn, "SELECT code, name FROM analyte WHERE code = %s", (analyte_code,), "Analito"
+    )
+    params: list[Any] = [analyte_code]
+    extra = ""
+    if programa:
+        extra = " AND s.code = %s"
+        params.append(programa)
+    analyte["pontos"] = _rows(
+        conn,
+        f"{RESULT_SELECT} WHERE d.analyte_code = %s{extra} ORDER BY d.round_label, d.sample_label",
+        params,
+    )
+    return dict(analyte)
+
+
+@app.get("/api/pendentes")
+def pending(conn: Conn, _: User) -> list[Any]:
+    return [_plain(p.__dict__) for p in records.pending_classification(conn)]
+
+
+@app.get("/api/ocorrencias")
+def round_events(conn: Conn, _: User, programa: str | None = None) -> list[Any]:
+    where, params = ("WHERE s.code = %s", [programa]) if programa else ("", [])
+    return _rows(
+        conn,
+        "SELECT e.*, s.code AS scheme_code FROM round_event e JOIN scheme s ON s.id = e.scheme_id "
+        f"{where} ORDER BY e.id",
+        params,
+    )
+
+
+@app.get("/api/casos")
+def cases(conn: Conn, _: User, estado: str | None = None) -> list[Any]:
+    where, params = ("WHERE ic.status = %s", [estado]) if estado else ("", [])
+    return _rows(
+        conn,
+        "SELECT ic.*, s.code AS scheme_code, "
+        "(SELECT array_agg(result_key_id ORDER BY result_key_id) FROM case_result cr "
+        " WHERE cr.case_id = ic.id) AS result_key_ids "
+        f"FROM investigation_case ic LEFT JOIN scheme s ON s.id = ic.scheme_id {where} "
+        "ORDER BY ic.id",
+        params,
+    )
+
+
+@app.get("/api/casos/{case_id}")
+def case_detail(conn: Conn, _: User, case_id: int) -> dict[str, Any]:
+    row = _one(conn, "SELECT * FROM investigation_case WHERE id = %s", (case_id,), "Caso")
+    row["resultados"] = _rows(
+        conn,
+        f"{RESULT_SELECT} WHERE d.result_key_id IN "
+        "(SELECT result_key_id FROM case_result WHERE case_id = %s)",
+        (case_id,),
+    )
+    row["accoes"] = _rows(
+        conn, "SELECT * FROM case_action WHERE case_id = %s ORDER BY id", (case_id,)
+    )
+    row["historico"] = _rows(
+        conn,
+        "SELECT at, operation, snapshot FROM case_history WHERE case_id = %s ORDER BY id",
+        (case_id,),
+    )
+    return dict(row)
+
+
+# ---------------------------------------------------------------------------------------------
+# Escrita (o autor é sempre o utilizador autenticado, nunca um campo do corpo)
+# ---------------------------------------------------------------------------------------------
+class CommentIn(BaseModel):
+    text: str = Field(min_length=3)
+    supersedes_id: int | None = None
+
+
+class RoundEventIn(BaseModel):
+    scheme_code: str
+    round_label: str
+    kind: str
+    effect: str
+    text: str = Field(min_length=5)
+    analyte_codes: list[int] | None = None
+
+
+class CaseIn(BaseModel):
+    description: str = Field(min_length=3)
+    result_key_ids: list[int] = []
+    scheme_code: str | None = None
+    round_label: str | None = None
+    category: str | None = None
+    subcategory: str | None = None
+
+
+class CaseUpdate(BaseModel):
+    status: str | None = None
+    category: str | None = None
+    subcategory: str | None = None
+    root_cause: str | None = None
+    patient_impact: str | None = None
+    owner: str | None = None
+    due_date: date | None = None
+
+
+class ActionIn(BaseModel):
+    kind: str
+    description: str = Field(min_length=3)
+    owner: str
+    due_date: date | None = None
+
+
+class ActionDone(BaseModel):
+    effective: bool | None = None
+
+
+def _scheme_id(conn: psycopg.Connection[Any], code: str) -> int:
+    return int(_one(conn, "SELECT id FROM scheme WHERE code = %s", (code,), "Programa")["id"])
+
+
+@app.post("/api/resultados/{result_key_id}/comentarios", status_code=201)
+def post_comment(conn: Conn, user: User, result_key_id: int, body: CommentIn) -> dict[str, int]:
+    _one(conn, "SELECT id FROM result_key WHERE id = %s", (result_key_id,), "Resultado")
+    cid = records.add_result_comment(
+        conn,
+        result_key_id=result_key_id,
+        text=body.text,
+        author=user,
+        supersedes_id=body.supersedes_id,
+    )
+    return {"id": cid}
+
+
+@app.post("/api/ocorrencias", status_code=201)
+def post_round_event(conn: Conn, user: User, body: RoundEventIn) -> dict[str, int]:
+    eid = records.record_round_event(
+        conn,
+        scheme_id=_scheme_id(conn, body.scheme_code),
+        round_label=body.round_label,
+        kind=body.kind,
+        effect=body.effect,
+        text=body.text,
+        author=user,
+        analyte_codes=body.analyte_codes,
+    )
+    return {"id": eid}
+
+
+@app.post("/api/casos", status_code=201)
+def post_case(conn: Conn, user: User, body: CaseIn) -> dict[str, int]:
+    scheme_id = _scheme_id(conn, body.scheme_code) if body.scheme_code else None
+    cid = records.open_case(
+        conn,
+        author=user,
+        description=body.description,
+        result_key_ids=body.result_key_ids,
+        scheme_id=scheme_id,
+        round_label=body.round_label,
+        category=body.category,
+        subcategory=body.subcategory,
+    )
+    return {"id": cid}
+
+
+@app.patch("/api/casos/{case_id}")
+def patch_case(conn: Conn, user: User, case_id: int, body: CaseUpdate) -> dict[str, int]:
+    records.update_case(conn, case_id, actor=user, **body.model_dump())
+    return {"id": case_id}
+
+
+@app.post("/api/casos/{case_id}/accoes", status_code=201)
+def post_action(conn: Conn, user: User, case_id: int, body: ActionIn) -> dict[str, int]:
+    aid = records.add_action(
+        conn,
+        case_id,
+        actor=user,
+        kind=body.kind,
+        description=body.description,
+        owner=body.owner,
+        due_date=body.due_date,
+    )
+    return {"id": aid}
+
+
+@app.post("/api/accoes/{action_id}/concluir")
+def post_action_done(conn: Conn, user: User, action_id: int, body: ActionDone) -> dict[str, int]:
+    records.complete_action(conn, action_id, actor=user, effective=body.effective)
+    return {"id": action_id}
+
+
+@app.post("/api/casos/{case_id}/fechar")
+def post_close_case(conn: Conn, user: User, case_id: int) -> dict[str, int]:
+    records.close_case(conn, case_id, actor=user)
+    return {"id": case_id}
