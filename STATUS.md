@@ -32,7 +32,8 @@ Actualizado: 2026-12-15
 - Fatia A (branch feat/importacao-labquality): serviço de importação = via única de escrita
   (`aeq/services/importer.py`, CLI `python -m aeq.cli importar`). Idempotente por SHA-256, PDF
   guardado inalterado, RAW literal, projecção versionada com correction_event na reimportação,
-  auditoria. Os 6 PDFs de 2025: 139 RAW, 131 projectados, 6 fora do CORE, 2 AMH não projectados.
+  auditoria. Os 6 PDFs de 2025: 139 RAW, 131 projectados, 6 fora do CORE, 2 AMH não projectados
+  (linhas repetidas por amostra: conta a primeira — regra confirmada em 15/12/2026).
 - Fatia B (branch feat/avaliacao-persistida, sobre a A): migração 0002 (decision +
   reference_table_version, imutáveis), `aeq/services/evaluator.py`, CLI `avaliar`. Cada decisão
   guarda versões (SHA-256) das tabelas, grupo de comparação, origem das métricas e justificação;

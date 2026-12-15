@@ -105,13 +105,16 @@ def test_fora_do_core_fica_so_no_raw(conn: psycopg.Connection[Any], tmp_path: Pa
     assert _count(conn, "result_key") == 0
 
 
-def test_linha_duplicada_nao_e_projectada(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+def test_linha_duplicada_conta_a_primeira(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    """Regra confirmada (AMH 25/1): em linhas repetidas da mesma amostra conta a primeira."""
     rep = _report([_page("S-Chol", [("S001", "5.20", "5.30"), ("S001", "5.20", "5.35")])])
     out = import_labquality_pdf(
         conn, _file(tmp_path, "a.pdf", b"A"), storage_dir=tmp_path, actor="t", report=rep
     )
     assert out.raw_rows == 2 and out.projected == 1 and out.not_projected == 1
-    assert any("réplica" in w for w in out.warnings)
+    assert any("conta a primeira" in w for w in out.warnings)
+    projected = conn.execute("SELECT value_numeric FROM result_version").fetchall()
+    assert [str(r[0]) for r in projected] == ["5.30"]
 
 
 def test_resultado_ausente_nao_e_zero(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
