@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from enum import StrEnum
 
-from aeq.domain.values import ReportedValue
+from aeq.domain.values import Operator, ReportedValue
 
 PRECISION = 34  # dígitos significativos nos cálculos intermédios
 
@@ -151,6 +151,11 @@ _FORMULAS: dict[MetricId, Callable[..., Decimal]] = {
 # Entradas que têm de ser estritamente positivas (dispersões e incertezas no denominador).
 _POSITIVE_INPUTS = frozenset({"sigma_pt", "peer_sd"})
 _NON_NEGATIVE_INPUTS = frozenset({"u_X", "u_x", "U_x", "U_X"})
+# Métricas em que a dispersão é o denominador único (permitem verificação com SD censurado).
+_SCALE_INPUTS: dict[MetricId, tuple[str, ...]] = {
+    MetricId.Z_SCORE: ("sigma_pt",),
+    MetricId.SDI: ("peer_sd",),
+}
 
 
 def _validate(metric: MetricId, inputs: Mapping[str, Decimal | None]) -> str | None:
@@ -221,6 +226,7 @@ def u_x_is_negligible(u_X: Decimal, sigma_pt: Decimal) -> bool:
 
 class ReconciliationStatus(StrEnum):
     CONSISTENT = "coerente"
+    PARTIAL = "coerente (verificação parcial)"
     INCONSISTENT = "incoerente"
     NOT_VERIFIABLE = "não verificável"
 
@@ -262,7 +268,19 @@ def reconcile(
     rep_interval = (reported.number - rh, reported.number + rh)
 
     bounds: dict[str, tuple[Decimal, Decimal]] = {}
+    open_zero: set[str] = set()  # dispersões censuradas "<a": intervalo (0, a], 0 excluído
     for name, value in inputs.items():
+        if (
+            value is not None
+            and value.number is not None
+            and value.operator in (Operator.LT, Operator.LE)
+            and name in _SCALE_INPUTS.get(metric, ())
+            and value.number > 0
+        ):
+            # Ex.: SD impresso "<0.1" ⇒ 0 < SD ≤ 0,1. Permite uma verificação unilateral.
+            bounds[name] = (Decimal(0), value.number)
+            open_zero.add(name)
+            continue
         if value is None or not value.is_exact_number or value.number is None:
             return Reconciliation(
                 ReconciliationStatus.NOT_VERIFIABLE,
@@ -286,7 +304,7 @@ def reconcile(
             rep_interval,
             reason="Intervalo de X inclui 0",
         )
-    for name in _POSITIVE_INPUTS & bounds.keys():
+    for name in (_POSITIVE_INPUTS & bounds.keys()) - open_zero:
         if bounds[name][0] <= 0:
             return Reconciliation(
                 ReconciliationStatus.NOT_VERIFIABLE,
@@ -299,7 +317,16 @@ def reconcile(
     names = list(bounds)
     values: list[Decimal] = []
     for corner in itertools.product(*(bounds[n] for n in names)):
-        result = compute(metric, **dict(zip(names, corner, strict=True)))
+        point = dict(zip(names, corner, strict=True))
+        zero_scale = [n for n in open_zero if point[n] == 0]
+        if zero_scale:
+            # Limite quando a dispersão → 0⁺: (x − alvo)/SD → ±∞ com o sinal do numerador.
+            centre = "X" if "X" in point else "peer_mean"
+            numerator = point["x"] - point[centre]
+            if numerator != 0:
+                values.append(Decimal("Infinity") if numerator > 0 else Decimal("-Infinity"))
+            continue
+        result = compute(metric, **point)
         if result.value is None:
             return Reconciliation(
                 ReconciliationStatus.NOT_VERIFIABLE,
@@ -312,8 +339,15 @@ def reconcile(
     rec_interval = (min(values), max(values))
 
     overlaps = rec_interval[0] <= rep_interval[1] and rep_interval[0] <= rec_interval[1]
+    partial = any(v.is_infinite() for v in rec_interval)
+    if not overlaps:
+        status = ReconciliationStatus.INCONSISTENT
+    elif partial:
+        status = ReconciliationStatus.PARTIAL
+    else:
+        status = ReconciliationStatus.CONSISTENT
     return Reconciliation(
-        ReconciliationStatus.CONSISTENT if overlaps else ReconciliationStatus.INCONSISTENT,
+        status,
         metric,
         reported.number,
         rep_interval,

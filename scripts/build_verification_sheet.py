@@ -10,6 +10,7 @@ O responsável só confirma ("Correcto") ou corrige cada linha contra o PDF.
 
 from __future__ import annotations
 
+import csv
 import sys
 from pathlib import Path
 
@@ -30,8 +31,42 @@ WARN_FILL = PatternFill("solid", fgColor="F9DCA4")
 BAD_FILL = PatternFill("solid", fgColor="F9BEBE")
 OK_FILL = PatternFill("solid", fgColor="CAECC8")
 
-# Sugestões de código interno só para os pares protegidos (a confirmar pelo responsável).
-CODE_SUGGESTIONS = {"hCG total": "185", "hCG free ß subunit": "3784"}
+MAP_FILE = Path(__file__).resolve().parents[1] / "config" / "labquality_analyte_map.csv"
+
+
+def load_map() -> dict[str, dict[str, str]]:
+    with MAP_FILE.open(encoding="utf-8") as f:
+        return {r["analito_labquality"]: r for r in csv.DictReader(f)}
+
+
+def load_edeia(path: Path | None) -> dict[str, str]:
+    """Código Edeia → nome, a partir da listagem de análises activas do CORE (opcional)."""
+    if path is None:
+        return {}
+    from openpyxl import load_workbook
+
+    ws = load_workbook(path, read_only=True).worksheets[0]
+    rows = ws.iter_rows(values_only=True)
+    next(rows)
+    return {str(r[0]): str(r[2]) for r in rows if r[0] is not None}
+
+
+ANALYTE_MAP: dict[str, dict[str, str]] = {}
+EDEIA: dict[str, str] = {}
+
+
+def _organizer_assessment(target: str | None, n: str | None, z: str | None) -> str:
+    if target in (None, "-"):
+        return "sem avaliação (sem valor-alvo)"
+    if z in (None, "-"):
+        return "sem z publicado (só diff%)"
+    try:
+        n_int = int(n) if n is not None else None
+    except ValueError:
+        n_int = None
+    if n_int is not None and n_int < 4:
+        return f"avaliado — grupo pequeno (n={n_int}), interpretar com cautela"
+    return "avaliado"
 
 
 def _strip_pct(text: str | None) -> str | None:
@@ -93,6 +128,10 @@ def _rows(report: LabqualityReport) -> list[list[object]]:
                     report.source_name,
                     page.page,
                     page.analyte_literal,
+                    ANALYTE_MAP.get(page.analyte_literal, {}).get("codigo_edeia") or "",
+                    EDEIA.get(
+                        ANALYTE_MAP.get(page.analyte_literal, {}).get("codigo_edeia") or "", ""
+                    ),
                     page.instrument_literal,
                     sample,
                     peer.unit_literal if peer else None,
@@ -104,6 +143,7 @@ def _rows(report: LabqualityReport) -> list[list[object]]:
                     diff,
                     z,
                     "sim" if (b and b.outlier_flag) else "",
+                    _organizer_assessment(target, peer.n_literal if peer else None, z),
                     _check(MetricId.PERCENT_DIFFERENCE, _strip_pct(diff), x=result, X=target),
                     _check(MetricId.SDI, z, x=result, peer_mean=target, peer_sd=sd),
                     "; ".join(notes + page.warnings),
@@ -112,12 +152,14 @@ def _rows(report: LabqualityReport) -> list[list[object]]:
     return out
 
 
-HEADERS = [
+HEADERS: list[tuple[str, int]] = [
     ("Programa", 22),
     ("Ronda", 7),
     ("Ficheiro", 30),
     ("Pág.", 6),
     ("Analito (PDF)", 24),
+    ("Código Edeia", 9),
+    ("Análise Edeia", 26),
     ("Equipamento", 12),
     ("Amostra", 9),
     ("Unidade", 9),
@@ -129,6 +171,7 @@ HEADERS = [
     ("diff% publicado", 11),
     ("z publicado", 10),
     ("Marcado outlier", 9),
+    ("Avaliação do organizador", 22),
     ("Verificação diff%", 16),
     ("Verificação z (SD do grupo)", 22),
     ("Avisos da extracção", 40),
@@ -136,6 +179,7 @@ HEADERS = [
     ("Valor correcto (se errado)", 18),
     ("Observações", 30),
 ]
+COL = {name: i for i, (name, _) in enumerate(HEADERS, start=1)}
 
 
 def _style_header(ws, headers: list[tuple[str, int]]) -> None:
@@ -165,7 +209,14 @@ def build(out: Path, pdfs: list[Path]) -> dict[str, int]:
             "Se escolher «Corrigir», escreva o valor certo e o campo em causa em «Valor correcto».",
             False,
         ),
-        ("Na folha «Analitos», preencha o código interno (Edeia) de cada analito.", False),
+        (
+            "Na folha «Analitos», confirme (Sim/Não) o código Edeia proposto para cada analito.",
+            False,
+        ),
+        (
+            "A folha «Fora do CORE» lista os analitos sem código na listagem CORE: não são analisados.",
+            False,
+        ),
         ("", False),
         (
             "Exemplo de linha corrigida: CONFIRMAÇÃO = Corrigir; Valor correcto = 'Resultado lab = 3.34'.",
@@ -183,7 +234,7 @@ def build(out: Path, pdfs: list[Path]) -> dict[str, int]:
         ),
         ("não verificável — falta um elemento (ex.: SD impresso como '<0.1', alvo '-').", False),
         (
-            "O z-score da Labquality foi verificado como (resultado − alvo) / SD do grupo do método.",
+            "O z-score usado é SEMPRE o publicado pela Labquality (tabela no fim da página). O SD só serve para o verificar: z = (resultado − alvo) / SD do grupo. Quando o SD vem como '<0.1', a verificação é parcial: confirma-se o sinal e que |z| é pelo menos o mínimo possível.",
             False,
         ),
         ("", False),
@@ -201,33 +252,67 @@ def build(out: Path, pdfs: list[Path]) -> dict[str, int]:
         c.font = Font(name=FONT, bold=bold, size=12 if r == 1 else 10)
     ins.column_dimensions["A"].width = 110
 
-    # --- Verificar ----------------------------------------------------------------------
+    # --- Verificar (CORE) e Fora do CORE -----------------------------------------------
+    all_rows = [row for rep in reports for row in _rows(rep)]
+    code_i = COL["Código Edeia"] - 1
+    analyte_i = COL["Analito (PDF)"] - 1
+    core_rows = [r for r in all_rows if r[code_i]]
+    other_rows = [r for r in all_rows if not r[code_i]]
+    unmapped = sorted({r[analyte_i] for r in other_rows if r[analyte_i] not in ANALYTE_MAP})
+
+    def fill_sheet(ws, rows: list[list[object]], with_input: bool) -> int:
+        _style_header(ws, HEADERS)
+        dv = DataValidation(type="list", formula1='"Correcto,Corrigir"', allow_blank=True)
+        ws.add_data_validation(dv)
+        literal_cols = {
+            COL[n]
+            for n in (
+                "Alvo (x)",
+                "SD grupo",
+                "Resultado lab",
+                "diff% publicado",
+                "z publicado",
+                "Código Edeia",
+            )
+        }
+        check_cols = (COL["Verificação diff%"], COL["Verificação z (SD do grupo)"])
+        for r, row in enumerate(rows, start=2):
+            for c, value in enumerate(row, start=1):
+                cell = ws.cell(row=r, column=c, value=value)
+                cell.font = Font(name=FONT, size=10)
+                if c in literal_cols:
+                    cell.number_format = "@"  # literal: não deixar o Excel converter
+            for c in check_cols:
+                cell = ws.cell(row=r, column=c)
+                v = str(cell.value or "")
+                cell.fill = (
+                    OK_FILL
+                    if v.startswith("coerente")
+                    else BAD_FILL
+                    if v == "incoerente"
+                    else WARN_FILL
+                )
+            if not str(row[COL["Avaliação do organizador"] - 1]).startswith("avaliado"):
+                ws.cell(row=r, column=COL["Avaliação do organizador"]).fill = WARN_FILL
+            if row[COL["Avisos da extracção"] - 1]:
+                ws.cell(row=r, column=COL["Avisos da extracção"]).fill = WARN_FILL
+            if with_input:
+                for name in ("CONFIRMAÇÃO", "Valor correcto (se errado)", "Observações"):
+                    cell = ws.cell(row=r, column=COL[name])
+                    cell.fill = INPUT_FILL
+                    cell.font = Font(name=FONT, size=10, color="0000FF")
+                dv.add(f"{get_column_letter(COL['CONFIRMAÇÃO'])}{r}")
+        last_row = len(rows) + 1
+        ws.auto_filter.ref = f"A1:{get_column_letter(len(HEADERS))}{max(last_row, 2)}"
+        return last_row
+
     ws = wb.create_sheet("Verificar")
-    _style_header(ws, HEADERS)
-    dv = DataValidation(type="list", formula1='"Correcto,Corrigir"', allow_blank=True)
-    ws.add_data_validation(dv)
-    rows = [row for rep in reports for row in _rows(rep)]
-    for r, row in enumerate(rows, start=2):
-        for c, value in enumerate(row, start=1):
-            cell = ws.cell(row=r, column=c, value=value)
-            cell.font = Font(name=FONT, size=10)
-            if 11 <= c <= 15:
-                cell.number_format = "@"  # literal: não deixar o Excel converter
-        for c in (17, 18):
-            cell = ws.cell(row=r, column=c)
-            v = str(cell.value or "")
-            cell.fill = OK_FILL if v == "coerente" else BAD_FILL if v == "incoerente" else WARN_FILL
-        if row[18]:
-            ws.cell(row=r, column=19).fill = WARN_FILL
-        for c in (20, 21, 22):
-            ws.cell(row=r, column=c).fill = INPUT_FILL
-            ws.cell(row=r, column=c).font = Font(name=FONT, size=10, color="0000FF")
-        dv.add(f"T{r}")
-    last = len(rows) + 1
-    ws.auto_filter.ref = f"A1:{get_column_letter(len(HEADERS))}{last}"
-    ws.cell(row=1, column=20).comment = Comment(
+    last = fill_sheet(ws, core_rows, with_input=True)
+    ws.cell(row=1, column=COL["CONFIRMAÇÃO"]).comment = Comment(
         "Escolher Correcto ou Corrigir após comparar com o PDF.", "AEQ Manager"
     )
+    fora = wb.create_sheet("Fora do CORE")
+    fill_sheet(fora, other_rows, with_input=False)
 
     # --- Analitos -----------------------------------------------------------------------
     an = wb.create_sheet("Analitos")
@@ -235,11 +320,16 @@ def build(out: Path, pdfs: list[Path]) -> dict[str, int]:
         ("Programa", 30),
         ("Analito (PDF)", 32),
         ("Equipamento", 14),
-        ("Código interno (Edeia)", 20),
+        ("Código Edeia (proposto)", 14),
+        ("Análise Edeia", 40),
+        ("Estado", 14),
+        ("Confirmar código (Sim/Não)", 16),
         ("Nota", 50),
     ]
     _style_header(an, an_headers)
     an.freeze_panes = "A2"
+    dv2 = DataValidation(type="list", formula1='"Sim,Não"', allow_blank=True)
+    an.add_data_validation(dv2)
     seen: dict[tuple[str, str, str], None] = {}
     for rep in reports:
         for p in rep.pages:
@@ -247,42 +337,66 @@ def build(out: Path, pdfs: list[Path]) -> dict[str, int]:
                 (rep.scheme_literal, p.analyte_literal, p.instrument_literal or ""), None
             )
     for r, (scheme, analyte, instr) in enumerate(sorted(seen), start=2):
-        suggestion = CODE_SUGGESTIONS.get(analyte)
-        values = [
-            scheme,
-            analyte,
-            instr,
-            suggestion,
-            "Sugestão a confirmar: 185 = beta-hCG total, 3784 = livre; nunca fundir"
-            if suggestion
-            else "",
-        ]
+        m = ANALYTE_MAP.get(analyte, {})
+        code = m.get("codigo_edeia", "")
+        state = m.get("estado", "sem mapeamento")
+        if code and EDEIA and code not in EDEIA:
+            state = "código inexistente na listagem"
+        values = [scheme, analyte, instr, code, EDEIA.get(code, ""), state, None, m.get("nota", "")]
         for c, v in enumerate(values, start=1):
             cell = an.cell(row=r, column=c, value=v)
-            cell.font = Font(name=FONT, size=10, color="0000FF" if c == 4 else "000000")
-        an.cell(row=r, column=4).fill = INPUT_FILL
+            cell.font = Font(name=FONT, size=10)
         an.cell(row=r, column=4).number_format = "@"
+        an.cell(row=r, column=7).fill = INPUT_FILL
+        an.cell(row=r, column=7).font = Font(name=FONT, size=10, color="0000FF")
+        dv2.add(f"G{r}")
 
     # --- Resumo (fórmulas) --------------------------------------------------------------
     rs = wb.create_sheet("Resumo", 1)
-    rs.column_dimensions["A"].width = 42
+    rs.column_dimensions["A"].width = 52
     rs.column_dimensions["B"].width = 12
+    L = {n: get_column_letter(COL[n]) for n in COL}
+    rng = lambda n: f"Verificar!{L[n]}2:{L[n]}{max(last, 2)}"  # noqa: E731
     summary = [
-        ("Linhas a verificar (amostra × analito × ronda)", f"=COUNTA(Verificar!G2:G{last})"),
-        ("Confirmadas como correctas", f'=COUNTIF(Verificar!T2:T{last},"Correcto")'),
-        ("Marcadas para corrigir", f'=COUNTIF(Verificar!T2:T{last},"Corrigir")'),
-        ("Por verificar", "=B2-B3-B4"),
-        ("diff% coerente", f'=COUNTIF(Verificar!Q2:Q{last},"coerente")'),
-        ("diff% incoerente", f'=COUNTIF(Verificar!Q2:Q{last},"incoerente")'),
-        ("z coerente", f'=COUNTIF(Verificar!R2:R{last},"coerente")'),
-        ("z incoerente", f'=COUNTIF(Verificar!R2:R{last},"incoerente")'),
-        ("z não verificável", f'=COUNTIF(Verificar!R2:R{last},"não verificável*")'),
+        ("Linhas do CORE a verificar", f"=COUNTA({rng('Amostra')})"),
+        (
+            "Linhas fora do CORE (não analisadas)",
+            f"=COUNTA('Fora do CORE'!{L['Amostra']}2:{L['Amostra']}{len(other_rows) + 2})",
+        ),
+        ("Confirmadas como correctas", f'=COUNTIF({rng("CONFIRMAÇÃO")},"Correcto")'),
+        ("Marcadas para corrigir", f'=COUNTIF({rng("CONFIRMAÇÃO")},"Corrigir")'),
+        (
+            "Sem avaliação do organizador (sem valor-alvo)",
+            f'=COUNTIF({rng("Avaliação do organizador")},"sem avaliação*")',
+        ),
+        (
+            "Sem z publicado pelo organizador (só diff%)",
+            f'=COUNTIF({rng("Avaliação do organizador")},"sem z publicado*")',
+        ),
+        ("diff% coerente", f'=COUNTIF({rng("Verificação diff%")},"coerente")'),
+        ("diff% incoerente", f'=COUNTIF({rng("Verificação diff%")},"incoerente")'),
+        (
+            "z coerente (verificação completa)",
+            f'=COUNTIF({rng("Verificação z (SD do grupo)")},"coerente")',
+        ),
+        (
+            "z coerente (parcial: SD impresso como <x)",
+            f'=COUNTIF({rng("Verificação z (SD do grupo)")},"coerente (verificação parcial)")',
+        ),
+        ("z incoerente", f'=COUNTIF({rng("Verificação z (SD do grupo)")},"incoerente")'),
+        ("z não verificável", f'=COUNTIF({rng("Verificação z (SD do grupo)")},"não verificável*")'),
     ]
     rs.cell(row=1, column=1, value="Indicador").font = Font(name=FONT, bold=True)
     rs.cell(row=1, column=2, value="Valor").font = Font(name=FONT, bold=True)
     for r, (label, formula) in enumerate(summary, start=2):
         rs.cell(row=r, column=1, value=label).font = Font(name=FONT, size=10)
         rs.cell(row=r, column=2, value=formula).font = Font(name=FONT, size=10)
+    if unmapped:
+        rs.cell(
+            row=len(summary) + 3,
+            column=1,
+            value="Analitos sem mapeamento (em quarentena): " + ", ".join(unmapped),
+        ).font = Font(name=FONT, size=10, bold=True, color="C00000")
 
     # --- Histórico ----------------------------------------------------------------------
     hs = wb.create_sheet("Histórico")
@@ -326,15 +440,27 @@ def build(out: Path, pdfs: list[Path]) -> dict[str, int]:
                 r += 1
 
     wb.save(out)
+    zi = COL["Verificação z (SD do grupo)"] - 1
+    di = COL["Verificação diff%"] - 1
     return {
-        "linhas": len(rows),
-        "incoerentes_d": sum(1 for x in rows if x[16] == "incoerente"),
-        "incoerentes_z": sum(1 for x in rows if x[17] == "incoerente"),
+        "core": len(core_rows),
+        "fora_core": len(other_rows),
+        "sem_mapeamento": len(unmapped),
+        "d_incoerentes": sum(1 for x in core_rows if x[di] == "incoerente"),
+        "z_coerente": sum(1 for x in core_rows if x[zi] == "coerente"),
+        "z_parcial": sum(1 for x in core_rows if x[zi] == "coerente (verificação parcial)"),
+        "z_incoerente": sum(1 for x in core_rows if x[zi] == "incoerente"),
+        "z_nao_verificavel": sum(1 for x in core_rows if str(x[zi]).startswith("não")),
         "historico": r - 2,
-        "analitos": len(seen),
     }
 
 
 if __name__ == "__main__":
-    out_path = Path(sys.argv[1])
-    print(build(out_path, [Path(p) for p in sys.argv[2:]]))
+    args = sys.argv[1:]
+    edeia_path: Path | None = None
+    if args and args[0].startswith("--edeia="):
+        edeia_path = Path(args.pop(0).split("=", 1)[1])
+    ANALYTE_MAP.update(load_map())
+    EDEIA.update(load_edeia(edeia_path))
+    out_path = Path(args[0])
+    print(build(out_path, [Path(p) for p in args[1:]]))

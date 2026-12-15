@@ -130,3 +130,29 @@ def test_propriedade_sinal_de_z_igual_ao_de_x_menos_X(x: D, X: D, s: D) -> None:
     z = compute(MetricId.Z_SCORE, x=x, X=X, sigma_pt=s).value
     assert z is not None
     assert (z > 0) == (x > X) and (z < 0) == (x < X)
+
+
+# --- SD censurado ("<0.1"): verificação unilateral ------------------------------------------
+
+
+def test_sd_censurado_permite_verificacao_parcial() -> None:
+    # β2M 25/3 S001: alvo 1.7, resultado 1.9, SD "<0.1", z publicado 2.15.
+    # Com 0 < SD ≤ 0,1 o z tem de ser ≥ (1.85 − 1.75)/0.1 = 1 ⇒ 2.15 é compatível.
+    r = reconcile(MetricId.SDI, pv("2.15"), x=pv("1.9"), peer_mean=pv("1.7"), peer_sd=pv("<0.1"))
+    assert r.status is ReconciliationStatus.PARTIAL
+
+
+def test_sd_censurado_detecta_sinal_trocado() -> None:
+    r = reconcile(MetricId.SDI, pv("-2.15"), x=pv("1.9"), peer_mean=pv("1.7"), peer_sd=pv("<0.1"))
+    assert r.status is ReconciliationStatus.INCONSISTENT
+
+
+def test_sd_censurado_detecta_z_demasiado_pequeno() -> None:
+    # diferença mínima 0,10 com SD ≤ 0,1 ⇒ z ≥ 1; um z publicado de 0,20 é impossível
+    r = reconcile(MetricId.SDI, pv("0.20"), x=pv("1.9"), peer_mean=pv("1.7"), peer_sd=pv("<0.1"))
+    assert r.status is ReconciliationStatus.INCONSISTENT
+
+
+def test_sd_censurado_nao_se_aplica_ao_d_percent_nem_a_resultados() -> None:
+    r = reconcile(MetricId.PERCENT_DIFFERENCE, pv("5"), x=pv("<4"), X=pv("4.00"))
+    assert r.status is ReconciliationStatus.NOT_VERIFIABLE

@@ -1,0 +1,29 @@
+analito_labquality,codigo_edeia,estado,nota
+S-Chol,8,proposta,Colesterol Total
+S-Chol-HDL,32,proposta,Lipoproteína HDLc
+S-Chol-LDL,15,proposta,Lipoproteína LDLc (método directo)
+S-Trigly,61,proposta,Triglicéridos
+S-LipoA1,204,proposta,Apolipoproteína A1
+Apolipoprotein A1,204,proposta,Apolipoproteína A1 (nome usado a partir da ronda 3/2025)
+S-LipoB,205,proposta,Apolipoproteína B
+Apolipoprotein B,205,proposta,Apolipoproteína B (nome usado a partir da ronda 3/2025)
+S-Lp(a),233,proposta,Lipoproteína a - Lp(a)
+Lipoprotein (a),233,proposta,Lipoproteína a - Lp(a) (nome usado a partir da ronda 3/2025)
+S-LipoA2,,fora_do_core,Sem código na listagem CORE (equipamento BN)
+Apolipoprotein A2,,fora_do_core,Sem código na listagem CORE (equipamento BN)
+AFP,127,proposta,Alfa-Fetoproteína
+ß-2-Microglobulin,184,proposta,Beta-2-Microglobulina
+Ovary antigen (CA 125),305,proposta,CA 125
+Breast antigen (CA 153),304,proposta,CA 15.3
+Gut antigen (CA 199),303,proposta,CA 19.9
+CEA,171,proposta,Antigénio Carcino Embrionário
+Enolase (neuron specific),847,proposta,Enolase Neuroespecífica
+Ferritin,144,proposta,Ferritina
+hCG total,185,proposta,hCG total (nunca fundir com 3784)
+hCG free ß subunit,3784,proposta,Beta hCG livre (nunca fundir com 185)
+PSA (total),302,proposta,PSA Total
+PSA free,2302,proposta,PSA Livre
+Thyroglobulin,316,proposta,Tiroglobulina
+Thyroglobulin antibodies,3351,proposta,Anti-tiroglobulina
+HE4,4884,proposta,HE-4
+Anti-Müllerian hormone,4156,proposta,Hormona anti-Mulleriana

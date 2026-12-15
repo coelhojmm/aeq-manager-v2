@@ -12,7 +12,9 @@ Actualizado: 2026-12-14
   A15 Marcadores Tumorais, rondas 1–3/2025) → 139 linhas da ronda actual + 656 de histórico.
   diff%: 136 coerentes, 0 incoerentes; z: 112 coerentes, 0 incoerentes, 27 não verificáveis.
   Folha de verificação gerada por `scripts/build_verification_sheet.py` (PDFs e folha fora do Git).
-- Total: 86 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- 15/12: verificação parcial do z quando o SD vem censurado ("<0.1"); mapeamento Labquality →
+  Edeia (proposta, 24 analitos; Apo-A2 fora do CORE); filtro CORE na folha de verificação.
+- Total: 90 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
@@ -31,7 +33,8 @@ Actualizado: 2026-12-14
    oficial, testes de concorrência e rollback.
 2. API FastAPI mínima e Docker Compose completo (db, api, web).
 3. Protótipos dos ecrãs com dados sintéticos identificados.
-4. Incorporar as correcções da folha de verificação e os códigos Edeia dos analitos.
+4. Aguardar confirmação dos códigos Edeia propostos (config/labquality_analyte_map.csv) e dos
+   critérios de desempenho por analito (José está a reunir).
 
 ## Limitações conhecidas
 - Nenhum PDF real foi processado. Nenhum dado real usado.
