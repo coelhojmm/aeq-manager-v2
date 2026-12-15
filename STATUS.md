@@ -26,7 +26,10 @@ Actualizado: 2026-12-15
 - 15/12: Plano de AEQ do departamento (secção 4.1) confirma VARSR / ANC / VANRSR e acrescenta
   o mínimo de 10 laboratórios no grupo para o critério duplo. Implementado; ver
   `docs/CRITERIOS_DEPARTAMENTO.md`. 2025: 16 resultados com grupo < 10, todos com |BIAS| ≤ ETa.
-- Total: 111 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- 15/12: grupo de comparação peer/todos (`aeq/domain/comparison.py`): peer se n ≥ 10, senão todos
+  os métodos (BIAS/SDI calculados); CV% todos > 10% assinalado. Esboço navegável com triângulo ETa
+  vs concentração, comentários por resultado e por ensaio e registo de falhas administrativas.
+- Total: 117 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

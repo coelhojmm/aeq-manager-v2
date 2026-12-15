@@ -33,6 +33,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
+from aeq.domain.comparison import ComparisonGroup, GroupStats, bias_pct, choose_comparison
+from aeq.domain.comparison import sdi as sdi_calc
 from aeq.domain.rules import BiasSdiRule, Outcome, TargetTraceability, parse_bias_sdi_rule
 from aeq.eta_table import EtaTable, load_eta_table
 from aeq.extraction.labquality import parse_pdf
@@ -62,6 +64,15 @@ def load_schemes() -> dict[str, dict[str, str]]:
         return {r["programa_labquality"]: r for r in csv.DictReader(f)}
 
 
+def to_int(literal: object) -> int | None:
+    text = str(literal or "").strip()
+    return int(text) if text.isdigit() else None
+
+
+def _q(value: Decimal | None, step: str) -> str:
+    return "" if value is None else str(value.quantize(Decimal(step)))
+
+
 def to_decimal(literal: object) -> Decimal | None:
     """Literal publicado → Decimal; '-', vazio ou censurado → None (ausente ≠ 0, I5)."""
     if literal is None:
@@ -87,7 +98,14 @@ HEADERS: list[tuple[str, int]] = [
     ("Resultado lab", 11),
     ("BIAS% (diff% publ.)", 11),
     ("SDI (z publ.)", 9),
-    ("n grupo", 7),
+    ("n peer", 7),
+    ("n todos", 7),
+    ("Média todos", 9),
+    ("CV% todos", 8),
+    ("BIAS% todos (calc.)", 10),
+    ("SDI todos (calc.)", 9),
+    ("Frente a", 9),
+    ("Motivo da escolha do grupo", 40),
     ("Tipo de alvo", 12),
     ("Limite |SDI|", 9),
     ("ETa%", 8),
@@ -122,13 +140,31 @@ def evaluate(pdfs: list[Path], eta: EtaTable) -> tuple[list[list[object]], list[
         for r in bvs._rows(report):
             if not r[v["Código Edeia"]]:
                 continue  # fora do CORE: não se analisa
-            bias = to_decimal(r[v["diff% publicado"]])
-            sdi = to_decimal(r[v["z publicado"]])
+            x = to_decimal(r[v["Resultado lab"]])
+            peer = GroupStats(
+                n=to_int(r[v["n grupo"]]),
+                mean=to_decimal(r[v["Alvo (x)"]]),
+                sd=to_decimal(r[v["SD grupo"]]),
+                cv_pct=None,
+            )
+            allm = GroupStats(
+                n=to_int(r[v["n todos"]]),
+                mean=to_decimal(r[v["Média todos"]]),
+                sd=to_decimal(r[v["SD todos"]]),
+                cv_pct=to_decimal(r[v["CV% todos"]]),
+            )
+            comp = choose_comparison(peer, allm)
+            bias_all = bias_pct(x, allm.mean)
+            sdi_all = sdi_calc(x, allm.mean, allm.sd)
+            if comp.group is ComparisonGroup.ALL:
+                bias, sdi, group_n = bias_all, sdi_all, allm.n
+            else:  # peer (ou nenhum válido: BIAS publicado frente ao peer)
+                bias = to_decimal(r[v["diff% publicado"]])
+                sdi = to_decimal(r[v["z publicado"]])
+                group_n = peer.n
             choice = eta.choose(str(r[v["Código Edeia"]]))
             first = choice.entries[0] if choice else None
             row_rule = replace(rule, eta_pct=choice.eta_pct if choice else None)
-            n_lit = str(r[v["n grupo"]] or "").strip()
-            group_n = int(n_lit) if n_lit.isdigit() else None
             outcome, why = row_rule.evaluate(bias, sdi, TargetTraceability.CONSENSUS, group_n)
             rows.append(
                 [
@@ -143,7 +179,14 @@ def evaluate(pdfs: list[Path], eta: EtaTable) -> tuple[list[list[object]], list[
                     r[v["Resultado lab"]],
                     r[v["diff% publicado"]],
                     r[v["z publicado"]],
-                    group_n,
+                    peer.n,
+                    allm.n,
+                    r[v["Média todos"]],
+                    r[v["CV% todos"]],
+                    _q(bias_all, "0.1"),
+                    _q(sdi_all, "0.01"),
+                    comp.group.value if comp.group else "nenhum válido",
+                    "; ".join((comp.reason, *comp.flags)),
                     "consenso (ANC/VANRSR)",
                     str(rule.sdi_limit),
                     "sem ETa na tabela" if choice is None else str(choice.eta_pct),
@@ -191,7 +234,10 @@ def build(out: Path, pdfs: list[Path], eta: EtaTable) -> Counter[str]:
             False,
         ),
         ("O alvo Labquality é a média de consenso do grupo do método → ramo ANC/VANRSR.", False),
-        ("BIAS% e SDI são os valores PUBLICADOS no relatório (não recalculados).", False),
+        (
+            "Frente ao peer: BIAS% e SDI são os valores PUBLICADOS no relatório (não recalculados).",
+            False,
+        ),
         ("Se falta um elemento, só se conclui quando a conclusão não depende dele:", False),
         (
             "  • |SDI| ≤ 3,0 → aceitável seja qual for o ETa; |BIAS| ≤ ETa → aceitável sem SDI.",

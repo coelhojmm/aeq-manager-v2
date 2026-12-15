@@ -31,8 +31,9 @@ PROPOSED_SUBCATEGORIES: dict[FailureCategory, tuple[str, ...]] = {
     FailureCategory.ADMINISTRATIVE: (
         "transcrição",
         "unidade",
+        "conversão de unidades",
         "método/grupo mal declarado",
-        "não submissão",
+        "não submissão (esquecimento no envio)",
         "manuseamento do material",
         "troca de amostras",
     ),

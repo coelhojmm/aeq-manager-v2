@@ -27,6 +27,12 @@ a{color:#1b64be}a:hover{color:#0f4a96}
 .pick.on{border-color:#191919;background:#191919;color:#fff}
 .r1{fill:#9dc8f7}.r2{fill:#257de0}.r3{fill:#0e3d7e}
 .s1{stroke:#257de0;fill:#257de0}.s2{stroke:#f47230;fill:#f47230}
+.chip{display:inline-flex;font:500 11px 'IBM Plex Sans',sans-serif;padding:2px 7px;border-radius:4px;background:#eef5fd;color:#0f4a96;white-space:nowrap}.chip.all{background:#fff1d0;color:#7a4b00}.chip.none{background:#eceef1;color:#4a4f57}
+.used{font-weight:700}.dim{color:#8a9099}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#4a4f57;font-weight:500}
+.in{font:13px 'IBM Plex Sans',sans-serif;border:1px solid #c9cdd3;border-radius:6px;padding:8px 10px;color:#191919;background:#fff;min-height:36px;box-sizing:border-box;width:100%}
+.btn{border:0;border-radius:6px;background:#191919;color:#fff;font:500 13px 'IBM Plex Sans',sans-serif;padding:0 16px;min-height:40px;cursor:pointer}.btn.sec{background:#fff;color:#191919;border:1px solid #c9cdd3}
+.pc{fill:#9a9fa7}.pn{fill:#257de0}
 </style>
 </helmet>
 <div style="max-width: 1360px; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 20px">
@@ -152,18 +158,20 @@ a{color:#1b64be}a:hover{color:#0f4a96}
 <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
   <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
     <div style="font-size: 15px; font-weight: 600">Resultados ({{resultsCount}})</div>
-    <div style="font-size: 12px; color: #5b616b">Ordenados por uso do ETa (mais próximos do limite primeiro). Valores literais do relatório.</div>
+    <div style="font-size: 12px; color: #5b616b; max-width: 760px; line-height: 1.5">Ordenados por uso do ETa. A negrito, o par usado na decisão. Peer: valores publicados. Todos: calculados pelo AEQ Manager a partir da média e SD de todos os métodos. Regra: peer se n ≥ 10, senão todos.</div>
   </div>
   <div style="overflow-x: auto">
-    <table class="t" style="min-width: 1180px">
-      <thead><tr><th scope="col" style="width: 6%">Prog.</th><th scope="col" style="width: 6%">Ronda</th><th scope="col" style="width: 17%">Analito</th><th scope="col" style="width: 6%">Amostra</th><th scope="col" style="width: 8%">Alvo</th><th scope="col" style="width: 8%">Resultado</th><th scope="col" style="width: 7%">BIAS%</th><th scope="col" style="width: 6%">z</th><th scope="col" style="width: 5%">n</th><th scope="col" style="width: 6%">ETa%</th><th scope="col" style="width: 11%">Uso do ETa</th><th scope="col" style="width: 14%">Critério do departamento</th></tr></thead>
+    <table class="t" style="min-width: 1500px">
+      <thead><tr><th scope="col" style="width: 4%">Prog.</th><th scope="col" style="width: 4%">Ronda</th><th scope="col" style="width: 13%">Analito</th><th scope="col" style="width: 5%">Amostra</th><th scope="col" style="width: 7%">Resultado</th><th scope="col" style="width: 7%">Peer: alvo · n</th><th scope="col" style="width: 6%">Peer: BIAS% · z</th><th scope="col" style="width: 7%">Todos: média · n</th><th scope="col" style="width: 7%">Todos: BIAS% · SDI</th><th scope="col" style="width: 8%">Frente a</th><th scope="col" style="width: 5%">ETa%</th><th scope="col" style="width: 10%">Uso do ETa</th><th scope="col" style="width: 12%">Critério do departamento</th></tr></thead>
       <tbody>
         <sc-for list="{{results}}" as="r" hint-placeholder-count="12">
           <tr>
             <td>{{r.prog}}</td><td class="num">{{r.rnd}}</td>
             <td><button class="lk" onClick="{{r.go}}">{{r.name}}</button><div style="font-size: 11px; color: #5b616b">Edeia {{r.code}}</div></td>
-            <td>{{r.sample}}</td><td class="num">{{r.target}}</td><td class="num">{{r.result}} <span style="color: #5b616b; font-size: 11px">{{r.unit}}</span></td>
-            <td class="num">{{r.biasTxt}}</td><td class="num">{{r.zTxt}}</td><td class="num">{{r.nTxt}}</td><td class="num">{{r.etaTxt}}</td>
+            <td>{{r.sample}}</td><td class="num">{{r.result}} <span style="color: #5b616b; font-size: 11px">{{r.unit}}</span></td>
+            <td class="num">{{r.target}} · {{r.nTxt}}</td><td class="{{r.peerCls}}">{{r.peerTxt}}</td>
+            <td class="num">{{r.meanAllTxt}} · {{r.nAllTxt}}</td><td class="{{r.allCls}}">{{r.allTxt}}</td>
+            <td><span class="{{r.chipCls}}" title="{{r.frenteWhy}}">{{r.frenteTxt}}</span></td><td class="num">{{r.etaTxt}}</td>
             <td><div style="display: flex; align-items: center; gap: 8px"><svg width="80" height="8" aria-hidden="true"><rect x="0" y="0" width="80" height="8" rx="4" fill="#eceef1"></rect><rect x="0" y="0" width="{{r.useW}}" height="8" rx="4" fill="{{r.useFill}}"></rect></svg><span class="num" style="font-size: 12px">{{r.useTxt}}</span></div></td>
             <td><span class="{{r.badge}}" title="{{r.why}}">{{r.outcome}}</span></td>
           </tr>
@@ -187,7 +195,7 @@ a{color:#1b64be}a:hover{color:#0f4a96}
         <div style="font-size: 13px; color: #5b616b">Edeia {{an.code}} · {{an.prog}} · {{an.unit}}</div>
       </div>
       <div style="font-size: 13px; color: #3d4148; line-height: 1.5">ETa {{an.eta}}% — fonte: {{an.etaSrc}} (actualizado {{an.etaDate}}). {{an.etaNote}}</div>
-      <div style="font-size: 13px; color: #3d4148">Grupo de comparação: {{an.group}}</div>
+      <div style="font-size: 13px; color: #3d4148">Peer group: {{an.group}}. Avaliado frente a: <span class="{{an.chipCls}}">{{an.frente}}</span> <span style="color: #5b616b">({{an.frenteWhy}})</span></div>
     </section>
     <div style="display: flex; flex-wrap: wrap; gap: 16px">
       <section style="flex: 1 1 380px; min-width: 0; background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
@@ -224,13 +232,36 @@ a{color:#1b64be}a:hover{color:#0f4a96}
       </section>
     </div>
     <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+        <div style="font-size: 14px; font-weight: 600">Desempenho em função da concentração</div>
+        <div style="font-size: 12px; color: #5b616b">Diferença ao alvo (resultado − alvo, {{an.unit}}) contra a concentração do alvo. Área: ±ETa ({{an.eta}}%).</div>
+      </div>
+      <svg viewBox="0 0 560 270" style="width: 100%; max-width: 680px; height: auto" role="img" aria-label="Diferença ao alvo em função da concentração, com a área do ETa em triângulo">
+        <polygon points="{{tri.poly}}" fill="#fff8e1" stroke="#c99a2e" stroke-width="1"></polygon>
+        <line x1="56" y1="{{tri.y0}}" x2="500" y2="{{tri.y0}}" stroke="#666666" stroke-dasharray="4 3"></line>
+        <line x1="56" y1="16" x2="56" y2="226" stroke="#c9cdd3"></line>
+        <line x1="56" y1="226" x2="500" y2="226" stroke="#c9cdd3"></line>
+        <sc-for list="{{tri.yt}}" as="k" hint-placeholder-count="5"><text x="50" y="{{k.y}}" text-anchor="end" font-size="11" fill="#666666">{{k.label}}</text></sc-for>
+        <sc-for list="{{tri.xt}}" as="k" hint-placeholder-count="5"><text x="{{k.x}}" y="242" text-anchor="middle" font-size="11" fill="#666666">{{k.label}}</text></sc-for>
+        <text x="504" y="{{tri.upY}}" font-size="11" fill="#7a4b00">+{{tri.upTxt}}</text>
+        <text x="504" y="{{tri.dnY}}" font-size="11" fill="#7a4b00">−{{tri.upTxt}}</text>
+        <text x="278" y="262" text-anchor="middle" font-size="12" fill="#4a4f57">Concentração do alvo ({{an.unit}})</text>
+        <sc-for list="{{tri.pts}}" as="p" hint-placeholder-count="10"><circle cx="{{p.cx}}" cy="{{p.cy}}" r="{{p.r}}" class="{{p.cls}}" stroke="#ffffff" stroke-width="1.5"><title>{{p.tip}}</title></circle></sc-for>
+      </svg>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: #4a4f57; align-items: center">
+        <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="5" class="pn"></circle></svg>2025</span>
+        <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="4" class="pc"></circle></svg>Rondas anteriores</span>
+        <span>{{tri.note}}</span>
+      </div>
+    </section>
+    <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
       <div style="font-size: 14px; font-weight: 600">Resultados de 2025 e rastreabilidade</div>
       <div style="overflow-x: auto">
         <table class="t" style="min-width: 900px">
-          <thead><tr><th scope="col" style="width: 7%">Ronda</th><th scope="col" style="width: 7%">Amostra</th><th scope="col" style="width: 9%">Alvo</th><th scope="col" style="width: 9%">Resultado</th><th scope="col" style="width: 8%">BIAS%</th><th scope="col" style="width: 6%">z</th><th scope="col" style="width: 5%">n</th><th scope="col" style="width: 21%">Decisão e justificação</th><th scope="col" style="width: 28%">Origem e verificação da extracção</th></tr></thead>
+          <thead><tr><th scope="col" style="width: 7%">Ronda</th><th scope="col" style="width: 7%">Amostra</th><th scope="col" style="width: 9%">Alvo</th><th scope="col" style="width: 9%">Resultado</th><th scope="col" style="width: 9%">Peer: BIAS% · z</th><th scope="col" style="width: 10%">Todos: BIAS% · SDI</th><th scope="col" style="width: 21%">Decisão e justificação</th><th scope="col" style="width: 28%">Origem e verificação da extracção</th></tr></thead>
           <tbody>
             <sc-for list="{{anRows}}" as="r" hint-placeholder-count="6">
-              <tr><td class="num">{{r.rnd}}</td><td>{{r.sample}}</td><td class="num">{{r.target}}</td><td class="num">{{r.result}}</td><td class="num">{{r.biasTxt}}</td><td class="num">{{r.zTxt}}</td><td class="num">{{r.nTxt}}</td>
+              <tr><td class="num">{{r.rnd}}</td><td>{{r.sample}}</td><td class="num">{{r.target}}</td><td class="num">{{r.result}}</td><td class="{{r.peerCls}}">{{r.peerTxt}}<div style="font-size: 11px; color: #5b616b; font-weight: 400">n={{r.nTxt}}</div></td><td class="{{r.allCls}}">{{r.allTxt}}<div style="font-size: 11px; color: #5b616b; font-weight: 400">n={{r.nAllTxt}} · CV {{r.cvAllTxt}}</div></td>
               <td><div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start"><span class="{{r.badge}}">{{r.outcome}}</span><span style="font-size: 12px; color: #4a4f57">{{r.why}}</span></div></td>
               <td style="font-size: 12px; color: #4a4f57">Relatório {{r.prog}} ronda {{r.rnd}}, pág. {{r.page}} · diff%: {{r.vDiff}} · z: {{r.vZ}}</td></tr>
             </sc-for>
@@ -242,16 +273,103 @@ a{color:#1b64be}a:hover{color:#0f4a96}
 </div>
 </sc-if>
 
+<sc-if value="{{isRecords}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+  <aside style="flex: 1 1 200px; max-width: 240px; display: flex; flex-direction: column; gap: 6px" aria-label="Rondas">
+    <div style="font-size: 12px; font-weight: 600; color: #5b616b; text-transform: uppercase; letter-spacing: .06em">Ensaios (rondas)</div>
+    <sc-for list="{{roundList}}" as="a" hint-placeholder-count="6"><button class="{{a.cls}}" onClick="{{a.go}}">{{a.label}}</button></sc-for>
+  </aside>
+  <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px">
+      <sc-for list="{{recKpis}}" as="k" hint-placeholder-count="5">
+        <div style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+          <div style="font-size: 12px; color: #5b616b; font-weight: 500">{{k.label}}</div>
+          <div class="num" style="font-size: 24px; font-weight: 700">{{k.value}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 14px; font-weight: 600">Comentário do ensaio {{recRoundLabel}}</div>
+      <div style="font-size: 12px; color: #5b616b; line-height: 1.5">Para ocorrências que afectam todos os analitos da ronda (amostras danificadas, transporte, atraso na recepção, erro do organizador).</div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px">
+        <label class="fld">Tipo de ocorrência<select class="in" value="{{rf.kind}}" onChange="{{rf.setKind}}"><sc-for list="{{roundKinds}}" as="o" hint-placeholder-count="4"><option value="{{o}}">{{o}}</option></sc-for></select></label>
+        <label class="fld">Efeito nos resultados da ronda<select class="in" value="{{rf.effect}}" onChange="{{rf.setEffect}}"><sc-for list="{{roundEffects}}" as="o" hint-placeholder-count="3"><option value="{{o}}">{{o}}</option></sc-for></select></label>
+      </div>
+      <label class="fld">Comentário<textarea class="in" rows="3" value="{{rf.text}}" onChange="{{rf.setText}}" placeholder="Descrição da ocorrência e da evidência (ex.: registo de temperatura à recepção)"></textarea></label>
+      <div style="display: flex; gap: 8px"><button class="btn" onClick="{{rf.save}}">Guardar comentário do ensaio</button></div>
+      <sc-for list="{{roundNotes}}" as="n" hint-placeholder-count="0">
+        <div style="border: 1px solid #e3e6ea; border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; background: #fafbfc">
+          <div style="font-weight: 600">{{n.kind}} · <span style="font-weight: 400; color: #5b616b">{{n.effect}}</span></div>
+          <div>{{n.text}}</div>
+          <div style="font-size: 11px; color: #5b616b">{{n.meta}}</div>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center">
+        <div style="font-size: 14px; font-weight: 600">Resultados do ensaio e respectivo registo</div>
+        <button class="btn sec" onClick="{{openAdmin}}">Registar falha administrativa sem resultado</button>
+      </div>
+      <div style="font-size: 12px; color: #5b616b; line-height: 1.5">Resultados aceitáveis recebem o comentário automático «Aceitável». Um resultado que infringe o critério (ou requer avaliação técnica) fica pendente até ter classificação da causa, comentário e acções.</div>
+      <div style="overflow-x: auto">
+        <table class="t" style="min-width: 760px">
+          <thead><tr><th scope="col" style="width: 28%">Analito</th><th scope="col" style="width: 10%">Amostra</th><th scope="col" style="width: 20%">Critério</th><th scope="col" style="width: 28%">Registo</th><th scope="col" style="width: 14%">Acção</th></tr></thead>
+          <tbody>
+            <sc-for list="{{recRows}}" as="r" hint-placeholder-count="8">
+              <tr><td>{{r.name}}</td><td>{{r.sample}}</td><td><span class="{{r.badge}}">{{r.outcome}}</span></td><td style="font-size: 12px; color: #3d4148">{{r.recTxt}}</td><td><button class="lk" onClick="{{r.open}}">{{r.actTxt}}</button></td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <sc-if value="{{formOpen}}" hint-placeholder-val="{{ false }}">
+    <section style="background: #fff; border: 2px solid #191919; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 14px; font-weight: 600">Registo: {{ff.target}}</div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px">
+        <label class="fld">Classificação da causa<select class="in" value="{{ff.cat}}" onChange="{{ff.setCat}}"><sc-for list="{{cats}}" as="o" hint-placeholder-count="5"><option value="{{o}}">{{o}}</option></sc-for></select></label>
+        <label class="fld">Subcategoria<select class="in" value="{{ff.sub}}" onChange="{{ff.setSub}}"><sc-for list="{{subs}}" as="o" hint-placeholder-count="5"><option value="{{o}}">{{o}}</option></sc-for></select></label>
+        <label class="fld">Responsável<input class="in" value="{{ff.who}}" onChange="{{ff.setWho}}" placeholder="Iniciais"></label>
+        <label class="fld">Estado<select class="in" value="{{ff.state}}" onChange="{{ff.setState}}"><sc-for list="{{states}}" as="o" hint-placeholder-count="3"><option value="{{o}}">{{o}}</option></sc-for></select></label>
+      </div>
+      <label class="fld">Comentário justificativo (análise da causa)<textarea class="in" rows="3" value="{{ff.text}}" onChange="{{ff.setText}}" placeholder="Repetição da amostra: persiste / não persiste; CIQ, calibração, reagente…"></textarea></label>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px">
+        <label class="fld">Acção correctiva<textarea class="in" rows="2" value="{{ff.corr}}" onChange="{{ff.setCorr}}"></textarea></label>
+        <label class="fld">Acção preventiva e verificação da eficácia<textarea class="in" rows="2" value="{{ff.prev}}" onChange="{{ff.setPrev}}"></textarea></label>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><button class="btn" onClick="{{ff.save}}">Guardar registo</button><button class="btn sec" onClick="{{ff.cancel}}">Cancelar</button></div>
+    </section>
+    </sc-if>
+
+    <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 14px; font-weight: 600">Registos guardados ({{recCount}})</div>
+      <sc-for list="{{recList}}" as="n" hint-placeholder-count="0">
+        <div style="border: 1px solid #e3e6ea; border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; background: #fafbfc">
+          <div style="font-weight: 600">{{n.target}} · <span style="font-weight: 500">{{n.cat}}</span> <span style="color: #5b616b; font-weight: 400">({{n.sub}})</span></div>
+          <div>{{n.text}}</div>
+          <div style="font-size: 12px; color: #3d4148">Correctiva: {{n.corr}} · Preventiva: {{n.prev}}</div>
+          <div style="font-size: 11px; color: #5b616b">{{n.meta}}</div>
+        </div>
+      </sc-for>
+      <div style="font-size: 12px; color: #5b616b">No esboço, os registos ficam só nesta página e desaparecem ao recarregar. Na app ficam na base de dados com autor, data, histórico de alterações e aprovação.</div>
+    </section>
+  </div>
+</div>
+</sc-if>
+
 <footer style="font-size: 12px; color: #5b616b; line-height: 1.6; border-top: 1px solid #e3e6ea; padding-top: 12px">
   Critério: Plano de AEQ do departamento, secção 4.1 (alvo Labquality = consenso do grupo do método). ETa: tabela {{etaFile}} (SHA-256 {{etaSha}}…). Grupo &lt; 10 laboratórios: só o BIAS decide (interpretação a confirmar). Esboço sem dados persistidos: os números vêm da extracção determinística dos {{nPdf}} PDFs.
 </footer>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { view: 'overview', prog: 'all', rnd: 'all', code: '302' };
+    this.state = { view: 'overview', prog: 'all', rnd: 'all', code: '302', recRound: 'L15|25/3', records: [], roundNotes: [], form: null,
+      rf: { kind: 'Amostras danificadas ou fora de temperatura', effect: 'Só registo (resultados mantêm-se)', text: '' } };
   }
   data() {
     if (!this._d) { this._d = __DATA__; }
@@ -280,7 +398,13 @@ class Component extends DCLogic {
         zTxt: this.fmt(r.z, 2), nTxt: r.n === null ? '—' : String(r.n), etaTxt: this.fmt(r.eta, 1),
         useW: u === null ? 0 : Math.min(80, 80 * u), useTxt: u === null ? '—' : Math.round(u * 100) + '%',
         useFill: u === null ? '#eceef1' : (u > 1 ? '#dc3c3d' : (u > 0.75 ? '#f2a600' : '#257de0')),
-        badge: this.badge(r.outcome), go: go(r.code)
+        badge: this.badge(r.outcome), go: go(r.code),
+        peerTxt: (r.biasPeer === null ? '—' : this.fmt(r.biasPeer, 1) + '%') + ' · ' + this.fmt(r.zPeer, 2),
+        allTxt: (r.biasAll === null ? '—' : this.fmt(r.biasAll, 1) + '%') + ' · ' + this.fmt(r.sdiAll, 2),
+        peerCls: 'num' + (r.frente === 'peer' ? ' used' : ' dim'), allCls: 'num' + (r.frente === 'todos' ? ' used' : ' dim'),
+        meanAllTxt: r.meanAll || '—', cvAllTxt: r.cvAll === null ? '—' : this.fmt(r.cvAll, 1) + '%', nAllTxt: r.nAll === null ? '—' : String(r.nAll),
+        frenteTxt: r.frente === 'peer' ? 'peer group' : (r.frente === 'todos' ? 'todos os métodos' : 'sem grupo válido'),
+        chipCls: 'chip' + (r.frente === 'peer' ? '' : (r.frente === 'todos' ? ' all' : ' none'))
       });
     };
     const mk = (opts, key) => opts.map((o) => ({ label: o[1], cls: 'seg' + (st[key] === o[0] ? ' on' : ''), go: () => this.setState({ [key]: o[0] }) }));
@@ -353,6 +477,23 @@ class Component extends DCLogic {
       const last = pts[pts.length - 1];
       return { cls: i ? 's2' : 's1', pts: pts, path: path || 'M0 0', label: s, lx: last ? Math.min(last.cx + 8, 470) : 0, ly: last ? last.cy + (i ? 12 : -6) : -10 };
     });
+    const tp = hist.filter((h) => h.target !== null && h.result !== null);
+    const xMaxRaw = tp.length ? Math.max.apply(null, tp.map((h) => h.target)) : 1;
+    const xMax = xMaxRaw * 1.1;
+    const etaF = (a0.eta || 0) / 100;
+    const dMax = Math.max(etaF * xMax * 1.15, ...tp.map((h) => Math.abs(h.result - h.target) * 1.15), 1e-9);
+    const TX = (v) => 56 + 444 * v / xMax;
+    const TY = (d) => 121 - 105 * d / dMax;
+    const nice = (v) => { const a = Math.abs(v); if (a < 1e-9) return '0'; const d = a >= 100 ? 0 : (a >= 10 ? 1 : (a >= 1 ? 2 : 3)); return v.toFixed(d).replace('.', ','); };
+    const tri = {
+      poly: TX(0) + ',' + TY(0) + ' ' + TX(xMax) + ',' + TY(etaF * xMax) + ' ' + TX(xMax) + ',' + TY(-etaF * xMax),
+      y0: TY(0), upY: TY(etaF * xMax) + 4, dnY: TY(-etaF * xMax) + 4, upTxt: nice(etaF * xMax),
+      yt: [-dMax, -dMax / 2, 0, dMax / 2, dMax].map((d) => ({ y: TY(d) + 4, label: nice(d) })),
+      xt: [0, 0.25, 0.5, 0.75, 1].map((f) => ({ x: TX(f * xMax), label: nice(f * xMax) })),
+      pts: tp.map((h) => { const cur = h.rnd.indexOf('25/') === 0; const d = h.result - h.target; return { cx: TX(h.target), cy: TY(d), r: cur ? 5.5 : 4, cls: cur ? 'pn' : 'pc',
+        tip: h.rnd + ' ' + h.sample + ' · alvo ' + nice(h.target) + ' · resultado ' + nice(h.result) + ' · diferença ' + nice(d) + ' (limite ±' + nice(etaF * h.target) + ')' }; }),
+      note: tp.length + ' resultados desde ' + (rnds[0] || '—') + '. Alvo = valor do peer group publicado.'
+    };
     const zAxis = [-4, -2, 0, 2, 4].map((t) => ({ y: ZY(t) + 4, label: String(t) }));
     const bAxis = [-bMax, -bMax / 2, 0, bMax / 2, bMax].map((t) => ({ y: BY(t) + 4, label: Math.round(t) + '%' }));
     const xAxis = rnds.map((rd) => ({ x: RX(rd), label: rd }));
@@ -360,13 +501,58 @@ class Component extends DCLogic {
     all.forEach((r) => { if (codesAll.indexOf(r.code) < 0) codesAll.push(r.code); });
     codesAll.sort((a, b) => (progOf[a] + nameOf[a]).localeCompare(progOf[b] + nameOf[b], 'pt'));
     const analyteList = codesAll.filter((c) => st.prog === 'all' || progOf[c] === st.prog).map((c) => ({ label: progOf[c] + ' · ' + nameOf[c], cls: 'pick' + (c === code ? ' on' : ''), go: go(c) }));
-    const nav = [['overview', 'Visão geral'], ['results', 'Resultados'], ['analyte', 'Analito']];
-    const pctz = (rnds.length ? '' : '');
+    const nav = [['overview', 'Visão geral'], ['results', 'Resultados'], ['analyte', 'Analito'], ['records', 'Registos e acções']];
+    // --- registos e acções
+    const CATS = { 'Analítica (método)': ['calibração', 'reagente', 'equipamento', 'execução técnica', 'CIQ não detectou', 'outra'],
+      'Administrativa': ['esquecimento no envio (não submissão)', 'erro de unidades', 'erro na conversão de unidades', 'troca de amostras', 'erro de transcrição', 'método/grupo mal declarado', 'outra'],
+      'Pré-analítica / material': ['reconstituição', 'conservação', 'amostra danificada', 'outra'],
+      'Externa (organizador / transporte)': ['material do organizador', 'avaliação do organizador', 'transporte', 'outra'],
+      'Indeterminada': ['causa não identificada'] };
+    const catNames = Object.keys(CATS);
+    const roundKeys = [];
+    all.forEach((r) => { const k = r.prog + '|' + r.rnd; if (roundKeys.indexOf(k) < 0) roundKeys.push(k); });
+    roundKeys.sort();
+    const rk = st.recRound;
+    const roundList = roundKeys.map((k) => ({ label: k.replace('|', ' · ronda '), cls: 'pick' + (k === rk ? ' on' : ''), go: () => this.setState({ recRound: k, form: null }) }));
+    const keyOf = (r) => r.prog + '|' + r.rnd + '|' + r.code + '|' + r.sample;
+    const recFor = (k) => st.records.filter((x) => x.key === k);
+    const now = () => new Date().toLocaleString('pt-PT');
+    const openForm = (key, target, cat) => () => this.setState({ form: { key: key, target: target, cat: cat, sub: CATS[cat][0], who: '', state: 'Em análise', text: '', corr: '', prev: '' } });
+    const inRound = all.filter((r) => r.prog + '|' + r.rnd === rk);
+    const recRows = inRound.map((r) => {
+      const k = keyOf(r); const rec = recFor(k); const needs = r.outcome !== 'aceitável';
+      const target = r.name + ' · ' + r.sample + ' · ' + r.prog + ' ' + r.rnd;
+      return { name: r.name, sample: r.sample, outcome: r.outcome, badge: this.badge(r.outcome),
+        recTxt: rec.length ? rec[rec.length - 1].cat + ' — ' + rec[rec.length - 1].state : (needs ? 'Pendente: falta classificação e comentário' : 'Aceitável (comentário automático)'),
+        actTxt: rec.length ? 'Novo registo' : (needs ? 'Classificar' : 'Comentar'), open: openForm(k, target, needs ? 'Indeterminada' : 'Analítica (método)') };
+    });
+    const f = st.form;
+    const setF = (field) => (e) => this.setState({ form: Object.assign({}, this.state.form, { [field]: e.target.value }) });
+    const ff = f ? Object.assign({}, f, {
+      setCat: (e) => this.setState({ form: Object.assign({}, this.state.form, { cat: e.target.value, sub: CATS[e.target.value][0] }) }),
+      setSub: setF('sub'), setWho: setF('who'), setState: setF('state'), setText: setF('text'), setCorr: setF('corr'), setPrev: setF('prev'),
+      save: () => { const x = Object.assign({}, this.state.form, { round: rk, meta: 'Guardado em ' + now() + (this.state.form.who ? ' por ' + this.state.form.who : '') }); this.setState({ records: this.state.records.concat([x]), form: null }); },
+      cancel: () => this.setState({ form: null }) }) : { cat: catNames[0], sub: '', target: '' };
+    const setR = (field) => (e) => this.setState({ rf: Object.assign({}, this.state.rf, { [field]: e.target.value }) });
+    const rf = Object.assign({}, st.rf, { setKind: setR('kind'), setEffect: setR('effect'), setText: setR('text'),
+      save: () => { const n = Object.assign({}, this.state.rf, { round: rk, meta: 'Guardado em ' + now() }); this.setState({ roundNotes: this.state.roundNotes.concat([n]), rf: Object.assign({}, this.state.rf, { text: '' }) }); } });
+    const recsRound = st.records.filter((x) => x.round === rk);
+    const ruleFails = inRound.filter((r) => r.outcome !== 'aceitável' && r.outcome !== 'não avaliável').length;
+    const unclassified = inRound.filter((r) => r.outcome.indexOf('falha') === 0 || r.outcome === 'requer avaliação técnica').filter((r) => !recFor(keyOf(r)).length).length;
+    const cntCat = (c) => recsRound.filter((x) => x.cat === c).length;
+    const recKpis = [
+      { label: 'Falhas analíticas', value: String(cntCat('Analítica (método)')) },
+      { label: 'Falhas administrativas', value: String(cntCat('Administrativa')) },
+      { label: 'Pré-analíticas / externas', value: String(cntCat('Pré-analítica / material') + cntCat('Externa (organizador / transporte)')) },
+      { label: 'Critério infringido por classificar', value: String(unclassified) },
+      { label: 'Resultados na ronda', value: String(inRound.length) }
+    ];
+    const pctz = ruleFails;
     return {
       progBtns: mk([['all', 'Todos'], ['L2', 'L2 Lípidos'], ['L15', 'L15 Marcadores']], 'prog'),
       rndBtns: mk([['all', 'Todas'], ['25/1', '25/1'], ['25/2', '25/2'], ['25/3', '25/3']], 'rnd'),
       navBtns: nav.map((o) => ({ label: o[1], cls: 'nav' + (st.view === o[0] ? ' on' : ''), go: () => this.setState({ view: o[0] }) })),
-      isOverview: st.view === 'overview', isResults: st.view === 'results', isAnalyte: st.view === 'analyte',
+      isRecords: st.view === 'records', isOverview: st.view === 'overview', isResults: st.view === 'results', isAnalyte: st.view === 'analyte',
       pipeline: [
         { step: '1 · Relatórios', value: String(D.nPdf), text: 'PDFs Labquality guardados sem alteração (RAW imutável).' },
         { step: '2 · Extracção', value: '139', text: 'Linhas da ronda actual lidas por coordenadas; valores literais e página de origem.' },
@@ -388,11 +574,18 @@ class Component extends DCLogic {
       stripRows: stripRows, stripTicks: stripTicks, stripPoints: stripPoints,
       summary: summary, results: results, resultsCount: results.length,
       analyteList: analyteList,
-      an: { name: a0.name || '—', code: code, prog: a0.prog || '', unit: a0.unit || '', eta: this.fmt(a0.eta, 1), etaSrc: a0.etaSrc || '—', etaDate: '2023-01-01', etaNote: a0.etaNote || '', group: a0.group || '—' },
+      an: { name: a0.name || '—', code: code, prog: a0.prog || '', unit: a0.unit || '', eta: this.fmt(a0.eta, 1), etaSrc: a0.etaSrc || '—', etaDate: '2023-01-01', etaNote: a0.etaNote || '', group: a0.group || '—', frente: aRows.every((x) => x.frente === a0.frente) ? (a0.frenteTxt || '—') : 'varia por ronda', frenteWhy: aRows.every((x) => x.frente === a0.frente) ? (a0.frenteWhy || '') : 'ver coluna «Todos» na tabela abaixo', chipCls: a0.chipCls || 'chip' },
       zSeries: series('z', ZY, ''), bSeries: series('bias', BY, '%'),
-      zAxis: zAxis, bAxis: bAxis, xAxis: xAxis,
+      zAxis: zAxis, bAxis: bAxis, xAxis: xAxis, tri: tri,
       bBand: { y: BY(eta), y2: BY(-eta), h: Math.max(0, BY(-eta) - BY(eta)), ty: BY(eta) + 4, ty2: BY(-eta) + 4 },
-      anRows: aRows, etaFile: D.etaFile, etaSha: D.etaSha, nPdf: D.nPdf
+      anRows: aRows,
+      roundList: roundList, recKpis: recKpis, recRoundLabel: rk.replace('|', ' · ronda '), recRows: recRows,
+      roundKinds: ['Amostras danificadas ou fora de temperatura', 'Atraso no transporte ou na recepção', 'Erro do organizador (material ou relatório)', 'Outra ocorrência do ensaio'],
+      roundEffects: ['Só registo (resultados mantêm-se)', 'Excluir a ronda do cálculo de desempenho', 'Excluir só os analitos afectados'],
+      rf: rf, roundNotes: st.roundNotes.filter((n) => n.round === rk),
+      formOpen: !!f, ff: ff, cats: catNames, subs: CATS[ff.cat] || [], states: ['Em análise', 'Acção em curso', 'Fechado (eficácia verificada)'],
+      openAdmin: openForm(rk + '|sem-resultado|' + Date.now(), 'Ensaio ' + rk.replace('|', ' · ronda ') + ' (sem resultado)', 'Administrativa'),
+      recList: st.records.filter((x) => x.round === rk), recCount: st.records.filter((x) => x.round === rk).length, etaFile: D.etaFile, etaSha: D.etaSha, nPdf: D.nPdf
     };
   }
 }

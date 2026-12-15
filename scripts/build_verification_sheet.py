@@ -108,6 +108,7 @@ def _rows(report: LabqualityReport) -> list[list[object]]:
             diff = h.diff_pct_literal if h else None
             z = h.z_literal if h else None
             sd = peer.sd_literal if peer else None
+            allm = b.all_methods if b else None
             notes = []
             if n_dup > 1:
                 notes.append(
@@ -139,6 +140,10 @@ def _rows(report: LabqualityReport) -> list[list[object]]:
                     peer.n_literal if peer else None,
                     target,
                     sd,
+                    allm.n_literal if allm else None,
+                    allm.x_literal if allm else None,
+                    allm.sd_literal if allm else None,
+                    allm.cv_literal if allm else None,
                     result,
                     diff,
                     z,
@@ -167,6 +172,10 @@ HEADERS: list[tuple[str, int]] = [
     ("n grupo", 8),
     ("Alvo (x)", 10),
     ("SD grupo", 9),
+    ("n todos", 8),
+    ("Média todos", 10),
+    ("SD todos", 9),
+    ("CV% todos", 9),
     ("Resultado lab", 12),
     ("diff% publicado", 11),
     ("z publicado", 10),
@@ -269,6 +278,8 @@ def build(out: Path, pdfs: list[Path]) -> dict[str, int]:
             for n in (
                 "Alvo (x)",
                 "SD grupo",
+                "Média todos",
+                "SD todos",
                 "Resultado lab",
                 "diff% publicado",
                 "z publicado",

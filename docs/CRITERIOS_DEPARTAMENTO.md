@@ -14,6 +14,16 @@ apenas a regra implementada e onde está no código.
 - Limite de SDI por programa: vem da tabela `config/criterios_desempenho_*.csv`.
 - ETa% por análise: vem da versão escolhida de `config/eta/eta_limites_*.csv`.
 
+## Grupo de comparação (decisão de 2026-12-15)
+- Peer group com n ≥ 10 → frente ao peer group (valores publicados pela Labquality).
+- Peer group com n < 10 → frente a todos os métodos, se esse grupo tiver n ≥ 10. BIAS% e SDI
+  frente a todos são CALCULADOS pelo AEQ Manager (média e SD de «All methods»; SD censurado →
+  sem SDI). Código: `aeq/domain/comparison.py`.
+- CV% de todos os métodos > 10% (Plano 4.1 b): a escolha mantém-se mas fica assinalada — a
+  confirmar se deve bloquear a avaliação estatística.
+- Nenhum grupo com n ≥ 10 → só o BIAS (frente ao peer) pode decidir.
+- A escolha automática poderá ser substituída manualmente, com registo de quem, quando e porquê.
+
 ## Interpretações do código que o plano não define (A CONFIRMAR)
 1. **Grupo < 10 laboratórios ou n desconhecido** (alvo de consenso): o SDI não é usado.
    |BIAS| ≤ ETa → aceitável; |BIAS| > ETa → «requer avaliação técnica» (sem decisão automática).
