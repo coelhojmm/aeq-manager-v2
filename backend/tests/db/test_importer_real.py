@@ -32,3 +32,23 @@ def test_importa_os_seis_relatorios_de_2025(conn: psycopg.Connection[Any], tmp_p
     # Reimportar é idempotente.
     again = [import_labquality_pdf(conn, p, storage_dir=tmp_path, actor="teste") for p in pdfs]
     assert all(o.status == "duplicado" for o in again)
+
+
+def test_avaliacao_real_de_2025(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    from aeq.services.evaluator import evaluate_current
+
+    config = Path(__file__).resolve().parents[3] / "config"
+    for p in sorted(Path(PDF_DIR or ".").glob("*.pdf")):
+        import_labquality_pdf(conn, p, storage_dir=tmp_path, actor="teste")
+    out = evaluate_current(
+        conn,
+        criteria_path=config / "criterios_desempenho_2026-12-15.csv",
+        eta_path=config / "eta" / "eta_limites_2026-12-15.csv",
+        actor="teste",
+    )
+    # 131 projectados (2 linhas AMH por decidir): 130 aceitáveis, 1 não avaliável (hCG livre).
+    assert out.outcomes == {"aceitavel": 130, "nao_avaliavel": 1}
+    n_todos = conn.execute(
+        "SELECT count(*) FROM v_decision_current WHERE decision_group = 'todos'"
+    ).fetchone()
+    assert n_todos is not None and n_todos[0] == 10

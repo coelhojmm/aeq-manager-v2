@@ -24,7 +24,7 @@ packages = ["backend/src/aeq"]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
-pythonpath = ["backend/src"]
+pythonpath = ["backend/src", "backend/tests/helpers"]
 addopts = "-q"
 
 [tool.ruff]
