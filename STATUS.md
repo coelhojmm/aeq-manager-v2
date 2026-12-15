@@ -33,8 +33,8 @@ Actualizado: 2026-12-14
    oficial, testes de concorrência e rollback.
 2. API FastAPI mínima e Docker Compose completo (db, api, web).
 3. Protótipos dos ecrãs com dados sintéticos identificados.
-4. Aguardar confirmação dos códigos Edeia propostos (config/labquality_analyte_map.csv) e dos
-   critérios de desempenho por analito (José está a reunir).
+4. Aguardar os critérios de desempenho por analito (José está a reunir).
+   Mapeamento Labquality → Edeia aprovado por José Coelho em 2026-12-15.
 
 ## Limitações conhecidas
 - Nenhum PDF real foi processado. Nenhum dado real usado.
