@@ -43,7 +43,7 @@ Actualizado: 2026-12-15
   (transporte, amostras danificadas, erro do organizador; efeito só registo / excluir ronda /
   excluir analitos), casos ligados a resultados OU a um ensaio sem resultado (não submissão),
   histórico de casos escrito por gatilho, casos fechados congelados. Serviço
-  services/records.py com regras de fecho (PROPOSTA): categoria; causa provável salvo
+  services/records.py com regras de fecho (aprovadas 15/12): categoria; causa provável salvo
   "indeterminada"; analítica exige impacto nos doentes e ≥ 1 acção correctiva concluída.
   CLI `pendentes`.
 - Fatia D (branch feat/api, sobre a C): API FastAPI em backend/src/aeq/api (leitura: programas,
