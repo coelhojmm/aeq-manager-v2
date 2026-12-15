@@ -52,9 +52,11 @@ def client(
         app.dependency_overrides.clear()
 
 
-def test_sem_modo_dev_recusa(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sem_modo_dev_cabecalho_nao_autentica(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("AEQ_AUTH_MODE")
-    assert client.get("/api/programas", headers=H).status_code == 503
+    assert client.get("/api/programas", headers=H).status_code == 401
 
 
 def test_sem_utilizador_recusa(client: TestClient) -> None:

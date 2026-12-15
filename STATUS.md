@@ -48,10 +48,15 @@ Actualizado: 2026-12-15
 - Fatia D (branch feat/api, sobre a C): API FastAPI em backend/src/aeq/api (leitura: programas,
   resumo, resultados com filtros, detalhe com versões/decisões/comentários/casos, série por
   analito, pendentes, ocorrências, casos com histórico; escrita só via services/records.py).
-  Decimais saem como texto (I7). Autenticação POR DECIDIR: só existe modo dev explícito
-  (AEQ_AUTH_MODE=dev + cabeçalho X-AEQ-Utilizador); sem ele a API recusa tudo (503).
+  Decimais saem como texto (I7).
+- Contas locais (branch feat/contas-locais, sobre a D; decisão de 15/12): migração 0004
+  (app_user, app_session), services/auth.py — Argon2id, mínimo 15 caracteres sem regras de
+  composição (NIST SP 800-63B-4), bloqueio 15 min após 5 falhas, sessão por cookie HttpOnly
+  SameSite=Strict com token guardado só em SHA-256, 30 min inactividade / 12 h máximo,
+  perfis leitura < tecnico < admin; CLI `criar-utilizador` para o 1.º administrador.
+  Modo dev (AEQ_AUTH_MODE=dev + X-AEQ-Utilizador) só para desenvolvimento/testes.
   Arranque: `AEQ_DATABASE_URL=... AEQ_AUTH_MODE=dev uv run uvicorn aeq.api.app:app`; /docs.
-- Total: 142 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Total: 152 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
