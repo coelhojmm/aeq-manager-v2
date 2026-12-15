@@ -4,9 +4,14 @@ Família de regra mais frequente na tabela do departamento (versão de 2026-12-1
 
     "VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0"
 
-Interpretação adoptada (A CONFIRMAR pelo responsável científico):
-  * VARSR  — valor-alvo rastreável a sistema de referência: falha se |BIAS%| > ETa%.
-  * ANC / VANRSR — alvo de consenso / não rastreável: falha só se |BIAS%| > ETa% E |SDI| > limite.
+Fonte: Plano de AEQ do departamento (secção 4.1, versão de 2017-04-17):
+  * VARSR — valores-alvo rastreáveis a sistemas de referência: critério único |BIAS%| > ETa%.
+  * ANC e/ou VANRSR — amostras não comutáveis e/ou valores-alvo não rastreáveis (consenso):
+    critério duplo |BIAS%| > ETa% E |SDI| > limite, com grupo de comparação de pelo menos
+    10 laboratórios (ideal ≥ 20).
+  * Grupo com menos de 10 laboratórios (ou n desconhecido): o SDI não é válido como critério.
+    Interpretação adoptada (A CONFIRMAR): só o BIAS pode concluir; |BIAS| ≤ ETa → aceitável;
+    |BIAS| > ETa → requer avaliação técnica (nunca falha nem aceitação automáticas).
   * BIAS% = 100·(x − X)/X (o diff% publicado pelo organizador), comparado em valor absoluto;
     o sinal é preservado no registo (invariante I1).
 
@@ -34,6 +39,7 @@ class Outcome(StrEnum):
     METHOD_FAILURE = "falha (critério do departamento)"
     PENDING_ETA = "pendente: falta ETa"
     NOT_ASSESSABLE = "não avaliável"
+    TECHNICAL_REVIEW = "requer avaliação técnica"
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,14 +49,19 @@ class BiasSdiRule:
     sdi_limit: Decimal
     eta_pct: Decimal | None = None  # ETa% do analito; None = ainda não definido
     source_text: str = ""
+    min_group_n: int = 10  # Plano de AEQ 4.1 b): mínimo 10 laboratórios no grupo
 
     def evaluate(
         self,
         bias_pct: Decimal | None,
         sdi: Decimal | None,
         traceability: TargetTraceability,
+        group_n: int | None = None,
     ) -> tuple[Outcome, str]:
-        """Devolve (resultado, justificação legível)."""
+        """Devolve (resultado, justificação legível).
+
+        group_n: número de laboratórios do grupo de comparação (só conta no alvo de consenso).
+        """
         eta = self.eta_pct
         bias_over = None if (bias_pct is None or eta is None) else abs(bias_pct) > eta
         sdi_over = None if sdi is None else abs(sdi) > self.sdi_limit
@@ -65,6 +76,20 @@ class BiasSdiRule:
                 if bias_over
                 else (Outcome.ACCEPTABLE, f"|BIAS| ≤ ETa {eta}%")
             )
+
+        # Alvo de consenso com grupo pequeno: o SDI não é critério válido.
+        if group_n is None or group_n < self.min_group_n:
+            small = f"grupo com n={group_n if group_n is not None else '?'} < {self.min_group_n}"
+            if bias_over is False:
+                return Outcome.ACCEPTABLE, f"|BIAS| {abs(bias_pct)}% ≤ ETa {eta}% ({small})"  # type: ignore[arg-type]
+            if bias_over:
+                return (
+                    Outcome.TECHNICAL_REVIEW,
+                    f"|BIAS| {abs(bias_pct)}% > ETa {eta}% e {small}: SDI não é válido",  # type: ignore[arg-type]
+                )
+            if bias_pct is None:
+                return Outcome.NOT_ASSESSABLE, f"BIAS% não publicado ({small})"
+            return Outcome.PENDING_ETA, f"{small}: decide só o BIAS vs ETa"
 
         # Alvo de consenso: falha exige as duas condições.
         if sdi_over is False:

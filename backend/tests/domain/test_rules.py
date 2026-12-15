@@ -26,12 +26,12 @@ def test_parse_limites() -> None:
 
 def test_consenso_sdi_dentro_do_limite_e_aceitavel_mesmo_sem_eta() -> None:
     rule = BiasSdiRule(sdi_limit=D("3.0"))
-    outcome, _ = rule.evaluate(D("-4.62"), D("-2.47"), CONS)
+    outcome, _ = rule.evaluate(D("-4.62"), D("-2.47"), CONS, 20)
     assert outcome is Outcome.ACCEPTABLE
 
 
 def test_consenso_sdi_acima_sem_eta_fica_pendente() -> None:
-    outcome, _ = BiasSdiRule(sdi_limit=D("3.0")).evaluate(D("-12"), D("-3.4"), CONS)
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0")).evaluate(D("-12"), D("-3.4"), CONS, 20)
     assert outcome is Outcome.PENDING_ETA
 
 
@@ -45,7 +45,7 @@ def test_consenso_sdi_acima_sem_eta_fica_pendente() -> None:
     ],
 )
 def test_consenso_exige_as_duas_condicoes(bias: D, sdi: D, expected: Outcome) -> None:
-    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10")).evaluate(bias, sdi, CONS)
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10")).evaluate(bias, sdi, CONS, 20)
     assert outcome is expected
 
 
@@ -56,16 +56,49 @@ def test_referencia_so_bias() -> None:
 
 
 def test_sem_sdi_e_sem_eta_nao_e_avaliavel() -> None:
-    outcome, _ = BiasSdiRule(sdi_limit=D("3.0")).evaluate(D("-9.5"), None, CONS)
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0")).evaluate(D("-9.5"), None, CONS, 20)
     assert outcome is Outcome.NOT_ASSESSABLE
 
 
 def test_sem_sdi_mas_bias_dentro_do_eta_e_aceitavel() -> None:
-    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10")).evaluate(D("-9.5"), None, CONS)
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10")).evaluate(
+        D("-9.5"), None, CONS, 20
+    )
     assert outcome is Outcome.ACCEPTABLE
 
 
 def test_limite_exacto_nao_e_falha() -> None:
     # "> 3,0": |SDI| = 3,0 não ultrapassa o limite
-    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("5")).evaluate(D("-20"), D("-3.0"), CONS)
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("5")).evaluate(
+        D("-20"), D("-3.0"), CONS, 20
+    )
     assert outcome is Outcome.ACCEPTABLE
+
+
+# Plano de AEQ 4.1 b): critério duplo só com grupo de comparação ≥ 10 laboratórios.
+@pytest.mark.parametrize(
+    ("bias", "sdi", "n", "expected"),
+    [
+        (D("4"), D("0.5"), 5, Outcome.ACCEPTABLE),  # |BIAS| ≤ ETa basta
+        (D("12"), D("0.5"), 5, Outcome.TECHNICAL_REVIEW),  # SDI pequeno não absolve
+        (D("12"), D("5"), 5, Outcome.TECHNICAL_REVIEW),  # SDI grande também não condena
+        (D("12"), D("0.5"), None, Outcome.TECHNICAL_REVIEW),  # n desconhecido = não válido
+        (None, None, 3, Outcome.NOT_ASSESSABLE),
+        (D("12"), D("5"), 10, Outcome.METHOD_FAILURE),  # n = 10 já é válido
+    ],
+)
+def test_consenso_grupo_pequeno(
+    bias: D | None, sdi: D | None, n: int | None, expected: Outcome
+) -> None:
+    rule = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10"))
+    assert rule.evaluate(bias, sdi, CONS, n)[0] is expected
+
+
+def test_consenso_grupo_pequeno_sem_eta_fica_pendente() -> None:
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0")).evaluate(D("12"), D("0.5"), CONS, 4)
+    assert outcome is Outcome.PENDING_ETA
+
+
+def test_referencia_ignora_n_do_grupo() -> None:
+    rule = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10"))
+    assert rule.evaluate(D("12"), D("0.1"), REF, 2)[0] is Outcome.METHOD_FAILURE

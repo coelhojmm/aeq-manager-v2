@@ -23,7 +23,10 @@ Actualizado: 2026-12-15
   `--eta=` permite reavaliar com uma versão futura. Níveis com ETa diferentes → o mais exigente.
   Rondas 1–3/2025 (L2/L15, 133 resultados CORE): 132 aceitáveis, 0 falhas, 1 não avaliável
   (hCG livre 25/3 S001, sem BIAS nem z publicados).
-- Total: 103 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- 15/12: Plano de AEQ do departamento (secção 4.1) confirma VARSR / ANC / VANRSR e acrescenta
+  o mínimo de 10 laboratórios no grupo para o critério duplo. Implementado; ver
+  `docs/CRITERIOS_DEPARTAMENTO.md`. 2025: 16 resultados com grupo < 10, todos com |BIAS| ≤ ETa.
+- Total: 111 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
@@ -42,7 +45,7 @@ Actualizado: 2026-12-15
    oficial, testes de concorrência e rollback.
 2. API FastAPI mínima e Docker Compose completo (db, api, web).
 3. Protótipos dos ecrãs com dados sintéticos identificados.
-4. Confirmar VARSR / ANC / VANRSR e o significado da coluna «Nivel» da tabela de ETa.
+4. Confirmar o significado da coluna «Nivel» da tabela de ETa e a regra para grupos < 10 labs.
    Actualização dos ETa com a EFLM BVD: consulta manual (a EFLM proíbe extracção sistemática).
    Mapeamento Labquality → Edeia aprovado por José Coelho em 2026-12-15.
 

@@ -47,6 +47,7 @@ FILL = {
     Outcome.METHOD_FAILURE: bvs.BAD_FILL,
     Outcome.PENDING_ETA: bvs.WARN_FILL,
     Outcome.NOT_ASSESSABLE: bvs.WARN_FILL,
+    Outcome.TECHNICAL_REVIEW: bvs.BAD_FILL,
 }
 
 
@@ -86,6 +87,7 @@ HEADERS: list[tuple[str, int]] = [
     ("Resultado lab", 11),
     ("BIAS% (diff% publ.)", 11),
     ("SDI (z publ.)", 9),
+    ("n grupo", 7),
     ("Tipo de alvo", 12),
     ("Limite |SDI|", 9),
     ("ETa%", 8),
@@ -125,7 +127,9 @@ def evaluate(pdfs: list[Path], eta: EtaTable) -> tuple[list[list[object]], list[
             choice = eta.choose(str(r[v["Código Edeia"]]))
             first = choice.entries[0] if choice else None
             row_rule = replace(rule, eta_pct=choice.eta_pct if choice else None)
-            outcome, why = row_rule.evaluate(bias, sdi, TargetTraceability.CONSENSUS)
+            n_lit = str(r[v["n grupo"]] or "").strip()
+            group_n = int(n_lit) if n_lit.isdigit() else None
+            outcome, why = row_rule.evaluate(bias, sdi, TargetTraceability.CONSENSUS, group_n)
             rows.append(
                 [
                     scheme["cod_core"],
@@ -139,6 +143,7 @@ def evaluate(pdfs: list[Path], eta: EtaTable) -> tuple[list[list[object]], list[
                     r[v["Resultado lab"]],
                     r[v["diff% publicado"]],
                     r[v["z publicado"]],
+                    group_n,
                     "consenso (ANC/VANRSR)",
                     str(rule.sdi_limit),
                     "sem ETa na tabela" if choice is None else str(choice.eta_pct),
