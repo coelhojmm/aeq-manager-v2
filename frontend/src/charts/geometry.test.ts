@@ -1,5 +1,5 @@
 import { row } from '../fixtures'
-import { scatterPoints } from './geometry'
+import { etaOf, niceMax, scatterPoints, trianglePoints } from './geometry'
 
 test('x = |BIAS| / ETa × 100 e y = |SDI|; sem ETa ou SDI fica de fora', () => {
   const pts = scatterPoints([
@@ -10,4 +10,23 @@ test('x = |BIAS| / ETa × 100 e y = |SDI|; sem ETa ou SDI fica de fora', () => {
   expect(pts).toHaveLength(1)
   expect(pts[0].x).toBeCloseTo(200)
   expect(pts[0].y).toBe(4)
+})
+
+test('triângulo: x = alvo, y = resultado − alvo; ETa mais exigente', () => {
+  const pts = trianglePoints([
+    row({ value_numeric: '5.30', target_numeric: '5.00' }),
+    row({ result_key_id: 2, target_numeric: null }),
+  ])
+  expect(pts).toHaveLength(1)
+  expect(pts[0].x).toBe(5)
+  expect(pts[0].y).toBeCloseTo(0.3)
+  expect(etaOf([row({ eta_pct: '9.0' }), row({ eta_pct: '8.5' }), row({ eta_pct: null })])).toBe(8.5)
+  expect(etaOf([row({ eta_pct: null })])).toBeNull()
+})
+
+test('niceMax', () => {
+  expect(niceMax(7.3)).toBe(10)
+  expect(niceMax(0.42)).toBe(0.5)
+  expect(niceMax(130)).toBe(200)
+  expect(niceMax(0)).toBe(1)
 })

@@ -1,0 +1,19 @@
+// Espelha backend/src/aeq/domain/taxonomy.py (nível 1 + proposta de subcategorias).
+export const CATEGORIES: Record<string, string[]> = {
+  'analítica/metodológica': ['calibração', 'reagente', 'equipamento', 'execução técnica', 'CIQ'],
+  'administrativa/processual': ['transcrição', 'unidade', 'conversão de unidades', 'método/grupo mal declarado',
+    'não submissão (esquecimento no envio)', 'manuseamento do material', 'troca de amostras'],
+  'externa ao laboratório': ['material do organizador', 'avaliação do organizador', 'transporte'],
+  indeterminada: [],
+}
+export const STATUS_LABEL: Record<string, string> = {
+  aberto: 'Aberto', em_investigacao: 'Em investigação', accao_definida: 'Acção definida',
+  verificacao_eficacia: 'Verificação de eficácia', fechado: 'Fechado',
+}
+export const EVENT_KIND: Record<string, string> = {
+  amostras_danificadas: 'Amostras danificadas', transporte: 'Transporte', erro_organizador: 'Erro do organizador', outra: 'Outra / comentário do ensaio',
+}
+export const EVENT_EFFECT: Record<string, string> = {
+  so_registo: 'Só registo', excluir_ronda: 'Excluir a ronda do relatório', excluir_analitos: 'Excluir analitos do relatório',
+}
+export const ACTION_KIND: Record<string, string> = { imediata: 'Imediata', correctiva: 'Correctiva', preventiva: 'Preventiva', verificacao: 'Verificação' }

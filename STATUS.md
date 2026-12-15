@@ -63,9 +63,13 @@ Actualizado: 2026-12-15
   n de cada grupo, CV% todos, BIAS/SDI calculados marcados e arredondados só na apresentação).
   Decimais tratados como texto (formatação sem float). Sem fontes externas. Arranque local:
   API em :8000 (`AEQ_COOKIE_SECURE=0 uv run uvicorn aeq.api.app:app`) + `cd frontend &&
-  npm run dev` (proxy /api). E2 a seguir: vista Analito (tendências, triângulo ETa) e
-  Registos e acções.
-- Total: 152 testes backend + 8 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+  npm run dev` (proxy /api).
+- Fatia E2 (branch feat/frontend-analito-registos, sobre a E1): vista Analito (SDI e BIAS% por
+  resultado com faixas, gráfico triângulo do ETa, tabela e painel do resultado com comentários
+  editáveis-com-histórico, casos e histórico de decisões) e Registos e acções (por classificar,
+  casos com classificação/acções/fecho/histórico, ocorrências por ensaio, falha administrativa
+  sem resultado; contadores de falhas do método vs administrativas). Perfil leitura sem escrita.
+- Total: 152 testes backend + 12 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

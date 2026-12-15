@@ -13,3 +13,31 @@ export function scatterPoints(rows: ResultRow[]): ScatterPoint[] {
   }
   return out
 }
+
+/** Ponto do gráfico triângulo: x = alvo, y = resultado − alvo (unidades do analito). */
+export interface TrianglePoint { row: ResultRow; x: number; y: number }
+
+export function trianglePoints(rows: ResultRow[]): TrianglePoint[] {
+  const out: TrianglePoint[] = []
+  for (const row of rows) {
+    if (row.value_numeric === null || row.target_numeric === null) continue
+    const v = Number(row.value_numeric), t = Number(row.target_numeric)
+    if (!Number.isFinite(v) || !Number.isFinite(t)) continue
+    out.push({ row, x: t, y: v - t })
+  }
+  return out
+}
+
+/** ETa% usado nas decisões vigentes do analito (o mais exigente, se houver mais de um). */
+export function etaOf(rows: ResultRow[]): number | null {
+  const vals = rows.map(r => absNum(r.eta_pct)).filter((v): v is number => v !== null)
+  return vals.length ? Math.min(...vals) : null
+}
+
+/** Escala "bonita": limite superior arredondado a 1, 2 ou 5 × 10^k. */
+export function niceMax(v: number): number {
+  if (!(v > 0)) return 1
+  const p = 10 ** Math.floor(Math.log10(v))
+  for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p
+  return 10 * p
+}

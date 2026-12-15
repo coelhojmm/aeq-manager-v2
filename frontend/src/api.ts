@@ -72,3 +72,43 @@ export const api = {
   results: (programa?: string) =>
     call<ResultRow[]>('GET', '/api/resultados' + (programa ? `?programa=${encodeURIComponent(programa)}` : '')),
 }
+
+// ---- Detalhe, registos e casos -------------------------------------------------------------
+export interface Comment { id: number; text: string; author: string; created_at: string; supersedes_id: number | null; is_current: boolean }
+export interface CaseSummary {
+  id: number; status: string; category: string | null; subcategory: string | null; opened_at: string
+  opened_by?: string; description?: string | null; scheme_code?: string | null; round_label?: string | null
+  root_cause?: string | null; patient_impact?: string | null; owner?: string | null
+  closed_at?: string | null; closed_by?: string | null; result_key_ids?: number[] | null
+}
+export interface Action { id: number; kind: string; description: string; owner: string; due_date: string | null; done_at: string | null; effective: boolean | null }
+export interface CaseDetail extends CaseSummary {
+  resultados: ResultRow[]; accoes: Action[]
+  historico: { at: string; operation: string; snapshot: Record<string, unknown> }[]
+}
+export interface ResultDetail extends ResultRow {
+  comentarios: Comment[]; casos: CaseSummary[]
+  decisoes: { id: number; version_no: number; outcome: Outcome; justification: string; eta_pct: Decimal | null; is_current: boolean; created_at: string; created_by: string; criteria_file: string; eta_file: string }[]
+}
+export interface Pending { result_key_id: number; scheme_code: string; round_label: string; sample_label: string; analyte_code: number; outcome: Outcome; justification: string }
+export interface RoundEvent { id: number; scheme_code: string; round_label: string; kind: string; effect: string; analyte_codes: number[] | null; text: string; author: string; created_at: string }
+
+export const records = {
+  result: (id: number) => call<ResultDetail>('GET', `/api/resultados/${id}`),
+  comment: (id: number, text: string, supersedes_id?: number) =>
+    call<{ id: number }>('POST', `/api/resultados/${id}/comentarios`, { text, supersedes_id }),
+  pending: () => call<Pending[]>('GET', '/api/pendentes'),
+  cases: () => call<CaseSummary[]>('GET', '/api/casos'),
+  case: (id: number) => call<CaseDetail>('GET', `/api/casos/${id}`),
+  openCase: (body: { description: string; result_key_ids?: number[]; scheme_code?: string; round_label?: string; category?: string; subcategory?: string }) =>
+    call<{ id: number }>('POST', '/api/casos', body),
+  updateCase: (id: number, body: Record<string, string | null | undefined>) => call<{ id: number }>('PATCH', `/api/casos/${id}`, body),
+  addAction: (id: number, body: { kind: string; description: string; owner: string; due_date?: string }) =>
+    call<{ id: number }>('POST', `/api/casos/${id}/accoes`, body),
+  doneAction: (id: number, effective: boolean | null) => call<{ id: number }>('POST', `/api/accoes/${id}/concluir`, { effective }),
+  closeCase: (id: number) => call<{ id: number }>('POST', `/api/casos/${id}/fechar`),
+  roundEvents: (programa?: string) =>
+    call<RoundEvent[]>('GET', '/api/ocorrencias' + (programa ? `?programa=${encodeURIComponent(programa)}` : '')),
+  addRoundEvent: (body: { scheme_code: string; round_label: string; kind: string; effect: string; text: string; analyte_codes?: number[] }) =>
+    call<{ id: number }>('POST', '/api/ocorrencias', body),
+}

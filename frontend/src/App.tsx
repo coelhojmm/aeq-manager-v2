@@ -1,15 +1,19 @@
 // Estrutura da aplicação: sessão → cabeçalho (programa, ronda) → vistas.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError, type Me, type ResultRow, type Scheme } from './api'
 import { sortRounds } from './format'
 import { Login } from './views/Login'
+import { Analyte } from './views/Analyte'
 import { Overview } from './views/Overview'
+import { Records } from './views/Records'
 import { Results } from './views/Results'
 
-type View = 'overview' | 'results'
+type View = 'overview' | 'results' | 'analyte' | 'records'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'results', label: 'Resultados' },
+  { id: 'analyte', label: 'Analito' },
+  { id: 'records', label: 'Registos e acções' },
 ]
 const ROLE_LABEL = { leitura: 'leitura', tecnico: 'técnico', admin: 'administrador' }
 
@@ -22,6 +26,8 @@ export default function App() {
   const [rows, setRows] = useState<ResultRow[]>([])
   const [view, setView] = useState<View>('overview')
   const [error, setError] = useState<string | null>(null)
+  const [version, setVersion] = useState(0) // incrementa após uma escrita → recarrega
+  const changed = useCallback(() => setVersion(v => v + 1), [])
 
   useEffect(() => {
     api.me().then(setMe).catch(() => setMe(null))
@@ -38,7 +44,7 @@ export default function App() {
   useEffect(() => {
     if (!me || !scheme) return
     api.results(scheme).then(setRows).catch(handle)
-  }, [me, scheme])
+  }, [me, scheme, version])
 
   function handle(err: unknown) {
     if (err instanceof ApiError && err.status === 401) setMe(null)
@@ -47,8 +53,8 @@ export default function App() {
 
   const rounds = useMemo(() => sortRounds(rows.map(r => r.round_label)), [rows])
   const visible = useMemo(
-    () => rows.filter(r => (!round || r.round_label === round) && (analyte === null || r.analyte_code === analyte)),
-    [rows, round, analyte],
+    () => rows.filter(r => !round || r.round_label === round),
+    [rows, round],
   )
 
   if (me === undefined) return <div className="page muted">A carregar…</div>
@@ -87,18 +93,14 @@ export default function App() {
       </nav>
 
       {error && <div className="err" role="alert">{error}</div>}
-      {analyte !== null && (
-        <div className="muted">
-          Filtrado por analito: <b>{rows.find(r => r.analyte_code === analyte)?.analyte_name}</b>{' '}
-          <button className="btn sec" style={{ minHeight: 28 }} onClick={() => setAnalyte(null)}>Limpar filtro</button>
-        </div>
-      )}
 
       {view === 'overview' && (
         <Overview rows={visible} rounds={round ? [round] : rounds}
-          onPick={r => { setAnalyte(r.analyte_code); setView('results') }} />
+          onPick={r => { setAnalyte(r.analyte_code); setView('analyte') }} />
       )}
       {view === 'results' && <Results rows={visible} />}
+      {view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} />}
+      {view === 'records' && <Records me={me} scheme={scheme} rows={rows} onChanged={changed} />}
     </div>
   )
 }
