@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>AEQ Manager — esboço</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#f6f7f9;font-family:'IBM Plex Sans',system-ui,sans-serif;color:#191919}
+a{color:#1b64be}a:hover{color:#0f4a96}
+.num{font-variant-numeric:tabular-nums}
+.seg{border:1px solid #d5d8de;background:#fff;color:#3d4148;padding:0 14px;min-height:36px;font:500 13px 'IBM Plex Sans',sans-serif;cursor:pointer}
+.seg.on{background:#191919;color:#fff;border-color:#191919}
+.nav{border:0;background:transparent;color:#4a4f57;padding:0 16px;min-height:44px;font:500 14px 'IBM Plex Sans',sans-serif;cursor:pointer;border-bottom:2px solid transparent}
+.nav.on{color:#191919;border-bottom-color:#191919}
+.b{display:inline-flex;align-items:center;gap:6px;font:500 12px 'IBM Plex Sans',sans-serif;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.b.ok{background:#e3f5e6;color:#0b5d17}.b.fail{background:#fbe3e3;color:#9b1c1c}.b.warn{background:#fff1d0;color:#7a4b00}.b.na{background:#eceef1;color:#4a4f57}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th{font-weight:600;color:#4a4f57;text-align:left;padding:10px 10px;border-bottom:1px solid #d5d8de;background:#fafbfc;font-size:12px}
+.t td{padding:8px 10px;border-bottom:1px solid #eceef1;vertical-align:middle}
+.lk{border:0;background:none;padding:0;color:#1b64be;font:500 13px 'IBM Plex Sans',sans-serif;cursor:pointer;text-align:left;min-height:28px}
+.pick{border:1px solid #d5d8de;background:#fff;text-align:left;padding:8px 10px;font:13px 'IBM Plex Sans',sans-serif;cursor:pointer;border-radius:6px;color:#191919}
+.pick.on{border-color:#191919;background:#191919;color:#fff}
+.r1{fill:#9dc8f7}.r2{fill:#257de0}.r3{fill:#0e3d7e}
+.s1{stroke:#257de0;fill:#257de0}.s2{stroke:#f47230;fill:#f47230}
+</style>
+</helmet>
+<div style="max-width: 1360px; margin: 0 auto; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <div style="font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #5b616b; font-weight: 600">AEQ Manager 2.0 · esboço navegável</div>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.01em">Avaliação Externa da Qualidade — Core</h1>
+    <div style="font-size: 13px; color: #5b616b">Dados reais Labquality (L2 Lípidos e Lipoproteínas, L15 Marcadores Tumorais), rondas 1–3/2025. Identificação do laboratório omitida.</div>
+  </div>
+  <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+    <div style="display: flex" role="group" aria-label="Programa">
+      <sc-for list="{{progBtns}}" as="b" hint-placeholder-count="3"><button class="{{b.cls}}" onClick="{{b.go}}">{{b.label}}</button></sc-for>
+    </div>
+    <div style="display: flex" role="group" aria-label="Ronda">
+      <sc-for list="{{rndBtns}}" as="b" hint-placeholder-count="4"><button class="{{b.cls}}" onClick="{{b.go}}">{{b.label}}</button></sc-for>
+    </div>
+  </div>
+</header>
+
+<nav style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #d5d8de" aria-label="Vistas">
+  <sc-for list="{{navBtns}}" as="b" hint-placeholder-count="3"><button class="{{b.cls}}" onClick="{{b.go}}">{{b.label}}</button></sc-for>
+</nav>
+
+<sc-if value="{{isOverview}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+
+  <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+    <div style="font-size: 14px; font-weight: 600">Como os dados são tratados</div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px">
+      <sc-for list="{{pipeline}}" as="p" hint-placeholder-count="5">
+        <div style="border: 1px solid #e3e6ea; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 4px; background: #fafbfc">
+          <div style="font-size: 11px; font-weight: 600; color: #5b616b; text-transform: uppercase; letter-spacing: .06em">{{p.step}}</div>
+          <div class="num" style="font-size: 22px; font-weight: 700">{{p.value}}</div>
+          <div style="font-size: 12px; color: #4a4f57; line-height: 1.4">{{p.text}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+    <sc-for list="{{kpis}}" as="k" hint-placeholder-count="5">
+      <div style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+        <div style="font-size: 12px; color: #5b616b; font-weight: 500">{{k.label}}</div>
+        <div class="num" style="font-size: 32px; font-weight: 700; letter-spacing: -.02em">{{k.value}}</div>
+        <div style="font-size: 12px; color: #5b616b">{{k.sub}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 20px">
+    <section style="flex: 1 1 560px; min-width: 0; background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 15px; font-weight: 600">Critério duplo do departamento</div>
+        <div style="font-size: 12px; color: #5b616b; line-height: 1.5">Cada ponto é um resultado. Falha (alvo de consenso, grupo ≥ 10 labs) só no quadrante vermelho: |BIAS| acima do ETa e |SDI| acima de 3,0. Clique num ponto para abrir o analito.</div>
+      </div>
+      <svg viewBox="0 0 600 380" style="width: 100%; height: auto" role="img" aria-label="Gráfico de dispersão do uso do ETa contra o SDI absoluto">
+        <rect x="478" y="16" width="106" height="79" fill="#fbe3e3"></rect>
+        <text x="531" y="50" text-anchor="middle" font-size="11" fill="#9b1c1c" font-weight="600">Falha</text>
+        <text x="531" y="64" text-anchor="middle" font-size="10" fill="#9b1c1c">BIAS &gt; ETa e SDI &gt; 3</text>
+        <sc-for list="{{dGrid}}" as="g" hint-placeholder-count="6">
+          <line x1="{{g.x1}}" y1="{{g.y1}}" x2="{{g.x2}}" y2="{{g.y2}}" stroke="#e7e7e7" stroke-width="1"></line>
+          <text x="{{g.tx}}" y="{{g.ty}}" text-anchor="{{g.anchor}}" font-size="11" fill="#666666">{{g.label}}</text>
+        </sc-for>
+        <line x1="478" y1="16" x2="478" y2="332" stroke="#9b1c1c" stroke-width="1.5" stroke-dasharray="4 3"></line>
+        <line x1="56" y1="95" x2="584" y2="95" stroke="#9b1c1c" stroke-width="1.5" stroke-dasharray="4 3"></line>
+        <text x="320" y="370" text-anchor="middle" font-size="12" fill="#4a4f57">|BIAS| em % do ETa (100% = limite)</text>
+        <text x="14" y="174" text-anchor="middle" font-size="12" fill="#4a4f57" transform="rotate(-90 14 174)">|SDI| (z publicado)</text>
+        <sc-for list="{{dPoints}}" as="p" hint-placeholder-count="20">
+          <circle cx="{{p.cx}}" cy="{{p.cy}}" r="5" class="{{p.cls}}" stroke="#ffffff" stroke-width="1.5" style="cursor: pointer" onClick="{{p.go}}"><title>{{p.tip}}</title></circle>
+        </sc-for>
+      </svg>
+      <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: #4a4f57; align-items: center">
+        <sc-for list="{{roundLegend}}" as="l" hint-placeholder-count="3">
+          <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="10" height="10" aria-hidden="true"><circle cx="5" cy="5" r="5" class="{{l.cls}}"></circle></svg>Ronda {{l.label}}</span>
+        </sc-for>
+        <span>{{dNote}}</span>
+      </div>
+    </section>
+
+    <section style="flex: 1 1 560px; min-width: 0; background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <div style="font-size: 15px; font-weight: 600">z-score por analito</div>
+        <div style="font-size: 12px; color: #5b616b; line-height: 1.5">Faixa âmbar: 2 &lt; |z| ≤ 3 (alerta). Faixa vermelha: |z| &gt; 3. A cor dos pontos indica a ronda.</div>
+      </div>
+      <svg viewBox="{{stripViewBox}}" style="width: 100%; height: auto" role="img" aria-label="z-score de cada resultado por analito">
+        <rect x="180" y="16" width="51" height="{{stripPlotH}}" fill="#fbe3e3"></rect>
+        <rect x="231" y="16" width="50" height="{{stripPlotH}}" fill="#fff4dc"></rect>
+        <rect x="483" y="16" width="50" height="{{stripPlotH}}" fill="#fff4dc"></rect>
+        <rect x="533" y="16" width="51" height="{{stripPlotH}}" fill="#fbe3e3"></rect>
+        <line x1="382" y1="16" x2="382" y2="{{stripBottom}}" stroke="#9a9fa7" stroke-width="1"></line>
+        <sc-for list="{{stripRows}}" as="r" hint-placeholder-count="10">
+          <line x1="180" y1="{{r.y}}" x2="584" y2="{{r.y}}" stroke="#eceef1" stroke-width="1"></line>
+          <text x="172" y="{{r.ty}}" text-anchor="end" font-size="11" fill="#3d4148">{{r.label}}</text>
+        </sc-for>
+        <sc-for list="{{stripTicks}}" as="t" hint-placeholder-count="9">
+          <text x="{{t.x}}" y="{{t.y}}" text-anchor="middle" font-size="11" fill="#666666">{{t.label}}</text>
+        </sc-for>
+        <sc-for list="{{stripPoints}}" as="p" hint-placeholder-count="30">
+          <circle cx="{{p.cx}}" cy="{{p.cy}}" r="4.5" class="{{p.cls}}" stroke="#ffffff" stroke-width="1.2" style="cursor: pointer" onClick="{{p.go}}"><title>{{p.tip}}</title></circle>
+        </sc-for>
+      </svg>
+    </section>
+  </div>
+
+  <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+    <div style="font-size: 15px; font-weight: 600">Resumo por programa e ronda</div>
+    <div style="overflow-x: auto">
+      <table class="t" style="min-width: 720px">
+        <thead><tr><th scope="col" style="width: 14%">Programa</th><th scope="col" style="width: 10%">Ronda</th><th scope="col" style="width: 12%">Resultados</th><th scope="col" style="width: 14%">Aceitáveis</th><th scope="col" style="width: 12%">Falhas</th><th scope="col" style="width: 16%">Não avaliáveis / técnica</th><th scope="col" style="width: 11%">Máx. |z|</th><th scope="col" style="width: 11%">Máx. uso ETa</th></tr></thead>
+        <tbody>
+          <sc-for list="{{summary}}" as="s" hint-placeholder-count="6">
+            <tr><th scope="row" style="font-weight: 600; text-align: left; padding: 8px 10px; border-bottom: 1px solid #eceef1">{{s.prog}}</th><td class="num">{{s.rnd}}</td><td class="num">{{s.n}}</td><td class="num">{{s.ok}}</td><td class="num">{{s.fail}}</td><td class="num">{{s.other}}</td><td class="num">{{s.maxz}}</td><td class="num">{{s.maxEta}}</td></tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+</sc-if>
+
+<sc-if value="{{isResults}}" hint-placeholder-val="{{ false }}">
+<section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+  <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+    <div style="font-size: 15px; font-weight: 600">Resultados ({{resultsCount}})</div>
+    <div style="font-size: 12px; color: #5b616b">Ordenados por uso do ETa (mais próximos do limite primeiro). Valores literais do relatório.</div>
+  </div>
+  <div style="overflow-x: auto">
+    <table class="t" style="min-width: 1180px">
+      <thead><tr><th scope="col" style="width: 6%">Prog.</th><th scope="col" style="width: 6%">Ronda</th><th scope="col" style="width: 17%">Analito</th><th scope="col" style="width: 6%">Amostra</th><th scope="col" style="width: 8%">Alvo</th><th scope="col" style="width: 8%">Resultado</th><th scope="col" style="width: 7%">BIAS%</th><th scope="col" style="width: 6%">z</th><th scope="col" style="width: 5%">n</th><th scope="col" style="width: 6%">ETa%</th><th scope="col" style="width: 11%">Uso do ETa</th><th scope="col" style="width: 14%">Critério do departamento</th></tr></thead>
+      <tbody>
+        <sc-for list="{{results}}" as="r" hint-placeholder-count="12">
+          <tr>
+            <td>{{r.prog}}</td><td class="num">{{r.rnd}}</td>
+            <td><button class="lk" onClick="{{r.go}}">{{r.name}}</button><div style="font-size: 11px; color: #5b616b">Edeia {{r.code}}</div></td>
+            <td>{{r.sample}}</td><td class="num">{{r.target}}</td><td class="num">{{r.result}} <span style="color: #5b616b; font-size: 11px">{{r.unit}}</span></td>
+            <td class="num">{{r.biasTxt}}</td><td class="num">{{r.zTxt}}</td><td class="num">{{r.nTxt}}</td><td class="num">{{r.etaTxt}}</td>
+            <td><div style="display: flex; align-items: center; gap: 8px"><svg width="80" height="8" aria-hidden="true"><rect x="0" y="0" width="80" height="8" rx="4" fill="#eceef1"></rect><rect x="0" y="0" width="{{r.useW}}" height="8" rx="4" fill="{{r.useFill}}"></rect></svg><span class="num" style="font-size: 12px">{{r.useTxt}}</span></div></td>
+            <td><span class="{{r.badge}}" title="{{r.why}}">{{r.outcome}}</span></td>
+          </tr>
+        </sc-for>
+      </tbody>
+    </table>
+  </div>
+</section>
+</sc-if>
+
+<sc-if value="{{isAnalyte}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+  <aside style="flex: 1 1 220px; max-width: 280px; display: flex; flex-direction: column; gap: 6px" aria-label="Analitos">
+    <div style="font-size: 12px; font-weight: 600; color: #5b616b; text-transform: uppercase; letter-spacing: .06em">Analitos</div>
+    <sc-for list="{{analyteList}}" as="a" hint-placeholder-count="12"><button class="{{a.cls}}" onClick="{{a.go}}">{{a.label}}</button></sc-for>
+  </aside>
+  <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+    <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: baseline">
+        <h2 style="margin: 0; font-size: 22px">{{an.name}}</h2>
+        <div style="font-size: 13px; color: #5b616b">Edeia {{an.code}} · {{an.prog}} · {{an.unit}}</div>
+      </div>
+      <div style="font-size: 13px; color: #3d4148; line-height: 1.5">ETa {{an.eta}}% — fonte: {{an.etaSrc}} (actualizado {{an.etaDate}}). {{an.etaNote}}</div>
+      <div style="font-size: 13px; color: #3d4148">Grupo de comparação: {{an.group}}</div>
+    </section>
+    <div style="display: flex; flex-wrap: wrap; gap: 16px">
+      <section style="flex: 1 1 380px; min-width: 0; background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 14px; font-weight: 600">z-score ao longo das rondas</div>
+        <svg viewBox="0 0 520 240" style="width: 100%; height: auto" role="img" aria-label="Evolução do z-score">
+          <rect x="48" y="16" width="412" height="23" fill="#fbe3e3"></rect><rect x="48" y="39" width="412" height="24" fill="#fff4dc"></rect>
+          <rect x="48" y="157" width="412" height="23" fill="#fff4dc"></rect><rect x="48" y="180" width="412" height="24" fill="#fbe3e3"></rect>
+          <line x1="48" y1="110" x2="460" y2="110" stroke="#9a9fa7"></line>
+          <sc-for list="{{zAxis}}" as="t" hint-placeholder-count="5"><text x="40" y="{{t.y}}" text-anchor="end" font-size="11" fill="#666666">{{t.label}}</text></sc-for>
+          <sc-for list="{{xAxis}}" as="t" hint-placeholder-count="6"><text x="{{t.x}}" y="226" text-anchor="middle" font-size="11" fill="#666666">{{t.label}}</text></sc-for>
+          <sc-for list="{{zSeries}}" as="s" hint-placeholder-count="2">
+            <path d="{{s.path}}" class="{{s.cls}}" fill="none" stroke-width="2" style="fill: none"></path>
+            <text x="{{s.lx}}" y="{{s.ly}}" font-size="11" fill="#3d4148">{{s.label}}</text>
+            <sc-for list="{{s.pts}}" as="p" hint-placeholder-count="5"><circle cx="{{p.cx}}" cy="{{p.cy}}" r="4" class="{{s.cls}}" stroke="#ffffff" stroke-width="1.5"><title>{{p.tip}}</title></circle></sc-for>
+          </sc-for>
+        </svg>
+      </section>
+      <section style="flex: 1 1 380px; min-width: 0; background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 14px; font-weight: 600">BIAS% face ao ETa</div>
+        <svg viewBox="0 0 520 240" style="width: 100%; height: auto" role="img" aria-label="Evolução do BIAS percentual com o limite ETa">
+          <rect x="48" y="{{bBand.y}}" width="412" height="{{bBand.h}}" fill="#eef5fd"></rect>
+          <line x1="48" y1="{{bBand.y}}" x2="460" y2="{{bBand.y}}" stroke="#1b64be" stroke-dasharray="4 3"></line>
+          <line x1="48" y1="{{bBand.y2}}" x2="460" y2="{{bBand.y2}}" stroke="#1b64be" stroke-dasharray="4 3"></line>
+          <text x="462" y="{{bBand.ty}}" font-size="10" fill="#1b64be">+ETa</text><text x="462" y="{{bBand.ty2}}" font-size="10" fill="#1b64be">−ETa</text>
+          <line x1="48" y1="110" x2="460" y2="110" stroke="#9a9fa7"></line>
+          <sc-for list="{{bAxis}}" as="t" hint-placeholder-count="5"><text x="40" y="{{t.y}}" text-anchor="end" font-size="11" fill="#666666">{{t.label}}</text></sc-for>
+          <sc-for list="{{xAxis}}" as="t" hint-placeholder-count="6"><text x="{{t.x}}" y="226" text-anchor="middle" font-size="11" fill="#666666">{{t.label}}</text></sc-for>
+          <sc-for list="{{bSeries}}" as="s" hint-placeholder-count="2">
+            <path d="{{s.path}}" class="{{s.cls}}" fill="none" stroke-width="2" style="fill: none"></path>
+            <text x="{{s.lx}}" y="{{s.ly}}" font-size="11" fill="#3d4148">{{s.label}}</text>
+            <sc-for list="{{s.pts}}" as="p" hint-placeholder-count="5"><circle cx="{{p.cx}}" cy="{{p.cy}}" r="4" class="{{s.cls}}" stroke="#ffffff" stroke-width="1.5"><title>{{p.tip}}</title></circle></sc-for>
+          </sc-for>
+        </svg>
+      </section>
+    </div>
+    <section style="background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+      <div style="font-size: 14px; font-weight: 600">Resultados de 2025 e rastreabilidade</div>
+      <div style="overflow-x: auto">
+        <table class="t" style="min-width: 900px">
+          <thead><tr><th scope="col" style="width: 7%">Ronda</th><th scope="col" style="width: 7%">Amostra</th><th scope="col" style="width: 9%">Alvo</th><th scope="col" style="width: 9%">Resultado</th><th scope="col" style="width: 8%">BIAS%</th><th scope="col" style="width: 6%">z</th><th scope="col" style="width: 5%">n</th><th scope="col" style="width: 21%">Decisão e justificação</th><th scope="col" style="width: 28%">Origem e verificação da extracção</th></tr></thead>
+          <tbody>
+            <sc-for list="{{anRows}}" as="r" hint-placeholder-count="6">
+              <tr><td class="num">{{r.rnd}}</td><td>{{r.sample}}</td><td class="num">{{r.target}}</td><td class="num">{{r.result}}</td><td class="num">{{r.biasTxt}}</td><td class="num">{{r.zTxt}}</td><td class="num">{{r.nTxt}}</td>
+              <td><div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start"><span class="{{r.badge}}">{{r.outcome}}</span><span style="font-size: 12px; color: #4a4f57">{{r.why}}</span></div></td>
+              <td style="font-size: 12px; color: #4a4f57">Relatório {{r.prog}} ronda {{r.rnd}}, pág. {{r.page}} · diff%: {{r.vDiff}} · z: {{r.vZ}}</td></tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+</sc-if>
+
+<footer style="font-size: 12px; color: #5b616b; line-height: 1.6; border-top: 1px solid #e3e6ea; padding-top: 12px">
+  Critério: Plano de AEQ do departamento, secção 4.1 (alvo Labquality = consenso do grupo do método). ETa: tabela {{etaFile}} (SHA-256 {{etaSha}}…). Grupo &lt; 10 laboratórios: só o BIAS decide (interpretação a confirmar). Esboço sem dados persistidos: os números vêm da extracção determinística dos {{nPdf}} PDFs.
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { view: 'overview', prog: 'all', rnd: 'all', code: '302' };
+  }
+  data() {
+    if (!this._d) { this._d = __DATA__; }
+    return this._d;
+  }
+  fmt(v, d) { return v === null || v === undefined ? '—' : v.toFixed(d).replace('.', ','); }
+  badge(o) {
+    if (o === 'aceitável') return 'b ok';
+    if (o.indexOf('falha') === 0) return 'b fail';
+    if (o === 'requer avaliação técnica') return 'b fail';
+    if (o.indexOf('pendente') === 0) return 'b warn';
+    return 'b na';
+  }
+  rcls(r) { return r === '25/1' ? 'r1' : (r === '25/2' ? 'r2' : 'r3'); }
+  renderVals() {
+    const D = this.data();
+    const st = this.state;
+    const go = (code) => () => this.setState({ view: 'analyte', code: code });
+    const all = D.results;
+    const rows = all.filter((r) => (st.prog === 'all' || r.prog === st.prog) && (st.rnd === 'all' || r.rnd === st.rnd));
+    const use = (r) => (r.bias === null || !r.eta ? null : Math.abs(r.bias) / r.eta);
+    const enrich = (r) => {
+      const u = use(r);
+      return Object.assign({}, r, {
+        biasTxt: r.bias === null ? '—' : (r.bias > 0 ? '+' : '') + this.fmt(r.bias, 1) + '%',
+        zTxt: this.fmt(r.z, 2), nTxt: r.n === null ? '—' : String(r.n), etaTxt: this.fmt(r.eta, 1),
+        useW: u === null ? 0 : Math.min(80, 80 * u), useTxt: u === null ? '—' : Math.round(u * 100) + '%',
+        useFill: u === null ? '#eceef1' : (u > 1 ? '#dc3c3d' : (u > 0.75 ? '#f2a600' : '#257de0')),
+        badge: this.badge(r.outcome), go: go(r.code)
+      });
+    };
+    const mk = (opts, key) => opts.map((o) => ({ label: o[1], cls: 'seg' + (st[key] === o[0] ? ' on' : ''), go: () => this.setState({ [key]: o[0] }) }));
+    const n = rows.length;
+    const cnt = (f) => rows.filter(f).length;
+    const ok = cnt((r) => r.outcome === 'aceitável');
+    const fail = cnt((r) => r.outcome.indexOf('falha') === 0);
+    const tech = cnt((r) => r.outcome === 'requer avaliação técnica');
+    const na = n - ok - fail - tech;
+    const zs = rows.filter((r) => r.z !== null).map((r) => Math.abs(r.z));
+    const us = rows.map(use).filter((u) => u !== null);
+    const maxz = zs.length ? Math.max.apply(null, zs) : null;
+    const maxu = us.length ? Math.max.apply(null, us) : null;
+    // decision chart
+    const X = (u) => 56 + 528 * Math.min(u, 1.25) / 1.25;
+    const Y = (z) => 16 + 316 * (1 - Math.min(Math.abs(z), 4) / 4);
+    const dGrid = [];
+    [0, 0.25, 0.5, 0.75, 1, 1.25].forEach((t) => dGrid.push({ x1: X(t), y1: 16, x2: X(t), y2: 332, tx: X(t), ty: 350, anchor: 'middle', label: Math.round(t * 100) + '%' }));
+    [0, 1, 2, 3, 4].forEach((t) => dGrid.push({ x1: 56, y1: Y(t), x2: 584, y2: Y(t), tx: 48, ty: Y(t) + 4, anchor: 'end', label: String(t) }));
+    const withBoth = rows.filter((r) => r.z !== null && use(r) !== null);
+    const dPoints = withBoth.map((r) => ({ cx: X(use(r)), cy: Y(r.z), cls: this.rcls(r.rnd), go: go(r.code),
+      tip: r.name + ' · ' + r.rnd + ' ' + r.sample + ' · BIAS ' + this.fmt(r.bias, 1) + '% (' + Math.round(use(r) * 100) + '% do ETa) · z ' + this.fmt(r.z, 2) }));
+    // strip chart
+    const codes = [];
+    rows.forEach((r) => { if (codes.indexOf(r.code) < 0) codes.push(r.code); });
+    const nameOf = {}; all.forEach((r) => { nameOf[r.code] = r.name; });
+    const progOf = {}; all.forEach((r) => { progOf[r.code] = r.prog; });
+    codes.sort((a, b) => (progOf[a] + nameOf[a]).localeCompare(progOf[b] + nameOf[b], 'pt'));
+    const rowH = 22;
+    const SX = (z) => 180 + 404 * (Math.max(-4, Math.min(4, z)) + 4) / 8;
+    const plotH = Math.max(rowH, codes.length * rowH);
+    const stripRows = codes.map((c, i) => ({ y: 16 + i * rowH + rowH / 2, ty: 16 + i * rowH + rowH / 2 + 4, label: nameOf[c] }));
+    const stripTicks = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((t) => ({ x: SX(t), y: 16 + plotH + 16, label: String(t) }));
+    const stripPoints = rows.filter((r) => r.z !== null).map((r) => {
+      const i = codes.indexOf(r.code);
+      const jitter = (r.sample === 'S001' ? -4 : 4);
+      return { cx: SX(r.z), cy: 16 + i * rowH + rowH / 2 + jitter, cls: this.rcls(r.rnd), go: go(r.code), tip: r.name + ' · ' + r.rnd + ' ' + r.sample + ' · z ' + this.fmt(r.z, 2) };
+    });
+    // summary
+    const groups = [];
+    rows.forEach((r) => { const k = r.prog + '|' + r.rnd; if (groups.indexOf(k) < 0) groups.push(k); });
+    groups.sort();
+    const summary = groups.map((k) => {
+      const g = rows.filter((r) => r.prog + '|' + r.rnd === k);
+      const gz = g.filter((r) => r.z !== null).map((r) => Math.abs(r.z));
+      const gu = g.map(use).filter((u) => u !== null);
+      const gok = g.filter((r) => r.outcome === 'aceitável').length;
+      const gf = g.filter((r) => r.outcome.indexOf('falha') === 0).length;
+      return { prog: k.split('|')[0], rnd: k.split('|')[1], n: g.length, ok: gok, fail: gf, other: g.length - gok - gf,
+        maxz: gz.length ? this.fmt(Math.max.apply(null, gz), 2) : '—', maxEta: gu.length ? Math.round(Math.max.apply(null, gu) * 100) + '%' : '—' };
+    });
+    // results table
+    const results = rows.map(enrich).sort((a, b) => (use(b) === null ? -1 : use(b)) - (use(a) === null ? -1 : use(a)));
+    // analyte view
+    const code = st.code;
+    const aRows = all.filter((r) => r.code === code).map(enrich).sort((a, b) => (a.rnd + a.sample).localeCompare(b.rnd + b.sample));
+    const a0 = aRows[0] || {};
+    const hist = D.history[code] || [];
+    const rnds = [];
+    hist.forEach((h) => { if (rnds.indexOf(h.rnd) < 0) rnds.push(h.rnd); });
+    const RX = (rd) => 48 + (rnds.length <= 1 ? 206 : 412 * rnds.indexOf(rd) / (rnds.length - 1));
+    const ZY = (z) => 110 - 94 * Math.max(-4, Math.min(4, z)) / 4;
+    const eta = a0.eta || 0;
+    const bMax = Math.max(eta * 1.3, ...hist.filter((h) => h.bias !== null).map((h) => Math.abs(h.bias) * 1.1), 1);
+    const BY = (b) => 110 - 94 * b / bMax;
+    const samples = []; hist.forEach((h) => { if (samples.indexOf(h.sample) < 0) samples.push(h.sample); }); samples.sort();
+    const series = (field, Yf, unitTxt) => samples.slice(0, 2).map((s, i) => {
+      const pts = hist.filter((h) => h.sample === s && h[field] !== null).map((h) => ({ cx: RX(h.rnd), cy: Yf(h[field]), tip: s + ' · ' + h.rnd + ' · ' + this.fmt(h[field], field === 'z' ? 2 : 1) + unitTxt }));
+      const path = pts.map((p, j) => (j ? 'L' : 'M') + p.cx.toFixed(1) + ' ' + p.cy.toFixed(1)).join(' ');
+      const last = pts[pts.length - 1];
+      return { cls: i ? 's2' : 's1', pts: pts, path: path || 'M0 0', label: s, lx: last ? Math.min(last.cx + 8, 470) : 0, ly: last ? last.cy + (i ? 12 : -6) : -10 };
+    });
+    const zAxis = [-4, -2, 0, 2, 4].map((t) => ({ y: ZY(t) + 4, label: String(t) }));
+    const bAxis = [-bMax, -bMax / 2, 0, bMax / 2, bMax].map((t) => ({ y: BY(t) + 4, label: Math.round(t) + '%' }));
+    const xAxis = rnds.map((rd) => ({ x: RX(rd), label: rd }));
+    const codesAll = [];
+    all.forEach((r) => { if (codesAll.indexOf(r.code) < 0) codesAll.push(r.code); });
+    codesAll.sort((a, b) => (progOf[a] + nameOf[a]).localeCompare(progOf[b] + nameOf[b], 'pt'));
+    const analyteList = codesAll.filter((c) => st.prog === 'all' || progOf[c] === st.prog).map((c) => ({ label: progOf[c] + ' · ' + nameOf[c], cls: 'pick' + (c === code ? ' on' : ''), go: go(c) }));
+    const nav = [['overview', 'Visão geral'], ['results', 'Resultados'], ['analyte', 'Analito']];
+    const pctz = (rnds.length ? '' : '');
+    return {
+      progBtns: mk([['all', 'Todos'], ['L2', 'L2 Lípidos'], ['L15', 'L15 Marcadores']], 'prog'),
+      rndBtns: mk([['all', 'Todas'], ['25/1', '25/1'], ['25/2', '25/2'], ['25/3', '25/3']], 'rnd'),
+      navBtns: nav.map((o) => ({ label: o[1], cls: 'nav' + (st.view === o[0] ? ' on' : ''), go: () => this.setState({ view: o[0] }) })),
+      isOverview: st.view === 'overview', isResults: st.view === 'results', isAnalyte: st.view === 'analyte',
+      pipeline: [
+        { step: '1 · Relatórios', value: String(D.nPdf), text: 'PDFs Labquality guardados sem alteração (RAW imutável).' },
+        { step: '2 · Extracção', value: '139', text: 'Linhas da ronda actual lidas por coordenadas; valores literais e página de origem.' },
+        { step: '3 · Âmbito CORE', value: '133', text: 'Mapeadas para código Edeia; 6 (Apo-A2) fora do CORE.' },
+        { step: '4 · Verificação', value: '0', text: 'Incoerências entre BIAS/z publicados e recalculados.' },
+        { step: '5 · Critério', value: ok + '/' + n, text: 'Aceitáveis pelo critério do departamento (selecção actual).' }
+      ],
+      kpis: [
+        { label: 'Resultados avaliados', value: String(n), sub: 'na selecção actual' },
+        { label: 'Aceitáveis', value: String(ok), sub: n ? Math.round(100 * ok / n) + '% dos resultados' : '—' },
+        { label: 'Falhas', value: String(fail), sub: 'critério duplo (BIAS e SDI)' },
+        { label: 'Não avaliáveis / avaliação técnica', value: String(na + tech), sub: 'dados em falta ou grupo pequeno' },
+        { label: 'Maior |z| · maior uso do ETa', value: (maxz === null ? '—' : this.fmt(maxz, 2)) + ' · ' + (maxu === null ? '—' : Math.round(maxu * 100) + '%'), sub: 'distância aos limites' }
+      ],
+      dGrid: dGrid, dPoints: dPoints,
+      dNote: (rows.length - withBoth.length) + ' resultado(s) sem z publicado não aparecem no gráfico.',
+      roundLegend: [{ label: '25/1', cls: 'r1' }, { label: '25/2', cls: 'r2' }, { label: '25/3', cls: 'r3' }],
+      stripViewBox: '0 0 600 ' + (16 + plotH + 30), stripPlotH: plotH, stripBottom: 16 + plotH,
+      stripRows: stripRows, stripTicks: stripTicks, stripPoints: stripPoints,
+      summary: summary, results: results, resultsCount: results.length,
+      analyteList: analyteList,
+      an: { name: a0.name || '—', code: code, prog: a0.prog || '', unit: a0.unit || '', eta: this.fmt(a0.eta, 1), etaSrc: a0.etaSrc || '—', etaDate: '2023-01-01', etaNote: a0.etaNote || '', group: a0.group || '—' },
+      zSeries: series('z', ZY, ''), bSeries: series('bias', BY, '%'),
+      zAxis: zAxis, bAxis: bAxis, xAxis: xAxis,
+      bBand: { y: BY(eta), y2: BY(-eta), h: Math.max(0, BY(-eta) - BY(eta)), ty: BY(eta) + 4, ty2: BY(-eta) + 4 },
+      anRows: aRows, etaFile: D.etaFile, etaSha: D.etaSha, nPdf: D.nPdf
+    };
+  }
+}
+</script>
+</body>
+</html>
