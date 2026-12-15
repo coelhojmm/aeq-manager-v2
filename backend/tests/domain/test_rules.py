@@ -1,0 +1,71 @@
+from decimal import Decimal as D
+
+import pytest
+
+from aeq.domain.rules import (
+    BiasSdiRule,
+    Outcome,
+    TargetTraceability,
+    parse_bias_sdi_rule,
+)
+
+TEXT = "VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)."
+CONS = TargetTraceability.CONSENSUS
+REF = TargetTraceability.REFERENCE
+
+
+def test_parse_limites() -> None:
+    rule = parse_bias_sdi_rule(TEXT)
+    assert rule is not None and rule.sdi_limit == D("3.0")
+    r2 = parse_bias_sdi_rule(
+        "VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 2,0 (p<0,05)"
+    )
+    assert r2 is not None and r2.sdi_limit == D("2.0")
+    assert parse_bias_sdi_rule("Critérios qualitativos (para o cutoff adoptado)") is None
+
+
+def test_consenso_sdi_dentro_do_limite_e_aceitavel_mesmo_sem_eta() -> None:
+    rule = BiasSdiRule(sdi_limit=D("3.0"))
+    outcome, _ = rule.evaluate(D("-4.62"), D("-2.47"), CONS)
+    assert outcome is Outcome.ACCEPTABLE
+
+
+def test_consenso_sdi_acima_sem_eta_fica_pendente() -> None:
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0")).evaluate(D("-12"), D("-3.4"), CONS)
+    assert outcome is Outcome.PENDING_ETA
+
+
+@pytest.mark.parametrize(
+    ("bias", "sdi", "expected"),
+    [
+        (D("-12"), D("-3.4"), Outcome.METHOD_FAILURE),  # ambas as condições, sinal negativo
+        (D("12"), D("3.4"), Outcome.METHOD_FAILURE),
+        (D("-8"), D("-3.4"), Outcome.ACCEPTABLE),  # BIAS dentro do ETa
+        (D("-12"), D("-2.9"), Outcome.ACCEPTABLE),  # SDI dentro do limite
+    ],
+)
+def test_consenso_exige_as_duas_condicoes(bias: D, sdi: D, expected: Outcome) -> None:
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10")).evaluate(bias, sdi, CONS)
+    assert outcome is expected
+
+
+def test_referencia_so_bias() -> None:
+    rule = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10"))
+    assert rule.evaluate(D("-11"), D("-0.5"), REF)[0] is Outcome.METHOD_FAILURE
+    assert rule.evaluate(D("9"), D("5"), REF)[0] is Outcome.ACCEPTABLE
+
+
+def test_sem_sdi_e_sem_eta_nao_e_avaliavel() -> None:
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0")).evaluate(D("-9.5"), None, CONS)
+    assert outcome is Outcome.NOT_ASSESSABLE
+
+
+def test_sem_sdi_mas_bias_dentro_do_eta_e_aceitavel() -> None:
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10")).evaluate(D("-9.5"), None, CONS)
+    assert outcome is Outcome.ACCEPTABLE
+
+
+def test_limite_exacto_nao_e_falha() -> None:
+    # "> 3,0": |SDI| = 3,0 não ultrapassa o limite
+    outcome, _ = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("5")).evaluate(D("-20"), D("-3.0"), CONS)
+    assert outcome is Outcome.ACCEPTABLE

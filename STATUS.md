@@ -1,6 +1,6 @@
 # STATUS — AEQ Manager 2.0
 
-Actualizado: 2026-12-14
+Actualizado: 2026-12-15
 
 ## Feito
 - Fatia 0 (parcial): núcleo científico em Python puro (62 testes, pytest + Hypothesis).
@@ -14,7 +14,11 @@ Actualizado: 2026-12-14
   Folha de verificação gerada por `scripts/build_verification_sheet.py` (PDFs e folha fora do Git).
 - 15/12: verificação parcial do z quando o SD vem censurado ("<0.1"); mapeamento Labquality →
   Edeia (proposta, 24 analitos; Apo-A2 fora do CORE); filtro CORE na folha de verificação.
-- Total: 90 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- 15/12: critérios de falha do departamento (tabela de 2026-12-15, cópia literal em
+  `config/criterios_desempenho_2026-12-15.csv`); regra BIAS/SDI em `aeq/domain/rules.py` com lógica
+  de três valores; `scripts/evaluate_department_criteria.py` aplica-a a L2/L15 (alvo Labquality =
+  consenso). Rondas 1–3/2025: 128 aceitáveis, 0 falhas, 5 não avaliáveis (hCG livre sem z publicado).
+- Total: 101 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
@@ -33,9 +37,9 @@ Actualizado: 2026-12-14
    oficial, testes de concorrência e rollback.
 2. API FastAPI mínima e Docker Compose completo (db, api, web).
 3. Protótipos dos ecrãs com dados sintéticos identificados.
-4. Aguardar os critérios de desempenho por analito (José está a reunir).
+4. Falta o ETa% por analito (e a sua fonte) e confirmar o significado de VARSR / ANC / VANRSR.
    Mapeamento Labquality → Edeia aprovado por José Coelho em 2026-12-15.
 
 ## Limitações conhecidas
-- Nenhum PDF real foi processado. Nenhum dado real usado.
+- PDFs reais e dados do laboratório nunca entram no Git (testes golden locais).
 - Referências de secção da ISO 13528:2022 por confirmar no texto da norma.

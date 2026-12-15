@@ -1,0 +1,101 @@
+Org,Cod Org,Cod Core,Cod Infinity,Aeq,Periodicidade,Ano,Criterio Desempenho,Criterio Falha,Inativo
+INSA,2Q,I1,,Química Clínica,6 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",False
+QUALITY CLUB,Q1,Q1,,SPECIFIC IgE; TOTAL IgE; ECP,6 ensaios/ano,,BIAS e ID / SDI,"Score do desvio (ID) <2,0; BIAS% < ET%; Resultados incorrectos se: ID >2 e BIAS > ET%",False
+RIQAS,RQ9175,R1,,CYFRA 21-1,12 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+RIQAS,RQ9159,R2,,IMMUNOSUPPRESSANT,12 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+NEQAS,3N,N3,,UK NEQAS for Monoclonal Protein Identification,6 ensaios/ano,2021,Indicadores qualitativos para a proteína monoclonal; MIS; OMIS.. Indicadores Quantitativos:  MRVIS; MRBIS; SDBIS e ID,Critérios qualitativos; OMIS > 2 (acumulado) | Critérios qualitativos; MRVIS-MRBIS-SDBIS >200 (valor absoluto) e ID>2.0,False
+RIQAS,RQ9168,R3,,CSF PROGRAMME,12 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2105,L4,,Ião Amónio,3 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+NEQAS,4N,N4,,UK NEQAS for CSF Oligoclonal Bands,6 ensaios/ano,2021,Indicadores qualitativos; OMIS.,Critérios qualitativos; OMIS > 4 (acumulado),False
+RIQAS,RQ9141,R4,,IMMUNOASSAY SPECIALITY 1,12 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2520,L5,,Ácidos Biliares,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+NEQAS,5N,N5,,General Autoimmune Serology,6 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado).    MIS: 0 (bom); MIS: 1 a 3  (adequado); MIS: >3  (inadequado),False
+RIQAS,RQ9128,R5,,MONTHLY CLINICAL CHEMISTRY,12 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2210,L6,,Angiotensina Convertase (ACE),1 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+NEQAS,6N,N6,,UK NEQAS for Steroid Hormones,12 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 2,0 (p < 0,05).",False
+LABQUALITY,2240,L7,,"Proteínas, eletroforese",4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,3160,L8,,"Urina, Química Quantitativa",4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+NEQAS,9N,N9,,"UK NEQAS for PTH, ACTH and hCT",6 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 2,0 (p < 0,05).",False
+NEQAS,10N,N10,,UK NEQAS Guildford,8 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 2,0 (p < 0,05).",False
+LABQUALITY,2160,L10,,Proteínas no Líquido Cefalorraquidiano,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,3300,L11,,"Drogas de abuso na urina, screening",3 ensaios/ano,2021,Indicadores qualitativos,"Critérios qualitativos (para o cutoff adoptado). Considera-se de consenso os resultados que sejam concordantes com os dos laboratórios de peer group ou com os de   maior que 80% de todos os laboratórios participantes que respondam ao ensaio (o número mínimo de laboratórios diferentes usados para efectuar a comparação é de 10, sendo o ideal maior ou igual a 20.",False
+INSA,1Q,I12,,Hemoglobina Glicada ,3 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",False
+LABQUALITY,2541,L13,,Marcadores Cardíacos e Proteína C Reativa de baixa concentração,5 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2700,L15,,Marcadores Tumorais ,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+NEQAS,16N,N16,,Full Blood Count,6 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 2,0 (p < 0,05).",False
+LABQUALITY,2226,L16,,Antigénio Específico da Próstata (PSA),4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+INSA,2I,I17,,Imunologia,3 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",True
+NEQAS,18N,N18,,Blood Coagulation Level 2,4 ensaios/ano,2021,Indicadores Qualitativos e BIAS + ID / SDI aplicáveis,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 2,0 (p < 0,05). Grupo A = 50% resultados em volta da Me (Me ± 25%); Grupo B = 20% resultados em volta da Me, exteriores aos do grupo A (± 10%); Grupo C = 10% resultados em volta da Me, exteriores aos do grupo B ( ± 5%); Grupo D = 10% resultados em volta da Me, exteriores aos do grupo C ( ± 5%); Grupo E = 10% resultados em volta da Me, exteriores aos do grupo D ( ± 5%); NOTA: Estão fora de consenso quaisquer combinações de C/c com E/e ou de D/d com E/d;",False
+LABQUALITY,5913,L18,,"Recetor da hormona estimuladora da tiróide,anticorpos ",2 ensaios/ano,2021,Indicadores Qualitativos e BIAS + ID / SDI aplicáveis,"Critérios qualitativos; VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01) [critérios aplicáveis].",False
+NEQAS,19N,N19,,Covid-19/SARS COV-2 Antibodies,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 2,0 (p < 0,05).",False
+LABQUALITY,5920,L19,,Anticorpos Anti-Tiroideus,3 ensaios/ano,2021,Indicadores Qualitativos e BIAS + ID / SDI aplicáveis,"Critérios qualitativos; VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01) [critérios aplicáveis].",False
+NEQAS,20N,N20,,UK NEQAS for Tryptase,6 ensaios/ano,,BIAS e ID / SDI,"BIAS% <= ET a% / ID <= 2,0 [PMG] (Falha quando BIAS% > ETa% e ID > 2.0)",False
+LABQUALITY,5820,L20,,Fator Reumatoide e Anticorpos Anti-Péptidos Citrulinados,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+INSA,1E,I21,,Endocrinologia,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",False
+NEQAS,21N,N21,,UK NEQAS for Fungal and Related Antigens,6 ensaios/ano,,Indicadores Qualitativos e BIAS + ID / SDI aplicáveis,"Quando o resultado não é sobreponível e na ausência de resultados equívocos, e BIAS% > [ 25 ]%",False
+LABQUALITY,2250,L22,,PTH (Hormona Paratiroide) ,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",True
+INSA,6M,I23,,"Toxoplasmose, anticorpos",3 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",False
+INSA,7M,I24,,"Rubéola, anticorpos",3 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",False
+LABQUALITY,5092,L25,,"Hepatite A, anticorpos ",4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+LABQUALITY,5091,L26,,"VIH, anticorpos",4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+LABQUALITY,5095,L27,,"Hepatite B e C, anticorpos",4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+LABQUALITY,5093,L28,,Hepatite B – Anti HBs (quantitativo),4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,5650,L29,,"CMV, anticorpos ",4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+INSA,2B,I30,,Contagem celular em sangue total,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",True
+LABQUALITY,4233,L32,,Contagem Diferencial Leucocitária 5-part ,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+INSA,4B,I33,,Morfologia de Sangue Periférico e Contagem Diferencial Leucocitária,3 ensaios/ano,2021,Indicadores qualitativos e BIAS + ID / SDI aplicáveis,"Critérios qualitativos: Maior ou igual a 90% do Consenso, na identificação de cada tipo celular e Xr+/- 3SD do valor percentual de cada um dos tipos celulares;",False
+INSA,3B,I34,,Hemoglobinopatias,3 ensaios/ano,2021,Indicadores qualitativos e BIAS + ID / SDI aplicáveis,"Critérios qualitativos; VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01) [critérios aplicáveis].",False
+INSA,6B,I35,,Velocidade de Sedimentaçãol,3 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",True
+ECAT,1B,E36,,Screen 1,8 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,502,E36,,Screen 2,8 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,202,E38,,Inibidor do Factor VIII,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,402,E38,,Módulo de Trombofilia I,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,406,E38,,CFM-I,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,407,E38,,CFM-II,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,408,E38,,Fator Von Willebrand,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,411,E38,,Fator XIII,4 ensaios/ano,,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,412,E38,,Fibrinolysis I,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,413,E38,,Fibrinolysis II,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",True
+ECAT,417,E38,,Módulo de Trombofilia II,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+LABQUALITY,4420,L39,,"Grupo de Sangue AB0, Rh",4 ensaios/ano,2021,Indicadores Qualitativos,"Critérios Qualitativos. Scores: Reacção correcta + intensidade correcta (1 ponto / reacção); Reacção correcta + intensidade incorrecta  (0,5 ponto / reacção); Reacção incorrecta  (0 ponto / reacção); Interpretação correcta (4 pontos / amostra)",False
+LABQUALITY,4440,L40,,"Teste Antiglobulina, direto ",4 ensaios/ano,2021,Indicadores Qualitativos,Critérios Qualitativos. Scores: Reacção correcta + intensidade correcta (2 ponto / reacção); Reacção correcta + intensidade incorrecta  (1 ponto / reacção); Reacção incorrecta  (0 ponto / reacção); Interpretação correcta (2 pontos / amostra),False
+INSA,5M,I41,,Morfologia Parasitária,3 ensaios/ano,2021,Indicadores Qualitativos,Critérios Qualitativos,True
+INSA,3Q,I42,,Análise Físico-Química e Microscópica da urina ,3 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos,False
+LABQUALITY,3270,L43,,Teste de Gravidez,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2410,L44,,Drogas Terapêuticas,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2690,L45,,"Péptidos Natriuréticos 1, tipo B, NT-ProBNP",4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+ECAT,405,E46,,D-dímeros,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+LABQUALITY,4460,L47,,Screening de Anticorpos e Testes de Compatibilidade ,4 ensaios/ano,2021,Indicadores Qualitativos,Critérios Qualitativos.Scores: Reacção correcta + intensidade correcta (2 ponto / reacção); Reacção correcta + intensidade incorrecta  (1 ponto / reacção); Reacção incorrecta  (0 ponto / reacção); Interpretação correcta (2 pontos / amostra),False
+LABQUALITY,5089,L49,,"Human T-cell lymphotropic virus, antibodies",4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+LABQUALITY,5420,L50,,Toxoplasma antibodies,4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+LABQUALITY,5667,L51,,"Rubella virus, antibodies",4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+LABQUALITY,5555,L52,,"Herpes Simplex I e II, anticorpos",4 ensaios/ano,2021,Indicadores qualitativos,Critérios qualitativos (para o cutoff adoptado),False
+LABQUALITY,2511,L53,,Álcool no soro: Etanol + Metanol + Isopropanol,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+INSA,5B,I55,,"Reticulócitos, contagem automática e manual",2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",False
+LABQUALITY,2480,L56,,"Vitamina A, E e metabolitos D",2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,8805,L60,,Cistatina C,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+INSA,1F,I61,,Avaliação da Fase Pré-Analítica,1 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01)",True
+ECAT,207,E65,,Anticoagulation Programme,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,210,E65,,Anticoagulation Programme,2 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,415,E65,,Anticoagulation Programme,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,404,E66,,Lupus,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+ECAT,416,E67,,Homocysteine,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,05)",False
+LABQUALITY,2703,L68,,Hormona Anti-Mulleriana,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,5677,L69,,SARS-Cov-2 antibody detection,4 ensaios/ano,2021,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2281,L70,,Interleucina-6,4 ensaios/ano,,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",True
+LABQUALITY,5681,L71,,SARS-Cov-2 antigen detection,4 ensaios/ano,,Indicadores qualitativos,Critérios qualitativos (para o cut-off adoptado),True
+LABQUALITY,5462,L72,,Parasites in blood,4 ensaios/ano,,Indicadores Qualitativos e BIAS + ID / SDI aplicáveis,Critérios qualitativos: Maior ou igual a 90% do Consenso,True
+INSA,1I,I101,,Alergias,4 ensaios/ano,,BIAS e ID / SDI,"BIAS% <= ET a% / ID <= 2,0 [PMG] (Falha quando BIAS% > ETa% e ID > 2.0)",False
+LABQUALITY,2200,L2,,Lípidos e Lipoproteínas,4 ensaios/ano,2023,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+NEQAS,22N,N22,,UK NEQAS for Allergen Component Testing,6 ensaios/ano,,BIAS e ID / SDI,"Score do desvio (ID)<2,0; BIAS%<ET%. MRVIS<50=Ideal; 50-100=Bom; 100-200= Adequado; >200=Mau. SDBIS<200; MRBIS<200",False
+LABQUALITY,2230,L73,,"Proteins, immunochemical determinations",4 ensaios/ano,2023,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+RIQAS,RQ9198,R6,,ANTI-MULLERIAN HORMONE (AMH),12 ensaios/ano,2023,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2706,L74,,Cortisol Salivar,2 ensaios/ano,2023,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2704,L75,,ACTH e Cortisol,2 ensaios/ano,2023,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+ECAT,"202, 402, 417, 406, 407, 408, 411, 412, 413",E38,,Hemostase,4,2025,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",True
+ECAT,"501, 502",E36,,Coagulação,8,2025,BIAS e ID / SDI,"Critérios qualitativos: Maior ou igual a 90% do Consenso, na identificação de cada tipo celular e Xr+/- 3SD do valor percentual de cada um dos tipos celulares;",True
+LABQUALITY,2280,L48,,Procalcitonina,2 ensaios/ano,2025,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,4110,L77,,Contagem Celular em Sangue Total,4 ensaios/ano,2025,BIAS e ID/SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2730,L78,,Velocidade de Sedimentação,5 ensaios/ano,2025,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,5460,L79,,"Parasitas no sangue, Coloração de Giemsa",4 ensaios/ano,2025,Indicadores qualitativos e BIAS + ID / SDI aplicáveis,Critérios qualitativos: Maior ou igual a 90% do Consenso,False
+RIQAS,RQ9190,R7,,CARDÍAC PLUS,12 ensaios/ano,2026,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
