@@ -112,3 +112,25 @@ export const records = {
   addRoundEvent: (body: { scheme_code: string; round_label: string; kind: string; effect: string; text: string; analyte_codes?: number[] }) =>
     call<{ id: number }>('POST', '/api/ocorrencias', body),
 }
+
+// ---- Relatório mensal ------------------------------------------------------------------------
+export interface MonthlyRow {
+  period: string; scheme_code: string; rounds: string[]; total: number
+  educativos: number; nao_submetidas: number; excluidas_ocorrencia: number; por_avaliar: number; nao_avaliaveis: number
+  denominador: number; conformes: number; falha_metodo: number
+  fora_criterio_administrativa: number; fora_criterio_externa: number; fora_criterio_indeterminada: number
+  fora_criterio_por_classificar: number; falhas_administrativas_sem_resultado: number
+  pct_conformes: Decimal | null; pct_sem_falha_metodo: Decimal | null
+}
+export type UnassessedPolicy = 'fora' | 'nao_conforme' | 'conforme'
+
+export function reportQuery(ano: number | null, politica: UnassessedPolicy): string {
+  const q = new URLSearchParams({ nao_avaliaveis: politica })
+  if (ano !== null) q.set('ano', String(ano))
+  return q.toString()
+}
+
+export const reports = {
+  monthly: (ano: number | null, politica: UnassessedPolicy) => call<MonthlyRow[]>('GET', `/api/relatorio?${reportQuery(ano, politica)}`),
+  xlsxUrl: (ano: number | null, politica: UnassessedPolicy) => `/api/relatorio.xlsx?${reportQuery(ano, politica)}`,
+}

@@ -69,7 +69,16 @@ Actualizado: 2026-12-15
   editáveis-com-histórico, casos e histórico de decisões) e Registos e acções (por classificar,
   casos com classificação/acções/fecho/histórico, ocorrências por ensaio, falha administrativa
   sem resultado; contadores de falhas do método vs administrativas). Perfil leitura sem escrita.
-- Total: 152 testes backend + 12 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Fatia F (branch feat/relatorio-mensal, sobre a E2): migração 0005 (round_period: mês de
+  RECEÇÃO do relatório — decisão de 15/12 —, registado na 1.ª importação da ronda; CLI
+  `importar --recebido-em AAAA-MM-DD` para relatórios antigos; correcção manual com nota via
+  POST /api/periodos; mês do organizador guardado só como informação). services/report.py:
+  grão (mês, programa); fora do denominador educativos, não submetidas, excluídas por
+  ocorrência, por avaliar e (política, omissão 'fora') não avaliáveis; fora do critério
+  repartido pela causa do caso; só a analítica é falha do método; falhas administrativas sem
+  resultado à parte. GET /api/relatorio e /api/relatorio.xlsx (percentagens em fórmula).
+  Vista "Relatório mensal" no frontend.
+- Total: 160 testes backend + 14 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

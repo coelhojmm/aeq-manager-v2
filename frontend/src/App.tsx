@@ -4,16 +4,18 @@ import { api, ApiError, type Me, type ResultRow, type Scheme } from './api'
 import { sortRounds } from './format'
 import { Login } from './views/Login'
 import { Analyte } from './views/Analyte'
+import { Monthly } from './views/Monthly'
 import { Overview } from './views/Overview'
 import { Records } from './views/Records'
 import { Results } from './views/Results'
 
-type View = 'overview' | 'results' | 'analyte' | 'records'
+type View = 'overview' | 'results' | 'analyte' | 'records' | 'monthly'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'results', label: 'Resultados' },
   { id: 'analyte', label: 'Analito' },
   { id: 'records', label: 'Registos e acções' },
+  { id: 'monthly', label: 'Relatório mensal' },
 ]
 const ROLE_LABEL = { leitura: 'leitura', tecnico: 'técnico', admin: 'administrador' }
 
@@ -100,6 +102,7 @@ export default function App() {
       )}
       {view === 'results' && <Results rows={visible} />}
       {view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} />}
+      {view === 'monthly' && <Monthly />}
       {view === 'records' && <Records me={me} scheme={scheme} rows={rows} onChanged={changed} />}
     </div>
   )

@@ -25,11 +25,12 @@ from typing import Annotated, Any
 import psycopg
 from fastapi import Cookie, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.responses import Response as RawResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
-from aeq.services import auth, records
+from aeq.services import auth, records, report
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -509,3 +510,60 @@ def patch_user(conn: Conn, admin: Admin, user_id: int, body: UserUpdate) -> dict
         raise HTTPException(422, "Não pode retirar a si próprio o acesso de administrador")
     auth.update_user(conn, user_id, actor=admin.username, **body.model_dump())
     return {"id": user_id}
+
+
+# ---------------------------------------------------------------------------------------------
+# Relatório mensal
+# ---------------------------------------------------------------------------------------------
+@app.get("/api/relatorio")
+def monthly(
+    conn: Conn,
+    _: Reader,
+    ano: int | None = None,
+    programa: str | None = None,
+    nao_avaliaveis: str = "fora",
+) -> list[Any]:
+    if nao_avaliaveis not in report.UNASSESSED_POLICIES:
+        raise HTTPException(422, "nao_avaliaveis deve ser fora, nao_conforme ou conforme")
+    rows = report.monthly_report(conn, year=ano, scheme_code=programa, unassessed=nao_avaliaveis)
+    return [_plain(r.as_dict()) for r in rows]
+
+
+@app.get("/api/relatorio.xlsx")
+def monthly_xlsx(
+    conn: Conn,
+    user: Reader,
+    ano: int | None = None,
+    programa: str | None = None,
+    nao_avaliaveis: str = "fora",
+) -> RawResponse:
+    if nao_avaliaveis not in report.UNASSESSED_POLICIES:
+        raise HTTPException(422, "nao_avaliaveis deve ser fora, nao_conforme ou conforme")
+    rows = report.monthly_report(conn, year=ano, scheme_code=programa, unassessed=nao_avaliaveis)
+    data = report.report_xlsx(rows, unassessed=nao_avaliaveis, generated_by=user.username)
+    name = f"relatorio_aeq_{ano or 'todos'}.xlsx"
+    return RawResponse(
+        data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+class PeriodIn(BaseModel):
+    scheme_code: str
+    round_label: str
+    period: date
+    note: str = Field(min_length=5)
+
+
+@app.post("/api/periodos", status_code=201)
+def post_period(conn: Conn, user: Tech, body: PeriodIn) -> dict[str, str]:
+    report.set_round_period(
+        conn,
+        scheme_id=_scheme_id(conn, body.scheme_code),
+        round_label=body.round_label,
+        period=body.period,
+        note=body.note,
+        actor=user.username,
+    )
+    return {"estado": "registado"}

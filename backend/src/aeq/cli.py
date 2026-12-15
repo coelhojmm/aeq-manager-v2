@@ -14,6 +14,7 @@ import argparse
 import getpass
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import psycopg
@@ -40,7 +41,13 @@ def cmd_importar(args: argparse.Namespace) -> int:
         conn.execute("SET search_path TO aeq")
         for pdf in args.pdfs:
             try:
-                out = import_labquality_pdf(conn, Path(pdf), storage_dir=storage, actor=args.actor)
+                out = import_labquality_pdf(
+                    conn,
+                    Path(pdf),
+                    storage_dir=storage,
+                    actor=args.actor,
+                    received_on=args.recebido_em,
+                )
             except Exception as exc:
                 failures += 1
                 print(f"ERRO   {pdf}: {exc}")
@@ -124,6 +131,13 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     imp = sub.add_parser("importar", help="Importar relatórios Labquality (PDF)")
     imp.add_argument("--actor", required=True, help="Quem importa (fica na auditoria)")
+    imp.add_argument(
+        "--recebido-em",
+        type=date.fromisoformat,
+        default=None,
+        help="Data de receção dos relatórios (AAAA-MM-DD); por omissão, hoje. Define o mês "
+        "do relatório mensal na 1.ª importação de cada ronda.",
+    )
     imp.add_argument("pdfs", nargs="+")
     ava = sub.add_parser(
         "avaliar", help="Avaliar resultados vigentes pelo critério do departamento"

@@ -158,3 +158,19 @@ def test_serie_do_analito(client: TestClient) -> None:
     serie = client.get(f"/api/analitos/{code}/serie", headers=H).json()
     assert len(serie["pontos"]) == 2
     assert client.get("/api/analitos/999999/serie", headers=H).status_code == 404
+
+
+def test_relatorio_mensal_json_e_excel(client: TestClient) -> None:
+    from datetime import date
+
+    rows = client.get("/api/relatorio", headers=H).json()
+    assert len(rows) == 1
+    r = rows[0]
+    assert r["period"] == date.today().isoformat()[:7]  # sem data de receção: mês da importação
+    assert r["denominador"] == 2 and r["conformes"] == 1 and r["pct_conformes"] == "50.0"
+    assert (
+        client.get("/api/relatorio", params={"nao_avaliaveis": "x"}, headers=H).status_code == 422
+    )
+    x = client.get("/api/relatorio.xlsx", params={"ano": date.today().year}, headers=H)
+    assert x.status_code == 200 and x.content[:2] == b"PK"
+    assert "attachment" in x.headers["content-disposition"]
