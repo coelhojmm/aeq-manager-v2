@@ -17,8 +17,13 @@ Actualizado: 2026-12-15
 - 15/12: critérios de falha do departamento (tabela de 2026-12-15, cópia literal em
   `config/criterios_desempenho_2026-12-15.csv`); regra BIAS/SDI em `aeq/domain/rules.py` com lógica
   de três valores; `scripts/evaluate_department_criteria.py` aplica-a a L2/L15 (alvo Labquality =
-  consenso). Rondas 1–3/2025: 128 aceitáveis, 0 falhas, 5 não avaliáveis (hCG livre sem z publicado).
-- Total: 101 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+  consenso).
+- 15/12: tabela de ETa% do departamento versionada em `config/eta/eta_limites_2026-12-15.csv`
+  (cópia literal; `aeq/eta_table.py`). Cada avaliação regista ficheiro + SHA-256 da tabela;
+  `--eta=` permite reavaliar com uma versão futura. Níveis com ETa diferentes → o mais exigente.
+  Rondas 1–3/2025 (L2/L15, 133 resultados CORE): 132 aceitáveis, 0 falhas, 1 não avaliável
+  (hCG livre 25/3 S001, sem BIAS nem z publicados).
+- Total: 103 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
@@ -37,7 +42,8 @@ Actualizado: 2026-12-15
    oficial, testes de concorrência e rollback.
 2. API FastAPI mínima e Docker Compose completo (db, api, web).
 3. Protótipos dos ecrãs com dados sintéticos identificados.
-4. Falta o ETa% por analito (e a sua fonte) e confirmar o significado de VARSR / ANC / VANRSR.
+4. Confirmar VARSR / ANC / VANRSR e o significado da coluna «Nivel» da tabela de ETa.
+   Actualização dos ETa com a EFLM BVD: consulta manual (a EFLM proíbe extracção sistemática).
    Mapeamento Labquality → Edeia aprovado por José Coelho em 2026-12-15.
 
 ## Limitações conhecidas

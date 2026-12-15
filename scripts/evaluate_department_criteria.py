@@ -1,7 +1,9 @@
 """Aplica os critérios de falha do departamento aos resultados Labquality da ronda actual.
 
 Uso:
-    uv run python scripts/evaluate_department_criteria.py SAIDA.xlsx PDF1 [PDF2 ...]
+    uv run python scripts/evaluate_department_criteria.py [--eta=TABELA.csv] SAIDA.xlsx PDF1 [...]
+
+Sem --eta usa a versão mais recente em config/eta/ (o nome do ficheiro tem a data).
 
 Fontes (todas versionadas em config/):
   * criterios_desempenho_2026-12-15.csv — tabela do departamento (cópia literal).
@@ -12,7 +14,9 @@ Entradas por resultado (valores PUBLICADOS pelo organizador, nunca recalculados)
   * BIAS% = diff% publicado;  SDI = z publicado (na Labquality, z = (x − alvo)/SD do grupo,
     ou seja, é do tipo SDI — verificado na reconciliação).
   * Alvo Labquality = média de consenso do grupo → ramo «ANC/VANRSR» da regra.
-  * ETa% por analito ainda não foi fornecido → None (lógica de três valores em aeq.domain.rules).
+  * ETa% por código Edeia vem de uma versão da tabela do departamento (config/eta/). O relatório
+    regista o ficheiro e o SHA-256, para a avaliação poder ser reproduzida ou refeita com outra
+    versão. Sem ETa para o analito → lógica de três valores (aeq.domain.rules).
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from __future__ import annotations
 import csv
 import sys
 from collections import Counter
+from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -29,11 +34,13 @@ from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
 from aeq.domain.rules import BiasSdiRule, Outcome, TargetTraceability, parse_bias_sdi_rule
+from aeq.eta_table import EtaTable, load_eta_table
 from aeq.extraction.labquality import parse_pdf
 
 CONFIG = Path(__file__).resolve().parents[1] / "config"
 CRITERIA_FILE = CONFIG / "criterios_desempenho_2026-12-15.csv"
 SCHEME_FILE = CONFIG / "labquality_scheme_map.csv"
+ETA_DIR = CONFIG / "eta"
 
 FILL = {
     Outcome.ACCEPTABLE: bvs.OK_FILL,
@@ -82,6 +89,9 @@ HEADERS: list[tuple[str, int]] = [
     ("Tipo de alvo", 12),
     ("Limite |SDI|", 9),
     ("ETa%", 8),
+    ("Fonte do ETa", 30),
+    ("Data do ETa", 10),
+    ("Nota ETa", 30),
     ("Resultado (critério do departamento)", 26),
     ("Justificação", 44),
     ("Avisos da extracção", 36),
@@ -89,7 +99,7 @@ HEADERS: list[tuple[str, int]] = [
 C = {name: i for i, (name, _) in enumerate(HEADERS, start=1)}
 
 
-def evaluate(pdfs: list[Path]) -> tuple[list[list[object]], list[str]]:
+def evaluate(pdfs: list[Path], eta: EtaTable) -> tuple[list[list[object]], list[str]]:
     criteria = load_criteria()
     schemes = load_schemes()
     bvs.ANALYTE_MAP.update(bvs.load_map())
@@ -112,7 +122,10 @@ def evaluate(pdfs: list[Path]) -> tuple[list[list[object]], list[str]]:
                 continue  # fora do CORE: não se analisa
             bias = to_decimal(r[v["diff% publicado"]])
             sdi = to_decimal(r[v["z publicado"]])
-            outcome, why = rule.evaluate(bias, sdi, TargetTraceability.CONSENSUS)
+            choice = eta.choose(str(r[v["Código Edeia"]]))
+            first = choice.entries[0] if choice else None
+            row_rule = replace(rule, eta_pct=choice.eta_pct if choice else None)
+            outcome, why = row_rule.evaluate(bias, sdi, TargetTraceability.CONSENSUS)
             rows.append(
                 [
                     scheme["cod_core"],
@@ -128,7 +141,10 @@ def evaluate(pdfs: list[Path]) -> tuple[list[list[object]], list[str]]:
                     r[v["z publicado"]],
                     "consenso (ANC/VANRSR)",
                     str(rule.sdi_limit),
-                    "por definir" if rule.eta_pct is None else str(rule.eta_pct),
+                    "sem ETa na tabela" if choice is None else str(choice.eta_pct),
+                    first.source if first else "",
+                    first.updated if first else "",
+                    choice.note if choice else "",
                     outcome.value,
                     why,
                     r[v["Avisos da extracção"]],
@@ -148,8 +164,8 @@ def _header(ws, headers: list[tuple[str, int]]) -> None:
     ws.freeze_panes = "A2"
 
 
-def build(out: Path, pdfs: list[Path]) -> Counter[str]:
-    rows, problems = evaluate(pdfs)
+def build(out: Path, pdfs: list[Path], eta: EtaTable) -> Counter[str]:
+    rows, problems = evaluate(pdfs, eta)
     wb = Workbook()
 
     notes = wb.active
@@ -158,20 +174,25 @@ def build(out: Path, pdfs: list[Path]) -> Counter[str]:
     lines = [
         ("Avaliação dos resultados Labquality pelos critérios de falha do departamento", True),
         ("Tabela de critérios: versão de 2026-12-15 (fornecida pelo responsável).", False),
+        (f"Tabela de ETa%: {eta.file_name} — SHA-256 {eta.sha256}", True),
+        (
+            "Reavaliar com outra versão: --eta=config/eta/<ficheiro>.csv (config/eta/README.md).",
+            False,
+        ),
+        ("Níveis com ETa diferentes: usa-se o mais exigente (ver coluna «Nota ETa»).", False),
         ("Regra L2/L15: «VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0».", False),
         (
-            "Interpretação usada (A CONFIRMAR): alvo de consenso → falha só se |BIAS| > ETa E |SDI| > 3,0.",
+            "Interpretação (A CONFIRMAR): alvo de consenso → falha só se |BIAS| > ETa E |SDI| > 3,0.",
             False,
         ),
         ("O alvo Labquality é a média de consenso do grupo do método → ramo ANC/VANRSR.", False),
         ("BIAS% e SDI são os valores PUBLICADOS no relatório (não recalculados).", False),
+        ("Se falta um elemento, só se conclui quando a conclusão não depende dele:", False),
         (
-            "ETa% por analito ainda não definido: só se conclui quando a conclusão não depende dele.",
+            "  • |SDI| ≤ 3,0 → aceitável seja qual for o ETa; |BIAS| ≤ ETa → aceitável sem SDI.",
             False,
         ),
-        ("  • |SDI| ≤ 3,0 → aceitável, seja qual for o ETa.", False),
-        ("  • |SDI| > 3,0 → pendente até haver ETa.", False),
-        ("  • sem z publicado → não avaliável (pode passar a avaliável quando houver ETa).", False),
+        ("  • sem BIAS nem z publicados → não avaliável.", False),
         ("Analitos fora da listagem CORE (Apo-A2) não são avaliados.", False),
     ]
     lines += [(f"PROBLEMA: {p}", True) for p in problems]
@@ -244,10 +265,19 @@ def build(out: Path, pdfs: list[Path]) -> Counter[str]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 3:
+    eta_args = [a for a in argv[1:] if a.startswith("--eta=")]
+    rest = [a for a in argv[1:] if not a.startswith("--eta=")]
+    if len(rest) < 2:
         print(__doc__)
         return 2
-    counts = build(Path(argv[1]), [Path(p) for p in argv[2:]])
+    eta_path = (
+        Path(eta_args[0].removeprefix("--eta="))
+        if eta_args
+        else sorted(ETA_DIR.glob("eta_limites_*.csv"))[-1]
+    )
+    eta = load_eta_table(eta_path)
+    print(f"Tabela de ETa: {eta.file_name} (sha256 {eta.sha256[:12]}…)")
+    counts = build(Path(rest[0]), [Path(p) for p in rest[1:]], eta)
     for k, n in counts.most_common():
         print(f"{n:4d}  {k}")
     return 0
