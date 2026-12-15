@@ -1,0 +1,100 @@
+"""Catálogo de referência a partir dos ficheiros versionados em config/.
+
+Os ficheiros CSV aprovados pelo responsável são a fonte; a base de dados é sincronizada a
+partir deles (idempotente). Nada aqui apaga ou altera um mapeamento existente.
+"""
+
+from __future__ import annotations
+
+import csv
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import psycopg
+
+CONFIG_DIR = Path(__file__).resolve().parents[4] / "config"
+PROVIDER_CODE = "LABQUALITY"
+
+
+@dataclass(frozen=True, slots=True)
+class AnalyteMapEntry:
+    provider_name: str
+    code: int | None  # None = fora do CORE
+    name: str
+    approved_by: str | None
+    approved_at: str | None
+
+
+def load_scheme_map(config_dir: Path = CONFIG_DIR) -> dict[str, str]:
+    """Nome do programa no relatório Labquality → código interno (L2, L15, ...)."""
+    with (config_dir / "labquality_scheme_map.csv").open(encoding="utf-8") as f:
+        return {r["programa_labquality"]: r["cod_core"] for r in csv.DictReader(f)}
+
+
+def load_analyte_map(config_dir: Path = CONFIG_DIR) -> dict[str, AnalyteMapEntry]:
+    out: dict[str, AnalyteMapEntry] = {}
+    with (config_dir / "labquality_analyte_map.csv").open(encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            code = r["codigo_edeia"].strip()
+            out[r["analito_labquality"]] = AnalyteMapEntry(
+                provider_name=r["analito_labquality"],
+                code=int(code) if code and r["estado"] == "aprovado" else None,
+                name=r["nota"].strip(),
+                approved_by=r["aprovado_por"] or None,
+                approved_at=r["aprovado_em"] or None,
+            )
+    return out
+
+
+def ensure_provider(conn: psycopg.Connection[Any]) -> int:
+    row = conn.execute(
+        "INSERT INTO provider (code, name) VALUES (%s, 'Labquality') "
+        "ON CONFLICT (code) DO UPDATE SET code = EXCLUDED.code RETURNING id",
+        (PROVIDER_CODE,),
+    ).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def ensure_scheme(conn: psycopg.Connection[Any], provider_id: int, code: str, name: str) -> int:
+    row = conn.execute(
+        "INSERT INTO scheme (provider_id, code, name) VALUES (%s, %s, %s) "
+        "ON CONFLICT (provider_id, code) DO UPDATE SET code = EXCLUDED.code RETURNING id",
+        (provider_id, code, name),
+    ).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def ensure_analyte_mapping(
+    conn: psycopg.Connection[Any], scheme_id: int, entry: AnalyteMapEntry
+) -> int | None:
+    """Garante analito e mapeamento aprovados; devolve o código interno (None = fora do CORE).
+
+    Um mapeamento já existente nunca é alterado aqui: se divergir do ficheiro, é um erro que
+    exige revisão humana (o gatilho da base recusa trocas entre analitos protegidos).
+    """
+    if entry.code is None:
+        return None
+    conn.execute(
+        "INSERT INTO analyte (code, name) VALUES (%s, %s) ON CONFLICT (code) DO NOTHING",
+        (entry.code, entry.name),
+    )
+    existing = conn.execute(
+        "SELECT analyte_code FROM analyte_mapping WHERE scheme_id = %s AND provider_name = %s",
+        (scheme_id, entry.provider_name),
+    ).fetchone()
+    if existing is None:
+        conn.execute(
+            "INSERT INTO analyte_mapping (scheme_id, provider_name, analyte_code, approved_by, "
+            "approved_at) VALUES (%s, %s, %s, %s, %s)",
+            (scheme_id, entry.provider_name, entry.code, entry.approved_by, entry.approved_at),
+        )
+        return entry.code
+    if int(existing[0]) != entry.code:
+        raise ValueError(
+            f"Mapeamento divergente para '{entry.provider_name}': base={existing[0]}, "
+            f"ficheiro={entry.code} — rever antes de importar"
+        )
+    return entry.code

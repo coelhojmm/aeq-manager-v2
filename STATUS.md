@@ -29,7 +29,11 @@ Actualizado: 2026-12-15
 - 15/12: grupo de comparação peer/todos (`aeq/domain/comparison.py`): peer se n ≥ 10, senão todos
   os métodos (BIAS/SDI calculados); CV% todos > 10% assinalado. Esboço navegável com triângulo ETa
   vs concentração, comentários por resultado e por ensaio e registo de falhas administrativas.
-- Total: 117 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Fatia A (branch feat/importacao-labquality): serviço de importação = via única de escrita
+  (`aeq/services/importer.py`, CLI `python -m aeq.cli importar`). Idempotente por SHA-256, PDF
+  guardado inalterado, RAW literal, projecção versionada com correction_event na reimportação,
+  auditoria. Os 6 PDFs de 2025: 139 RAW, 131 projectados, 6 fora do CORE, 2 AMH não projectados.
+- Total: 126 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
