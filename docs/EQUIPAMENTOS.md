@@ -1,5 +1,25 @@
 # Equipamentos do CORE
 
+## Duas fontes (decisão de 16/12/2026)
+
+| Fonte | Comando | O que gere |
+|---|---|---|
+| Aplicação de gestão de equipamentos (CSV) | `equipamentos-csv` | identidade (número + n.º de série), área, fornecedor, modelo, linha, datas de início/fim de serviço, obsoleto |
+| Plano de Acompanhamento (Excel) | `equipamentos` | LCIN, localização, imobilizado, OBS, plano de manutenção/calibração; cria só os equipamentos de apoio que não estão no CSV |
+
+Carregar primeiro o CSV e depois o Plano. Ambos simulam e só gravam com `--aplicar`.
+
+- O Nr. LAB é uma **posição** e reutiliza-se quando um equipamento é substituído (CRL-302:
+  e602 16L8-13 de 2017-01-01 a 2024-04-08; e801 18U0-03 desde 2024-03-20). A chave é
+  (Nr. LAB, n.º de série normalizado: maiúsculas, só letras/algarismos, sem zeros à esquerda;
+  "O" e "0" não se confundem).
+- Datas sobrepostas no mesmo número são aceites com aviso (uso em paralelo: estudo e
+  esgotamento de reagentes — confirmado para o CRL-302). Um resultado de AEQ nesse intervalo é
+  atribuído manualmente. `instruments_in_service(número, data)` devolve o(s) equipamento(s)
+  em serviço numa data.
+- N.º de série diferente entre o Plano e o CSV: vale o do CSV; o Plano dá aviso.
+- Linhas "Manual" (Numero 999, NS "default") do CSV são ignoradas.
+
 Fonte: "Plano de Acompanhamento" de equipamentos (Excel), livro `PLANO_ACOMPANHAMENTO-EQUIP.`
 (os outros livros do ficheiro são ignorados). Pedido de 16/12/2026.
 

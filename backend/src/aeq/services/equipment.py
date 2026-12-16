@@ -95,10 +95,30 @@ class EquipmentPlan:
     deactivate: list[str] = field(default_factory=list)
     reactivate: list[str] = field(default_factory=list)
     incoming: dict[str, Equipment] = field(default_factory=dict)
+    ids: dict[str, int] = field(default_factory=dict)  # Nr. LAB → id do equipamento actual
+    sources: dict[str, str] = field(default_factory=dict)
 
     @property
     def empty(self) -> bool:
         return not (self.new or self.changed or self.deactivate or self.reactivate)
+
+
+def lab_number(prefix: str, digits: str | int) -> str:
+    """'CRL', '9' → 'CRL-009' (forma única para o Plano e para o CSV)."""
+    return f"{prefix.upper()}-{int(digits):03d}"
+
+
+def serial_key(serial: str | None) -> str | None:
+    """N.º de série para comparação: maiúsculas, só letras e algarismos, sem zeros à esquerda
+    (o Excel apaga-os: 0000006229 e 6229 são o mesmo). 'O' e '0' NÃO se confundem."""
+    if not serial:
+        return None
+    k = re.sub(r"[^0-9A-Z]", "", serial.upper()).lstrip("0")
+    return k or None
+
+
+# Campos que o Plano gere num equipamento que veio da aplicação de equipamentos (CSV).
+PLANO_OWNED = ("location_note", "lcin_code", "asset_number", "notes")
 
 
 def _text(v: Any) -> str | None:
@@ -193,7 +213,7 @@ def read_equipment_plan(path: Path) -> EquipmentListing:
             if ":" in first:  # legenda (L: ..., E: ...)
                 continue
             raise CatalogError(f"Linha {n}: Nr. LAB inválido: {first!r}")
-        nr = f"{m.group(1).upper()}-{m.group(2)}"
+        nr = lab_number(m.group(1), m.group(2))
         if nr in seen:
             raise CatalogError(f"Linha {n}: {nr} repetido (linha {seen[nr]})")
         seen[nr] = n
@@ -243,8 +263,18 @@ def read_equipment_plan(path: Path) -> EquipmentListing:
     return EquipmentListing(items, warnings)
 
 
-def _current(conn: psycopg.Connection[Any]) -> dict[str, tuple[Equipment, bool]]:
-    out: dict[str, tuple[Equipment, bool]] = {}
+@dataclass(frozen=True, slots=True)
+class _Row:
+    iid: int
+    eq: Equipment
+    active: bool
+    source: str
+    service_end: Any = None
+
+
+def _current(conn: psycopg.Connection[Any]) -> dict[str, _Row]:
+    """Equipamento actual de cada Nr. LAB (sem fim de serviço; o mais recente)."""
+    out: dict[str, _Row] = {}
     plans: dict[int, list[PlanItem]] = {}
     for iid, act, freq, times, ex, src in conn.execute(
         "SELECT instrument_id, activity, frequency, times, executor, source_text "
@@ -253,49 +283,61 @@ def _current(conn: psycopg.Connection[Any]) -> dict[str, tuple[Equipment, bool]]
         plans.setdefault(iid, []).append(PlanItem(act, freq, times, ex, src))
     for r in conn.execute(
         "SELECT id, internal_number, designation, location_note, lcin_code, brand, model, "
-        "asset_number, serial_number, notes, active FROM aeq.instrument"
+        "asset_number, serial_number, notes, active, source, service_end FROM aeq.instrument "
+        "ORDER BY internal_number, service_end IS NULL, service_start NULLS FIRST, id"
     ).fetchall():
-        out[r[1]] = (
-            Equipment(
-                r[1],
-                r[2] or "",
-                r[3],
-                r[4],
-                r[5],
-                r[6],
-                r[7],
-                r[8],
-                r[9],
-                tuple(plans.get(r[0], [])),
-            ),
-            bool(r[10]),
+        # Vale o equipamento sem fim de serviço; se não houver, o último que terminou (o
+        # Plano pode ainda listar um equipamento que a aplicação já dá como fora de serviço).
+        eq = Equipment(
+            r[1], r[2] or "", r[3], r[4], r[5], r[6], r[7], r[8], r[9], tuple(plans.get(r[0], []))
         )
+        out[r[1]] = _Row(int(r[0]), eq, bool(r[10]), str(r[11]), r[12])
     return out
 
 
 def plan_equipment_load(conn: psycopg.Connection[Any], listing: EquipmentListing) -> EquipmentPlan:
+    """Diferenças do Plano face à base.
+
+    Equipamento que veio do CSV: o Plano só actualiza LCIN, localização, imobilizado, OBS e o
+    plano; um n.º de série diferente gera aviso (a identidade é a do CSV). Equipamento só do
+    Plano (apoio): o Plano gere todos os campos e pode desactivá-lo.
+    """
     current = _current(conn)
     plan = EquipmentPlan(
         rows=len(listing.items),
-        warnings=listing.warnings,
+        warnings=list(listing.warnings),
         incoming={e.internal_number: e for e in listing.items},
     )
     for e in listing.items:
-        old = current.get(e.internal_number)
-        if old is None:
+        row = current.get(e.internal_number)
+        if row is None:
             plan.new.append(e)
             continue
-        prev, active = old
-        diffs = [(f, prev.value(f), e.value(f)) for f in FIELDS if prev.value(f) != e.value(f)]
-        if prev.plan_text() != e.plan_text():
-            diffs.append(("plano", prev.plan_text() or None, e.plan_text() or None))
+        fields = PLANO_OWNED if row.source == "csv" else FIELDS
+        if row.service_end is not None:
+            plan.warnings.append(
+                f"{e.internal_number}: no Plano, mas fora de serviço desde {row.service_end} "
+                "na aplicação de equipamentos — confirmar"
+            )
+        if row.source == "csv" and serial_key(row.eq.serial_number) != serial_key(e.serial_number):
+            plan.warnings.append(
+                f"{e.internal_number}: n.º de série no Plano ({e.serial_number}) ≠ aplicação "
+                f"de equipamentos ({row.eq.serial_number}) — vale o da aplicação; corrigir"
+            )
+        diffs = [(f, row.eq.value(f), e.value(f)) for f in fields if row.eq.value(f) != e.value(f)]
+        if row.eq.plan_text() != e.plan_text():
+            diffs.append(("plano", row.eq.plan_text() or None, e.plan_text() or None))
         if diffs:
             plan.changed[e.internal_number] = diffs
-        if not active:
+        if not row.active and row.source == "plano":
             plan.reactivate.append(e.internal_number)
     plan.deactivate = sorted(
-        nr for nr, (_, active) in current.items() if active and nr not in plan.incoming
+        nr
+        for nr, row in current.items()
+        if row.active and row.source == "plano" and nr not in plan.incoming
     )
+    plan.ids = {nr: row.iid for nr, row in current.items()}
+    plan.sources = {nr: row.source for nr, row in current.items()}
     return plan
 
 
@@ -311,32 +353,7 @@ def apply_equipment_load(
     if plan.empty:
         raise CatalogError("Sem diferenças face ao registo actual: nada a carregar")
     with conn.transaction():
-        row = conn.execute(
-            "INSERT INTO aeq.catalog_load (kind, file_name, file_sha256, loaded_by, n_rows, "
-            "n_new, n_changed, n_deactivated, n_reactivated, note) "
-            "VALUES ('equipment', %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (
-                file_name,
-                sha256,
-                actor,
-                plan.rows,
-                len(plan.new),
-                len(plan.changed),
-                len(plan.deactivate),
-                len(plan.reactivate),
-                note,
-            ),
-        ).fetchone()
-        assert row is not None
-        load_id = int(row[0])
-
-        def history(iid: int, f: str, old: str | None, new: str | None) -> None:
-            conn.execute(
-                "INSERT INTO aeq.instrument_history "
-                "(instrument_id, load_id, field, old_value, new_value) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                (iid, load_id, f, old, new),
-            )
+        load_id = new_load(conn, "equipment", plan, file_name, sha256, actor, note)
 
         def write_plan(iid: int, e: Equipment) -> None:
             for p in e.plan:
@@ -346,47 +363,115 @@ def apply_equipment_load(
                     (iid, load_id, p.activity, p.frequency, p.times, p.executor, p.source_text),
                 )
 
-        values = FIELDS
         for e in plan.new:
             r = conn.execute(
                 "INSERT INTO aeq.instrument (internal_number, designation, location_note, "
-                "lcin_code, brand, model, asset_number, serial_number, notes, created_load_id, "
-                "updated_load_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
-                (e.internal_number, *(getattr(e, v) for v in values), load_id, load_id),
+                "lcin_code, brand, model, asset_number, serial_number, notes, serial_key, "
+                "source, created_load_id, updated_load_id) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'plano',%s,%s) RETURNING id",
+                (
+                    e.internal_number,
+                    *(getattr(e, v) for v in FIELDS),
+                    serial_key(e.serial_number),
+                    load_id,
+                    load_id,
+                ),
             ).fetchone()
             assert r is not None
-            history(int(r[0]), "*", None, "criado")
+            history(conn, int(r[0]), load_id, "*", None, "criado")
             write_plan(int(r[0]), e)
-        ids = dict(conn.execute("SELECT internal_number, id FROM aeq.instrument").fetchall())
         for nr in sorted(set(plan.changed) | set(plan.reactivate)):
-            e, iid = plan.incoming[nr], int(ids[nr])
+            e, iid = plan.incoming[nr], plan.ids[nr]
             diffs = plan.changed.get(nr, [])
             for f, old, new in diffs:
-                history(iid, f, old, new)
+                history(conn, iid, load_id, f, old, new)
             if nr in plan.reactivate:
-                history(iid, "active", "false", "true")
+                history(conn, iid, load_id, "active", "false", "true")
             if any(f == "plano" for f, _, _ in diffs):
                 write_plan(iid, e)
+            fields = PLANO_OWNED if plan.sources[nr] == "csv" else FIELDS
+            sets = ", ".join(f"{f}=%s" for f in fields)
+            extra = ", serial_key=%s" if plan.sources[nr] != "csv" else ""
+            params: list[Any] = [getattr(e, f) for f in fields]
+            if extra:
+                params.append(serial_key(e.serial_number))
             conn.execute(
-                "UPDATE aeq.instrument SET designation=%s, location_note=%s, lcin_code=%s, "
-                "brand=%s, model=%s, asset_number=%s, serial_number=%s, notes=%s, active=true, "
-                "updated_at=now(), updated_load_id=%s WHERE id=%s",
-                (*(getattr(e, v) for v in values), load_id, iid),
+                f"UPDATE aeq.instrument SET {sets}{extra}, active=true, updated_at=now(), "
+                "updated_load_id=%s WHERE id=%s",
+                [*params, load_id, iid],
             )
         for nr in plan.deactivate:
-            iid = int(ids[nr])
-            history(iid, "active", "true", "false")
-            conn.execute(
-                "UPDATE aeq.instrument SET active=false, updated_at=now(), updated_load_id=%s "
-                "WHERE id=%s",
-                (load_id, iid),
-            )
-        conn.execute(
-            "INSERT INTO aeq.audit_log (actor, action, entity, entity_id, details) "
-            "VALUES (%s, 'carga_equipamentos', 'catalog_load', %s, %s)",
-            (actor, str(load_id), Jsonb({"ficheiro": file_name, "sha256": sha256})),
-        )
+            deactivate(conn, plan.ids[nr], load_id)
+        audit(conn, actor, "carga_equipamentos", load_id, file_name, sha256)
     return load_id
+
+
+def new_load(
+    conn: psycopg.Connection[Any],
+    kind: str,
+    plan: Any,
+    file_name: str,
+    sha256: str,
+    actor: str,
+    note: str | None,
+) -> int:
+    row = conn.execute(
+        "INSERT INTO aeq.catalog_load (kind, file_name, file_sha256, loaded_by, n_rows, "
+        "n_new, n_changed, n_deactivated, n_reactivated, note) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (
+            kind,
+            file_name,
+            sha256,
+            actor,
+            plan.rows,
+            len(plan.new),
+            len(plan.changed),
+            len(plan.deactivate),
+            len(plan.reactivate),
+            note,
+        ),
+    ).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def history(
+    conn: psycopg.Connection[Any],
+    iid: int,
+    load_id: int,
+    f: str,
+    old: str | None,
+    new: str | None,
+) -> None:
+    conn.execute(
+        "INSERT INTO aeq.instrument_history (instrument_id, load_id, field, old_value, "
+        "new_value) VALUES (%s, %s, %s, %s, %s)",
+        (iid, load_id, f, old, new),
+    )
+
+
+def deactivate(conn: psycopg.Connection[Any], iid: int, load_id: int) -> None:
+    history(conn, iid, load_id, "active", "true", "false")
+    conn.execute(
+        "UPDATE aeq.instrument SET active=false, updated_at=now(), updated_load_id=%s WHERE id=%s",
+        (load_id, iid),
+    )
+
+
+def audit(
+    conn: psycopg.Connection[Any],
+    actor: str,
+    action: str,
+    load_id: int,
+    file_name: str,
+    sha256: str,
+) -> None:
+    conn.execute(
+        "INSERT INTO aeq.audit_log (actor, action, entity, entity_id, details) "
+        "VALUES (%s, %s, 'catalog_load', %s, %s)",
+        (actor, action, str(load_id), Jsonb({"ficheiro": file_name, "sha256": sha256})),
+    )
 
 
 def equipment_summary(plan: EquipmentPlan, limit: int = 15) -> list[str]:

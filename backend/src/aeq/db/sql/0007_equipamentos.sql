@@ -7,11 +7,21 @@
 -- A tabela `instrument` (0001, ainda vazia) passa a ser o registo de equipamentos: já é a
 -- referida por result_key.instrument_id, que permite vários resultados por amostra (um por
 -- equipamento). Nada se apaga: equipamento ausente da listagem fica inactivo.
+--
+-- Duas fontes (decisão de 16/12/2026):
+--   * aplicação de gestão de equipamentos (CSV) — identidade (número + n.º de série), área,
+--     fornecedor, modelo, linha, datas de início/fim de serviço, obsoleto;
+--   * Plano de Acompanhamento (Excel) — LCIN, imobilizado, OBS e plano de manutenção/
+--     calibração; cria só os equipamentos de apoio que não estão no CSV.
+-- O Nr. LAB é uma POSIÇÃO e reutiliza-se quando um equipamento é substituído (ex.: CRL-302
+-- e602 → e801 em 2024): a chave é (Nr. LAB, n.º de série normalizado). Pode haver
+-- sobreposição de datas no mesmo número (validação/uso em paralelo — confirmado para o
+-- CRL-302); um resultado de AEQ nesse intervalo é atribuído manualmente.
 SET search_path TO aeq;
 
 ALTER TABLE catalog_load DROP CONSTRAINT catalog_load_kind_check;
 ALTER TABLE catalog_load ADD CONSTRAINT catalog_load_kind_check
-    CHECK (kind IN ('core_analysis', 'equipment'));
+    CHECK (kind IN ('core_analysis', 'equipment', 'equipment_registry'));
 
 ALTER TABLE instrument
     ADD COLUMN designation   text,            -- "Designação" sem o código [LCIN-...]
@@ -20,12 +30,25 @@ ALTER TABLE instrument
     ADD COLUMN brand         text,
     ADD COLUMN asset_number  text,            -- "Imobilizado"
     ADD COLUMN notes         text,            -- "OBS" (ex.: emprestado a outro departamento)
+    ADD COLUMN serial_key    text,            -- n.º de série normalizado (chave)
+    ADD COLUMN area          text,            -- "N Areas" (CSV)
+    ADD COLUMN line_name     text,            -- "Modulo" (CSV): linha/sistema, ex.: Cobas 8000-3
+    ADD COLUMN robotics      boolean,
+    ADD COLUMN service_start date,
+    ADD COLUMN service_end   date,
+    ADD COLUMN obsolete      boolean NOT NULL DEFAULT false,
+    ADD COLUMN source        text NOT NULL DEFAULT 'plano' CHECK (source IN ('csv', 'plano')),
     ADD COLUMN aeq_relevant  boolean NOT NULL DEFAULT false,
     ADD COLUMN created_at    timestamptz NOT NULL DEFAULT now(),
     ADD COLUMN updated_at    timestamptz NOT NULL DEFAULT now(),
     ADD COLUMN created_load_id integer REFERENCES catalog_load,
     ADD COLUMN updated_load_id integer REFERENCES catalog_load;
-COMMENT ON COLUMN instrument.internal_number IS 'Nr. LAB normalizado (ex.: CRL-101)';
+COMMENT ON COLUMN instrument.internal_number IS 'Nr. LAB normalizado (ex.: CRL-101); reutiliza-se';
+ALTER TABLE instrument DROP CONSTRAINT instrument_internal_number_key;
+ALTER TABLE instrument ADD CONSTRAINT instrument_identity
+    UNIQUE NULLS NOT DISTINCT (internal_number, serial_key);
+ALTER TABLE instrument ADD CONSTRAINT instrument_service_dates
+    CHECK (service_end IS NULL OR service_start IS NULL OR service_end >= service_start);
 CREATE TRIGGER instrument_no_delete BEFORE DELETE ON instrument
     FOR EACH ROW EXECUTE FUNCTION aeq.forbid_change();
 
@@ -65,3 +88,13 @@ CREATE VIEW v_instrument_plan_current AS
 SELECT p.* FROM instrument_plan p
 JOIN (SELECT instrument_id, max(load_id) AS load_id FROM instrument_plan GROUP BY 1) m
   USING (instrument_id, load_id);
+
+-- Equipamento em serviço numa data (para atribuir resultados de AEQ). Pode devolver mais de
+-- um por número durante uma sobreposição.
+CREATE FUNCTION instruments_in_service(p_number text, p_on date)
+RETURNS SETOF instrument LANGUAGE sql STABLE AS $$
+    SELECT * FROM aeq.instrument
+    WHERE internal_number = p_number AND active
+      AND (service_start IS NULL OR service_start <= p_on)
+      AND (service_end IS NULL OR service_end > p_on)
+$$;

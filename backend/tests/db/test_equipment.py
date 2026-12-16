@@ -118,7 +118,7 @@ def _load(conn: psycopg.Connection[Any], path: Path) -> int:
 def test_leitura_normaliza_designacao_serie_e_plano(tmp_path: Path) -> None:
     lst = read_equipment_plan(_xlsx(tmp_path, ROWS))
     by = {e.internal_number: e for e in lst.items}
-    assert set(by) == {"CRL-101", "CRL-103", "CRL-016", "CRL-040"}
+    assert set(by) == {"CRL-101", "CRL-103", "CRL-016", "CRL-040"}  # 3 algarismos
     c = by["CRL-016"]
     assert (c.designation, c.location_note, c.lcin_code) == (
         "Centrifuga",
@@ -168,3 +168,22 @@ def test_carga_alteracao_de_plano_e_desactivacao(
     assert off.fetchone() == (False,)
     with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
         conn.execute("DELETE FROM instrument WHERE internal_number='CRL-040'")
+
+
+def test_plano_sobre_equipamento_do_csv_so_actualiza_campos_do_plano(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    conn.execute(
+        "INSERT INTO instrument (internal_number, model, serial_number, serial_key, source, "
+        "designation) VALUES ('CRL-101', 'c702', '1944-02', '194402', 'csv', 'Analisador')"
+    )
+    lst = read_equipment_plan(_xlsx(tmp_path, [ROWS[0]]))
+    plan = plan_equipment_load(conn, lst)
+    assert not plan.new
+    # designação/modelo vêm do CSV: o Plano não os altera
+    assert {f for f, _, _ in plan.changed["CRL-101"]} == {"asset_number", "plano"}
+    _load(conn, _xlsx(tmp_path, [ROWS[0]]))
+    row = conn.execute(
+        "SELECT designation, asset_number FROM instrument WHERE internal_number='CRL-101'"
+    ).fetchone()
+    assert row == ("Analisador", "000123")
