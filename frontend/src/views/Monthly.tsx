@@ -18,16 +18,17 @@ export function Monthly({ me }: { me: Me }) {
   const [thisYear] = useState(() => new Date().getFullYear())
   const [year, setYear] = useState<number | null>(thisYear)
   const [policy, setPolicy] = useState<UnassessedPolicy>('fora')
+  const [refYear, setRefYear] = useState<number | null>(null)
   const [rows, setRows] = useState<MonthlyRow[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
-    reports.monthly(year, policy)
+    reports.monthly(year, policy, refYear)
       .then(r => { if (live) { setRows(r); setError(null) } })
       .catch(e => { if (live) setError(e instanceof ApiError ? e.message : String(e)) })
     return () => { live = false }
-  }, [year, policy, version])
+  }, [year, policy, refYear, version])
 
   const years = [thisYear, thisYear - 1, thisYear - 2]
   const outCols: [keyof MonthlyRow, string][] = [
@@ -48,10 +49,16 @@ export function Monthly({ me }: { me: Me }) {
         Não avaliáveis: {POLICY[policy]}.
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
-        <label className="fld">Ano
+        <label className="fld">Ano do tratamento
           <select className="in" value={year ?? ''} onChange={e => setYear(e.target.value ? Number(e.target.value) : null)}>
             {years.map(y => <option key={y} value={y}>{y}</option>)}
             <option value="">Todos</option>
+          </select>
+        </label>
+        <label className="fld">Ano de referência
+          <select className="in" value={refYear ?? ''} onChange={e => setRefYear(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Todos</option>
+            {years.map(y => <option key={y} value={y}>{y}</option>)}
           </select>
         </label>
         <label className="fld">Não avaliáveis
@@ -59,7 +66,7 @@ export function Monthly({ me }: { me: Me }) {
             {Object.entries(POLICY).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
-        <a className="btn sec" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={reports.xlsxUrl(year, policy)}>Exportar Excel</a>
+        <a className="btn sec" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={reports.xlsxUrl(year, policy, refYear)}>Exportar Excel</a>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
       {rows && rows.length === 0 && <div className="muted">Sem ensaios tratados no período.</div>}
@@ -68,7 +75,7 @@ export function Monthly({ me }: { me: Me }) {
           <table className="t">
             <thead>
               <tr>
-                <th rowSpan={2}>Mês</th><th rowSpan={2}>Programa</th><th rowSpan={2}>Rondas</th>
+                <th rowSpan={2}>Mês (tratamento)</th><th rowSpan={2}>Programa</th><th rowSpan={2}>Ano ref.</th><th rowSpan={2}>Rondas</th>
                 <th colSpan={outCols.length} style={{ textAlign: 'center' }}>Fora do denominador</th>
                 <th rowSpan={2} className="r">Respostas tratadas</th><th rowSpan={2} className="r">Conformes</th><th rowSpan={2} className="r">% conformes</th>
                 <th colSpan={causeCols.length} style={{ textAlign: 'center' }}>Fora do critério, por causa</th>
@@ -82,9 +89,9 @@ export function Monthly({ me }: { me: Me }) {
             </thead>
             <tbody>
               {rows.map(r => (
-                <Fragment key={`${r.period}-${r.scheme_code}`}>
+                <Fragment key={`${r.period}-${r.scheme_code}-${r.reference_year}`}>
                   <tr>
-                    <td>{monthLabel(r.period)}</td><td>{r.scheme_code}</td><td>{r.rounds.join(', ')}</td>
+                    <td>{monthLabel(r.period)}</td><td>{r.scheme_code}</td><td className="num">{r.reference_year}</td><td>{r.rounds.join(', ')}</td>
                     {outCols.map(([k]) => <td key={k} className="r num dim">{String(r[k])}</td>)}
                     <td className="r num used">{r.denominador}</td><td className="r num">{r.conformes}</td>
                     <td className="r num">{dec(r.pct_conformes, '%')}</td>

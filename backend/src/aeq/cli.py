@@ -151,6 +151,45 @@ def cmd_data_tratamento(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_datas_tratamento_csv(args: argparse.Namespace) -> int:
+    """Carrega datas de tratamento de um CSV (programa;ronda;data_tratamento;ano_referencia;nota).
+
+    Tudo numa transacção: se uma linha falhar, nada é gravado.
+    """
+    import csv
+
+    from aeq.services.report import set_treatment_date
+
+    with open(args.csv, encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.DictReader(fh, delimiter=";"))
+    with psycopg.connect(_db_url()) as conn:
+        conn.execute("SET search_path TO aeq")
+        for n, r in enumerate(rows, start=2):
+            sid = conn.execute("SELECT id FROM scheme WHERE code=%s", (r["programa"],)).fetchone()
+            if sid is None:
+                conn.rollback()
+                print(f"Linha {n}: programa desconhecido {r['programa']} — nada gravado")
+                return 1
+            if not (r.get("data_tratamento") or "").strip():
+                continue  # ensaio ainda sem tratamento
+            try:
+                set_treatment_date(
+                    conn,
+                    scheme_id=int(sid[0]),
+                    round_label=r["ronda"].strip(),
+                    treated_on=date.fromisoformat(r["data_tratamento"].strip()),
+                    reference_year=int(r["ano_referencia"]) if r.get("ano_referencia") else None,
+                    note=(r.get("nota") or "").strip() or None,
+                    actor=args.actor,
+                )
+            except ValueError as exc:
+                conn.rollback()
+                print(f"Linha {n}: {exc} — nada gravado")
+                return 1
+    print(f"{len(rows)} linha(s) processada(s) de {args.csv}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -173,10 +212,19 @@ def main(argv: list[str] | None = None) -> int:
     dt.add_argument("--programa", required=True, help="ex.: L2")
     dt.add_argument("--ronda", required=True, help="ex.: 25/1")
     dt.add_argument("--data", required=True, type=date.fromisoformat, help="AAAA-MM-DD")
+    dt.add_argument(
+        "--ano-referencia",
+        type=int,
+        help="Ano a que o ensaio se refere (omissão: do rótulo, ex.: 25/4 → 2025)",
+    )
     dt.add_argument("--nota", help="Motivo (obrigatório ao alterar uma data já registada)")
     dt.add_argument("--actor", required=True)
+    dc = sub.add_parser("datas-tratamento", help="Carregar datas de tratamento de um CSV")
+    dc.add_argument("csv")
+    dc.add_argument("--actor", required=True)
     args = parser.parse_args(argv)
     commands = {
+        "datas-tratamento": cmd_datas_tratamento_csv,
         "data-tratamento": cmd_data_tratamento,
         "importar": cmd_importar,
         "avaliar": cmd_avaliar,

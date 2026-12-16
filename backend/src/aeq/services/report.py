@@ -46,6 +46,7 @@ CASE_BUCKET = {
 class ReportRow:
     period: date
     scheme_code: str
+    reference_year: int
     rounds: list[str] = field(default_factory=list)
     total: int = 0
     educativos: int = 0
@@ -84,7 +85,10 @@ def monthly_report(
     year: int | None = None,
     scheme_code: str | None = None,
     unassessed: str = "fora",
+    reference_year: int | None = None,
 ) -> list[ReportRow]:
+    """``year``: ano do TRATAMENTO (relatório mensal); ``reference_year``: ano a que os
+    ensaios se referem (estudo de desempenho anual)."""
     if unassessed not in UNASSESSED_POLICIES:
         raise ValueError(f"Política inválida para não avaliáveis: {unassessed}")
     filters: list[str] = ["TRUE"]
@@ -92,6 +96,9 @@ def monthly_report(
     if year is not None:
         filters.append("extract(year FROM p.treated_on) = %s")
         params.append(year)
+    if reference_year is not None:
+        filters.append("p.reference_year = %s")
+        params.append(reference_year)
     if scheme_code:
         filters.append("s.code = %s")
         params.append(scheme_code)
@@ -99,7 +106,8 @@ def monthly_report(
 
     rows = conn.execute(
         f"""
-        SELECT date_trunc('month', p.treated_on)::date, s.code, r.round_label, r.status, d.outcome,
+        SELECT date_trunc('month', p.treated_on)::date, s.code, p.reference_year, r.round_label,
+               r.status, d.outcome,
                EXISTS (SELECT 1 FROM round_event e
                         WHERE e.scheme_id = r.scheme_id AND e.round_label = r.round_label
                           AND (e.effect = 'excluir_ronda'
@@ -119,15 +127,18 @@ def monthly_report(
         params,
     ).fetchall()
 
-    out: dict[tuple[date, str], ReportRow] = {}
-    rounds: dict[tuple[date, str], set[str]] = defaultdict(set)
+    Key = tuple[date, str, int]
+    out: dict[Key, ReportRow] = {}
+    rounds: dict[Key, set[str]] = defaultdict(set)
 
-    def get(period: date, code: str) -> ReportRow:
-        return out.setdefault((period, code), ReportRow(period=period, scheme_code=code))
+    def get(period: date, code: str, ref: int) -> ReportRow:
+        return out.setdefault(
+            (period, code, ref), ReportRow(period=period, scheme_code=code, reference_year=ref)
+        )
 
-    for period, code, round_label, status, outcome, excluded, category in rows:
-        rep = get(period, code)
-        rounds[(period, code)].add(round_label)
+    for period, code, ref, round_label, status, outcome, excluded, category in rows:
+        rep = get(period, code, ref)
+        rounds[(period, code, ref)].add(round_label)
         rep.total += 1
         if status == "educativa":
             rep.educativos += 1
@@ -158,7 +169,8 @@ def monthly_report(
     # Falhas administrativas sem resultado (casos ligados a um ensaio, sem resultados).
     admin = conn.execute(
         f"""
-        SELECT date_trunc('month', p.treated_on)::date, s.code, ic.round_label, count(*)
+        SELECT date_trunc('month', p.treated_on)::date, s.code, p.reference_year, ic.round_label,
+               count(*)
         FROM investigation_case ic
         JOIN scheme s ON s.id = ic.scheme_id
         JOIN v_round_treatment_current p ON p.scheme_id = ic.scheme_id
@@ -166,20 +178,20 @@ def monthly_report(
         WHERE ic.category = 'administrativa/processual'
           AND NOT EXISTS (SELECT 1 FROM case_result cr WHERE cr.case_id = ic.id)
           AND {where}
-        GROUP BY 1, 2, 3
+        GROUP BY 1, 2, 3, 4
         """,
         params,
     ).fetchall()
-    for period, code, round_label, n in admin:
-        rep = get(period, code)
-        rounds[(period, code)].add(round_label)
+    for period, code, ref, round_label, n in admin:
+        rep = get(period, code, ref)
+        rounds[(period, code, ref)].add(round_label)
         rep.falhas_administrativas_sem_resultado += int(n)
 
     for key, rep in out.items():
         rep.rounds = sorted(rounds[key])
         rep.pct_conformes = _pct(rep.conformes, rep.denominador)
         rep.pct_sem_falha_metodo = _pct(rep.denominador - rep.falha_metodo, rep.denominador)
-    return sorted(out.values(), key=lambda r: (r.period, r.scheme_code))
+    return sorted(out.values(), key=lambda r: (r.period, r.scheme_code, r.reference_year))
 
 
 def set_treatment_date(
@@ -190,22 +202,27 @@ def set_treatment_date(
     treated_on: date,
     actor: str,
     note: str | None = None,
+    reference_year: int | None = None,
 ) -> None:
     """Regista a "Data tratamento" de um ensaio. Alterar uma data já registada exige nota
     (motivo); o registo anterior fica no histórico."""
+    ref = reference_year if reference_year is not None else default_reference_year(round_label)
+    if ref is None:
+        raise ValueError(f"Indique o ano de referência do ensaio {round_label}")
     previous = conn.execute(
-        "SELECT treated_on FROM v_round_treatment_current WHERE scheme_id=%s AND round_label=%s",
+        "SELECT treated_on, reference_year FROM v_round_treatment_current "
+        "WHERE scheme_id=%s AND round_label=%s",
         (scheme_id, round_label),
     ).fetchone()
     if previous is not None:
-        if previous[0] == treated_on:
+        if (previous[0], previous[1]) == (treated_on, ref):
             return
         if len((note or "").strip()) < 5:
             raise ValueError("Alterar uma data de tratamento já registada exige o motivo (nota)")
     conn.execute(
-        "INSERT INTO round_treatment (scheme_id, round_label, treated_on, note, set_by) "
-        "VALUES (%s, %s, %s, %s, %s)",
-        (scheme_id, round_label, treated_on, note, actor),
+        "INSERT INTO round_treatment (scheme_id, round_label, treated_on, reference_year, note, "
+        "set_by) VALUES (%s, %s, %s, %s, %s, %s)",
+        (scheme_id, round_label, treated_on, ref, note, actor),
     )
     conn.execute(
         "INSERT INTO audit_log (actor, action, entity, entity_id, details) "
@@ -224,6 +241,12 @@ def set_treatment_date(
     )
 
 
+def default_reference_year(round_label: str) -> int | None:
+    """Ano de referência implícito no rótulo Labquality "AA/n" (ex.: "25/4" → 2025)."""
+    head = round_label.split("/", 1)[0].strip()
+    return 2000 + int(head) if head.isdigit() and len(head) == 2 else None
+
+
 def treatment_dates(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
     """Todos os ensaios com resultados ou casos, com a data de tratamento (ou None)."""
     rows = conn.execute(
@@ -231,17 +254,18 @@ def treatment_dates(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
         WITH rounds AS (
             SELECT scheme_id, round_label, count(*) AS n FROM result_key GROUP BY 1, 2
             UNION
-            SELECT scheme_id, round_label, 0 FROM investigation_case
-             WHERE scheme_id IS NOT NULL
-               AND (scheme_id, round_label) NOT IN (SELECT scheme_id, round_label FROM result_key)
+            SELECT scheme_id, round_label, 0 FROM investigation_case WHERE scheme_id IS NOT NULL
+            UNION
+            SELECT scheme_id, round_label, 0 FROM round_treatment
         )
-        SELECT s.code, r.round_label, max(r.n), t.treated_on, t.set_by, t.note,
+        SELECT s.code, r.round_label, max(r.n), t.treated_on, t.reference_year, t.set_by, t.note,
                (SELECT count(*) FROM round_treatment x
                  WHERE x.scheme_id = r.scheme_id AND x.round_label = r.round_label)
         FROM rounds r JOIN scheme s ON s.id = r.scheme_id
         LEFT JOIN v_round_treatment_current t
                ON t.scheme_id = r.scheme_id AND t.round_label = r.round_label
-        GROUP BY s.code, r.round_label, r.scheme_id, t.treated_on, t.set_by, t.note
+        GROUP BY s.code, r.round_label, r.scheme_id, t.treated_on, t.reference_year, t.set_by,
+                 t.note
         ORDER BY s.code, r.round_label
         """
     ).fetchall()
@@ -251,11 +275,12 @@ def treatment_dates(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
             "round_label": rl,
             "results": int(n),
             "treated_on": d,
+            "reference_year": ry,
             "set_by": by,
             "note": note,
             "changes": int(k),
         }
-        for c, rl, n, d, by, note, k in rows
+        for c, rl, n, d, ry, by, note, k in rows
     ]
 
 
@@ -265,6 +290,7 @@ def treatment_dates(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
 COLUMNS: list[tuple[str, str]] = [
     ("period", "Mês"),
     ("scheme_code", "Programa"),
+    ("reference_year", "Ano de referência"),
     ("rounds", "Rondas"),
     ("total", "Resultados importados"),
     ("educativos", "Educativos (fora)"),
@@ -320,9 +346,9 @@ def report_xlsx(rows: list[ReportRow], *, unassessed: str, generated_by: str) ->
         for c in ws[i]:
             c.font = font
     for col in range(1, len(headers) + 1):
-        ws.column_dimensions[get_column_letter(col)].width = 14 if col > 3 else 12
+        ws.column_dimensions[get_column_letter(col)].width = 14 if col > 4 else 12
     ws.row_dimensions[1].height = 54
-    ws.freeze_panes = "D2"
+    ws.freeze_panes = "E2"
 
     notes = wb.create_sheet("Notas")
     lines = [
@@ -330,6 +356,7 @@ def report_xlsx(rows: list[ReportRow], *, unassessed: str, generated_by: str) ->
         f"Gerado por: {generated_by}",
         "Mês de cada ensaio: mês da sua Data tratamento (uma por ensaio, comum a todos os "
         "analitos). Ensaios sem data de tratamento não entram em nenhum mês.",
+        "Ano de referência = ano a que o ensaio se refere (pode diferir do ano do tratamento).",
         "Fora do denominador: educativos, não submetidas, excluídas por ocorrência de ensaio, "
         "por avaliar" + (", não avaliáveis/sem ETa." if unassessed == "fora" else "."),
         f"Política para não avaliáveis/sem ETa: {unassessed}.",

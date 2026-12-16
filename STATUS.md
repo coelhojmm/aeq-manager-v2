@@ -72,8 +72,10 @@ Actualizado: 2026-12-15
 - Fatia F (branch feat/relatorio-mensal, sobre a E2): migração 0005 round_treatment — "Data
   tratamento" de cada ensaio (decisão de 16/12: uma data por ensaio, comum a todos os
   analitos; define o mês do relatório e o período do estudo de desempenho; alterar exige
-  motivo; histórico imutável; sem data = "por tratar", fora dos meses). CLI
-  `data-tratamento`, GET/POST /api/datas-tratamento. services/report.py: grão (mês, programa);
+  motivo; histórico imutável; sem data = "por tratar", fora dos meses). Ano de referência guardado à parte do ano do
+  tratamento (os últimos ensaios de um ano são tratados no seguinte); podem registar-se datas
+  de ensaios ainda não importados ("por importar"). CLI `data-tratamento` e `datas-tratamento`
+  (carga CSV, config/datas_tratamento/2025.csv), GET/POST /api/datas-tratamento. services/report.py: grão (mês de tratamento, programa, ano de referência);
   fora do denominador educativos, não submetidas, excluídas por ocorrência, por avaliar e
   (política, omissão 'fora') não avaliáveis; fora do critério repartido pela causa do caso;
   só a analítica é falha do método; falhas administrativas sem resultado à parte.

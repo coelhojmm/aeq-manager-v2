@@ -203,6 +203,38 @@ def test_excel(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
     ws = wb["Relatório mensal"]
     headers = [c.value for c in ws[1]]
     assert headers[0] == "Mês" and "Respostas tratadas" in headers
-    assert ws["A2"].value == "2025-03" and ws["J2"].value == 3
-    assert str(ws.cell(2, len(headers) - 1).value).startswith("=IF(J2=0")
+    assert ws["A2"].value == "2025-03" and ws["K2"].value == 3 and ws["C2"].value == 2025
+    assert str(ws.cell(2, len(headers) - 1).value).startswith("=IF(K2=0")
     assert "Notas" in wb.sheetnames
+
+
+def test_ano_de_referencia_distinto_do_tratamento_e_ensaio_por_importar(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    keys = _setup(conn, tmp_path, treated=False)
+    # 25/1 tratado só em Janeiro do ano seguinte; 25/4 ainda não importado.
+    set_treatment_date(
+        conn, scheme_id=keys["scheme"], round_label="25/1", treated_on=date(2026, 1, 15), actor="JC"
+    )
+    set_treatment_date(
+        conn,
+        scheme_id=keys["scheme"],
+        round_label="25/4",
+        treated_on=date(2025, 12, 3),
+        reference_year=2025,
+        actor="JC",
+    )
+    [row] = monthly_report(conn, year=2026)
+    assert row.period == date(2026, 1, 1) and row.reference_year == 2025
+    assert monthly_report(conn, year=2025) == []  # o 25/4 não tem resultados
+    assert [r.period for r in monthly_report(conn, reference_year=2025)] == [date(2026, 1, 1)]
+    dates = {d["round_label"]: d for d in treatment_dates(conn)}
+    assert dates["25/4"]["results"] == 0 and dates["25/4"]["reference_year"] == 2025
+    with pytest.raises(ValueError, match="ano de referência"):
+        set_treatment_date(
+            conn,
+            scheme_id=keys["scheme"],
+            round_label="Ronda A",
+            treated_on=date(2025, 1, 1),
+            actor="JC",
+        )

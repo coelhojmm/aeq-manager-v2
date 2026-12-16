@@ -522,10 +522,17 @@ def monthly(
     ano: int | None = None,
     programa: str | None = None,
     nao_avaliaveis: str = "fora",
+    ano_referencia: int | None = None,
 ) -> list[Any]:
     if nao_avaliaveis not in report.UNASSESSED_POLICIES:
         raise HTTPException(422, "nao_avaliaveis deve ser fora, nao_conforme ou conforme")
-    rows = report.monthly_report(conn, year=ano, scheme_code=programa, unassessed=nao_avaliaveis)
+    rows = report.monthly_report(
+        conn,
+        year=ano,
+        scheme_code=programa,
+        unassessed=nao_avaliaveis,
+        reference_year=ano_referencia,
+    )
     return [_plain(r.as_dict()) for r in rows]
 
 
@@ -536,10 +543,17 @@ def monthly_xlsx(
     ano: int | None = None,
     programa: str | None = None,
     nao_avaliaveis: str = "fora",
+    ano_referencia: int | None = None,
 ) -> RawResponse:
     if nao_avaliaveis not in report.UNASSESSED_POLICIES:
         raise HTTPException(422, "nao_avaliaveis deve ser fora, nao_conforme ou conforme")
-    rows = report.monthly_report(conn, year=ano, scheme_code=programa, unassessed=nao_avaliaveis)
+    rows = report.monthly_report(
+        conn,
+        year=ano,
+        scheme_code=programa,
+        unassessed=nao_avaliaveis,
+        reference_year=ano_referencia,
+    )
     data = report.report_xlsx(rows, unassessed=nao_avaliaveis, generated_by=user.username)
     name = f"relatorio_aeq_{ano or 'todos'}.xlsx"
     return RawResponse(
@@ -553,6 +567,7 @@ class TreatmentIn(BaseModel):
     scheme_code: str
     round_label: str
     treated_on: date
+    reference_year: int | None = None
     note: str | None = None
 
 
@@ -572,6 +587,7 @@ def post_treatment_date(conn: Conn, user: Tech, body: TreatmentIn) -> dict[str, 
             scheme_id=_scheme_id(conn, body.scheme_code),
             round_label=body.round_label,
             treated_on=body.treated_on,
+            reference_year=body.reference_year,
             note=body.note,
             actor=user.username,
         )

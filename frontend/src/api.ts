@@ -115,7 +115,7 @@ export const records = {
 
 // ---- Relatório mensal ------------------------------------------------------------------------
 export interface MonthlyRow {
-  period: string; scheme_code: string; rounds: string[]; total: number
+  period: string; scheme_code: string; reference_year: number; rounds: string[]; total: number
   educativos: number; nao_submetidas: number; excluidas_ocorrencia: number; por_avaliar: number; nao_avaliaveis: number
   denominador: number; conformes: number; falha_metodo: number
   fora_criterio_administrativa: number; fora_criterio_externa: number; fora_criterio_indeterminada: number
@@ -124,20 +124,24 @@ export interface MonthlyRow {
 }
 export type UnassessedPolicy = 'fora' | 'nao_conforme' | 'conforme'
 
-export function reportQuery(ano: number | null, politica: UnassessedPolicy): string {
+/** ``ano`` = ano do tratamento; ``anoRef`` = ano de referência dos ensaios. */
+export function reportQuery(ano: number | null, politica: UnassessedPolicy, anoRef: number | null = null): string {
   const q = new URLSearchParams({ nao_avaliaveis: politica })
   if (ano !== null) q.set('ano', String(ano))
+  if (anoRef !== null) q.set('ano_referencia', String(anoRef))
   return q.toString()
 }
 
 export const reports = {
-  monthly: (ano: number | null, politica: UnassessedPolicy) => call<MonthlyRow[]>('GET', `/api/relatorio?${reportQuery(ano, politica)}`),
-  xlsxUrl: (ano: number | null, politica: UnassessedPolicy) => `/api/relatorio.xlsx?${reportQuery(ano, politica)}`,
+  monthly: (ano: number | null, politica: UnassessedPolicy, anoRef: number | null = null) =>
+    call<MonthlyRow[]>('GET', `/api/relatorio?${reportQuery(ano, politica, anoRef)}`),
+  xlsxUrl: (ano: number | null, politica: UnassessedPolicy, anoRef: number | null = null) =>
+    `/api/relatorio.xlsx?${reportQuery(ano, politica, anoRef)}`,
 }
 
-export interface TreatmentDate { scheme_code: string; round_label: string; results: number; treated_on: string | null; set_by: string | null; note: string | null; changes: number }
+export interface TreatmentDate { scheme_code: string; round_label: string; results: number; treated_on: string | null; reference_year: number | null; set_by: string | null; note: string | null; changes: number }
 export const treatments = {
   list: () => call<TreatmentDate[]>('GET', '/api/datas-tratamento'),
-  set: (body: { scheme_code: string; round_label: string; treated_on: string; note?: string }) =>
+  set: (body: { scheme_code: string; round_label: string; treated_on: string; reference_year?: number; note?: string }) =>
     call<{ estado: string }>('POST', '/api/datas-tratamento', body),
 }
