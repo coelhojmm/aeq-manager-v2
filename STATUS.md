@@ -100,8 +100,9 @@ Actualizado: 2026-12-15
   `provider` e `scheme` (código do organizador, distribuidor, centro gestor/colaborador, nomes
   original/PT/curto, acreditação ISO/IEC 17043, ensaios/ano...), inscrição anual por programa e
   histórico imutável. CLI `catalogo-aeq` (simula; --aplicar grava). Gestão só admin com motivo.
-  Ver docs/CATALOGO_AEQ.md.
-- Total: 208 testes backend + 22 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+  Migração 0011: analitos inscritos por programa (código Edeia), CLI `analitos-programa`;
+  código interno pode agrupar programas do mesmo organizador. Ver docs/CATALOGO_AEQ.md.
+- Total: 211 testes backend + 22 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

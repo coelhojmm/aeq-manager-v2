@@ -195,7 +195,7 @@ export interface EqaScheme {
   responsible: string | null; legend_mark: string | null; active: boolean; source: 'importacao' | 'carga' | 'manual'
   centre_inferred: boolean; provider_id: number; provider: string; provider_name: string
   distributor: string | null; distributor_name: string | null; centre: string | null; centre_role: 'gestor' | 'colaborador' | null
-  enrolments?: Enrolment[]; rounds_imported?: number; results?: number
+  enrolments?: Enrolment[]; rounds_imported?: number; results?: number; analytes?: number
 }
 export interface EqaSchemeDetail extends EqaScheme {
   samples_text: string | null; parameters_text: string | null; examinations_en: string | null; accreditation_text: string | null
@@ -204,6 +204,11 @@ export interface EqaSchemeDetail extends EqaScheme {
   inscricoes: Enrolment[]
   analitos: { provider_name: string; analyte_code: number; analyte_name: string; results: number }[]
   rondas: { round_label: string; results: number }[]
+  analitos_inscritos: {
+    edeia_code: string; parameter: string; area: string | null; active: boolean; core_name: string | null
+    core_sigla: string | null; in_core: boolean; profile_code: string | null; profile_name: string | null
+  }[]
+  mesmo_codigo: { id: number; org_code: string | null; name: string }[]
   historico: { field: string; old_value: string | null; new_value: string | null; changed_at: string; changed_by: string | null; reason: string | null; file_name: string | null }[]
 }
 export type SchemeFields = Partial<Pick<EqaSchemeDetail,

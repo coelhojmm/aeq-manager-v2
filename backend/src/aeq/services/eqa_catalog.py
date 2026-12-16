@@ -8,8 +8,9 @@ grava com ``--aplicar`` (mesmo mecanismo dos catálogos CORE e de equipamentos).
 Regras:
   * Chave de um programa = (organizador, código do organizador). Os programas já criados pela
     importação de relatórios (L2, L15) são reconhecidos pelo código interno.
-  * O código interno do laboratório (L2, N3, R1...) pode faltar: fica "a fornecer". Quando
-    existe é único em todo o catálogo.
+  * O código interno do laboratório (L2, N3, E38...) pode faltar: fica "a fornecer". Pode
+    agrupar vários programas do mesmo organizador (E38 na ECAT), nunca de organizadores
+    diferentes (migração 0011).
   * Uma célula VAZIA no ficheiro nunca apaga um valor que já está na base (pode ter sido
     preenchido na página): fica um aviso. Para limpar um valor, usar a página (com motivo).
   * Programas da base que não vêm no ficheiro NÃO são desactivados (a página é a fonte de
@@ -224,7 +225,7 @@ def read_eqa_table(path: Path) -> tuple[list[SchemeItem], list[ProviderItem], li
     providers: dict[str, ProviderItem] = {}
     warnings: list[str] = []
     seen: dict[Key, int] = {}
-    seen_code: dict[str, int] = {}
+    seen_code: dict[str, tuple[str, int]] = {}
     for n, raw in enumerate(rows[1:], start=2):
         r = {h: raw[i] if i < len(raw) else None for h, i in col.items()}
         if not any(_s(v) for v in r.values()):
@@ -287,12 +288,14 @@ def read_eqa_table(path: Path) -> tuple[list[SchemeItem], list[ProviderItem], li
             raise CatalogError(f"{where}: {item.label} repetido (linha {seen[item.key]})")
         seen[item.key] = n
         if values["code"]:
-            if values["code"] in seen_code:
+            # o código interno pode agrupar programas do MESMO organizador (ex.: E38 na ECAT)
+            other = seen_code.get(values["code"])
+            if other is not None and other[0] != prov:
                 raise CatalogError(
-                    f"{where}: código interno {values['code']} repetido "
-                    f"(linha {seen_code[values['code']]})"
+                    f"{where}: código interno {values['code']} já usado por outro organizador "
+                    f"(linha {other[1]})"
                 )
-            seen_code[values["code"]] = n
+            seen_code.setdefault(values["code"], (prov, n))
         items.append(item)
     if not items:
         raise CatalogError("A tabela não tem programas")
@@ -408,12 +411,12 @@ def plan_eqa_load(
     current: dict[Key, tuple[int, dict[str, Any]]] = {}
     by_internal: dict[tuple[str, str], Key] = {}
     unkeyed: dict[tuple[str, str], tuple[int, dict[str, Any]]] = {}
-    internal_owner: dict[str, int] = {}
+    internal_owner: dict[str, str] = {}  # código interno → organizador que o usa
     for r in conn.execute(_SCHEME_SELECT).fetchall():
         sid, prov, org = int(r[0]), str(r[1]), r[2]
         vals = dict(zip(_SELECT_FIELDS, r[3:], strict=True))
         if vals["code"]:
-            internal_owner[str(vals["code"]).upper()] = sid
+            internal_owner[str(vals["code"]).upper()] = prov
         if org:
             k = (prov, str(org).upper())
             current[k] = (sid, vals)
@@ -435,20 +438,16 @@ def plan_eqa_load(
         if hit is None and code and (it.provider, code) in unkeyed:
             hit = unkeyed[(it.provider, code)]
             plan.changed.setdefault(it.key, []).append(("org_code", None, it.org_code))
+        if code and internal_owner.get(code, it.provider) != it.provider:
+            raise CatalogError(
+                f"Linha {it.line}: código interno {code} já é usado por outro organizador"
+            )
         if hit is None:
-            if code and code in internal_owner:
-                raise CatalogError(
-                    f"Linha {it.line}: código interno {code} já pertence a outro programa"
-                )
             plan.new.append(it)
             continue
         sid, vals = hit
         matched.add(sid)
         plan.ids[it.key] = sid
-        if code and internal_owner.get(code, sid) != sid:
-            raise CatalogError(
-                f"Linha {it.line}: código interno {code} já pertence a outro programa"
-            )
         diffs = plan.changed.get(it.key, [])
         for f in FIELDS:
             new, old = _txt(it.values.get(f)), _txt(vals.get(f))

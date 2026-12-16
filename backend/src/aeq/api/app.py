@@ -367,7 +367,9 @@ def eqa_schemes(conn: Conn, _: Reader) -> list[Any]:
         "WHERE e.scheme_id = s.id), '[]') AS enrolments, "
         "(SELECT count(DISTINCT rk.round_label) FROM result_key rk WHERE rk.scheme_id = s.id) "
         "AS rounds_imported, "
-        "(SELECT count(*) FROM result_key rk WHERE rk.scheme_id = s.id) AS results "
+        "(SELECT count(*) FROM result_key rk WHERE rk.scheme_id = s.id) AS results, "
+        "(SELECT count(*) FROM scheme_analyte a WHERE a.scheme_id = s.id AND a.active) "
+        "AS analytes "
         f"{_SCHEME_FROM} ORDER BY p.name, s.code NULLS LAST, s.org_code",
     )
 
@@ -397,6 +399,26 @@ def eqa_scheme_detail(conn: Conn, _: Reader, sid: int) -> dict[str, Any]:
         " AND rk.analyte_code = m.analyte_code) AS results "
         "FROM analyte_mapping m JOIN analyte a ON a.code = m.analyte_code "
         "WHERE m.scheme_id = %s ORDER BY a.name",
+        (sid,),
+    )
+    # Analitos inscritos (código Edeia). Códigos 1NNXXX que não estão na listagem CORE são
+    # componentes do perfil XXX (ex.: 101537 → 537 Urina II): mostra-se o perfil.
+    row["analitos_inscritos"] = _rows(
+        conn,
+        "SELECT a.edeia_code, a.parameter, a.area, a.active, c.name AS core_name, "
+        "c.sigla AS core_sigla, (c.edeia_code IS NOT NULL) AS in_core, "
+        "pf.edeia_code AS profile_code, pf.name AS profile_name "
+        "FROM scheme_analyte a LEFT JOIN core_analysis c ON c.edeia_code = a.edeia_code "
+        "LEFT JOIN core_analysis pf ON c.edeia_code IS NULL AND a.edeia_code ~ '^1[0-9]{5}$' "
+        " AND pf.edeia_code = ltrim(substr(a.edeia_code, 4), '0') "
+        "WHERE a.scheme_id = %s ORDER BY a.active DESC, a.parameter",
+        (sid,),
+    )
+    row["mesmo_codigo"] = _rows(
+        conn,
+        "SELECT o.id, o.org_code, coalesce(o.name_pt, o.name) AS name FROM scheme o "
+        "JOIN scheme s ON s.id = %s WHERE o.id <> s.id AND s.code IS NOT NULL "
+        "AND upper(o.code) = upper(s.code) ORDER BY o.org_code",
         (sid,),
     )
     row["rondas"] = _rows(

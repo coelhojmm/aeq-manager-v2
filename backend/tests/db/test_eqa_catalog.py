@@ -172,9 +172,13 @@ def test_celula_vazia_nao_apaga_valor(conn: psycopg.Connection[Any], tmp_path: P
 
 
 def test_ficheiro_invalido_recusado(tmp_path: Path) -> None:
-    dup = [ROWS[0], [*ROWS[1][:15], "L2"]]
-    with pytest.raises(CatalogError, match="código interno L2 repetido"):
+    dup = [ROWS[0], [*ROWS[1][:15], "L2"]]  # ECAT com o código de um programa Labquality
+    with pytest.raises(CatalogError, match="código interno L2 já usado por outro organizador"):
         read_eqa_table(_xlsx(tmp_path, dup))
+    # o mesmo código pode agrupar programas do MESMO organizador (ex.: E38 na ECAT)
+    group = [[*ROWS[1][:15], "E38"], ["EF", "406", *ROWS[1][2:15], "E38"]]
+    items, _, _ = read_eqa_table(_xlsx(tmp_path, group, "g.xlsx"))
+    assert [i.values["code"] for i in items] == ["E38", "E38"]
     bad = [["XX", *ROWS[0][1:]]]
     with pytest.raises(CatalogError, match="sigla"):
         read_eqa_table(_xlsx(tmp_path, bad, "b.xlsx"))
@@ -188,7 +192,7 @@ def test_codigo_interno_de_outro_programa_recusado(
 ) -> None:
     _existing_l2(conn)
     rows = [[*ROWS[1][:15], "L2"]]  # ECAT-1001 com o código do L2
-    with pytest.raises(CatalogError, match="já pertence"):
+    with pytest.raises(CatalogError, match="outro organizador"):
         _load(conn, _xlsx(tmp_path, rows))
 
 
@@ -201,7 +205,7 @@ def test_gestao_admin_com_motivo_e_historico(conn: psycopg.Connection[Any], tmp_
     assert update_scheme(conn, sid, {"code": "e8"}, actor="JC", reason="código fornecido") == [
         "code"
     ]
-    with pytest.raises(SchemeError, match="já está atribuído"):
+    with pytest.raises(SchemeError, match="outro organizador"):
         sid2 = conn.execute("SELECT id FROM scheme WHERE org_code = '1B'").fetchone()[0]  # type: ignore[index]
         update_scheme(conn, sid2, {"code": "E8"}, actor="JC", reason="teste de duplicado")
     with pytest.raises(SchemeError, match="Sem alterações"):

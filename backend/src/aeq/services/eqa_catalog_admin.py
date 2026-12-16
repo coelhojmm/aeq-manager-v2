@@ -133,8 +133,8 @@ def _check(rec: dict[str, Any]) -> None:
 
 def _unique_violation(exc: psycopg.errors.UniqueViolation) -> SchemeError:
     msg = str(exc)
-    if "scheme_internal_code" in msg or "scheme_provider_id_code_key" in msg:
-        return SchemeError("Esse código interno já está atribuído a outro programa")
+    if "scheme_code_other_provider" in msg or "já usado por outro organizador" in msg:
+        return SchemeError("Esse código interno já é usado por outro organizador")
     if "scheme_org_code" in msg:
         return SchemeError("Já existe um programa deste organizador com esse código")
     return SchemeError("Programa duplicado")

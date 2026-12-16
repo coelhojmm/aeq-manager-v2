@@ -13,8 +13,10 @@ equipamento (módulo)
 * **Centro** (`eqa_centre`): `gestor` = o organizador delega a gestão de vários programas
   (ex.: centros da UK NEQAS); `colaborador` = entidade externa que participa (ex.: DEKS avalia
   ECAT-1001). Centros deduzidos do website ficam marcados `centre_inferred` (a confirmar).
-* **Programa** (`scheme`): `code` = código interno do laboratório (L2, N3, R1...), pode faltar
-  ("a fornecer") e é único em todo o catálogo; `org_code` = código do organizador, único por
+* **Programa** (`scheme`): `code` = código interno do laboratório (L2, N3, E38...), pode faltar
+  ("a fornecer"); pode AGRUPAR vários programas do mesmo organizador (na ECAT, E38 = 8
+  programas, E65 = 3, E36 = 2 — dados da aplicação anterior), nunca de organizadores
+  diferentes (gatilho, migração 0011); `org_code` = código do organizador, único por
   organizador. Na UK NEQAS os códigos "3N".."22N" foram atribuídos pelo laboratório
   (`org_code_by_lab`).
 * **Inscrição anual** (`scheme_enrolment`): `inscrito`, `a_confirmar`, `nao_inscrito` +
@@ -35,6 +37,22 @@ Folha "Ensaios"; colunas `inscricao_AAAA` geram inscrições desse ano. Regras:
 * programas da base ausentes do ficheiro não são desactivados (só listados);
 * a mesma tabela carregada duas vezes não produz diferenças.
 
+## Analitos inscritos por programa (migração 0011)
+
+`scheme_analyte` (programa × código Edeia, texto). Fonte: exportação da aplicação anterior
+(`analitos_programa.csv`, Windows-1252, tabulações):
+
+```
+uv run python -m aeq.cli analitos-programa analitos_programa.csv --actor <utilizador> [--aplicar]
+```
+
+* programa = (organizador, referência); "QUALITY CLUB" = organizador THERMOFISHER;
+* referências sem programa no catálogo são criadas (inscrição por definir), excepto as de
+  `config/catalogo-aeq/referencias_a_confirmar.csv`, que ficam por resolver;
+* o código interno só é preenchido quando falta;
+* códigos fora da listagem CORE activa ficam gravados e assinalados; os do padrão 1NNXXX são
+  componentes do perfil XXX (ex.: 101537 → 537 Urina II) e a página mostra o perfil.
+
 ## Gestão na página (perfil admin)
 
 Editar campos, registar/alterar a inscrição de um ano, desactivar/reactivar. Tudo exige motivo
@@ -44,7 +62,9 @@ resultados importados (`/api/programas`); o catálogo completo está em `/api/ca
 
 ## Pendente (aguarda o laboratório)
 
-* códigos internos dos programas ainda sem código (67 em 88);
+* códigos internos dos 6 programas sem analitos na aplicação anterior (ECAT 1001 e 413,
+  PNAEQ 1B, Labquality 2202, 2610, 5460);
+* ECAT 416 (= 1001?) e ECAT "1B Screen 1" (= PNAEQ 1B?);
 * inscrição 2027 da UK NEQAS e da RIQAS (19 a confirmar);
 * centros da UK NEQAS deduzidos do website;
 * significado das marcas da lista (1 IMN, 2 RIA, 3 QAL);

@@ -150,7 +150,7 @@ export function Programs({ me }: { me: Me }) {
           <div className="muted">{shown.length} de {list.length} programas{sel === null ? ' · clique numa linha para ver a hierarquia, as inscrições e o histórico' : ''}</div>
           <div className="scroll">
             <table className="t">
-              <thead><tr><th>Interno</th><th>Código</th><th>Programa</th><th>Organizador · grupo</th><th className="r">/ano</th><th>Estado</th></tr></thead>
+              <thead><tr><th>Interno</th><th>Código</th><th>Programa</th><th>Organizador · grupo</th><th className="r">/ano</th><th className="r">Analitos</th><th>Estado</th></tr></thead>
               <tbody>
                 {shown.map(s => (
                   <tr key={s.id} className={`click ${sel === s.id ? 'sel' : ''}`} onClick={() => setSel(s.id)}
@@ -160,13 +160,14 @@ export function Programs({ me }: { me: Me }) {
                     <td>{title(s)}{s.name_pt && s.name_pt !== s.name && <div className="dim" style={{ fontSize: 12 }}>{s.name}</div>}</td>
                     <td>{s.provider_name}<div className="dim" style={{ fontSize: 12 }}>{s.centre ?? s.group_name ?? ''}</div></td>
                     <td className="r num">{s.rounds_per_year ?? '—'}</td>
+                    <td className="r num">{s.analytes ? s.analytes : <span className="dim">—</span>}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {s.active ? <EnrolBadge s={s} year={year} /> : <span className="b na">Inactivo</span>}
                       {(s.results ?? 0) > 0 && <span className="chip" style={{ marginLeft: 6 }} title="Resultados importados">{s.rounds_imported} rondas</span>}
                     </td>
                   </tr>
                 ))}
-                {shown.length === 0 && <tr><td colSpan={6} className="muted">Nenhum programa com estes filtros.</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={7} className="muted">Nenhum programa com estes filtros.</td></tr>}
               </tbody>
             </table>
           </div>
@@ -199,7 +200,7 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
     ['Programa', `${d.org_code ?? '—'}${d.org_code_by_lab ? ' (código do laboratório)' : ''} · ${d.name}`],
     ...(d.distributor ? [['Distribuidor', `${d.distributor_name} · ${d.distributor_code ?? '—'}`] as [string, string]] : []),
     ['Rondas importadas', d.rondas.length ? d.rondas.map(r => r.round_label).join(', ') : 'nenhuma'],
-    ['Analitos ligados ao CORE', d.analitos.length ? String(d.analitos.length) : 'ainda não definidos'],
+    ['Analitos inscritos (Edeia)', d.analitos_inscritos.length ? String(d.analitos_inscritos.filter(a => a.active).length) : 'ainda não definidos'],
     ['Equipamento (módulo)', 'a definir — aguarda a tabela analito × módulo'],
   ]
   return (
@@ -246,13 +247,29 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
                 <td className="r num">{e.rounds_planned ?? '—'}</td></tr>
             ))}</tbody></table>
         )}
-        <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Analitos ligados ao CORE</h3>
-        {d.analitos.length === 0 ? <div className="muted">Ainda sem analitos ligados aos códigos Edeia.</div> : (
+        {d.mesmo_codigo.length > 0 && (
+          <div className="muted">O código interno {d.code} agrupa também: {d.mesmo_codigo.map(o => `${o.org_code ?? '—'} ${o.name}`).join(' · ')}</div>
+        )}
+        <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Analitos inscritos (código Edeia)</h3>
+        {d.analitos_inscritos.length === 0 ? <div className="muted">Ainda sem analitos inscritos.</div> : (
+          <table className="t"><thead><tr><th>Edeia</th><th>Parâmetro</th><th>CORE</th></tr></thead>
+            <tbody>{d.analitos_inscritos.map(a => (
+              <tr key={a.edeia_code} style={a.active ? undefined : { opacity: .55 }}>
+                <td className="mono">{a.edeia_code}</td>
+                <td>{a.parameter}{a.core_name && a.core_name !== a.parameter && <div className="dim" style={{ fontSize: 12 }}>{a.core_name}</div>}</td>
+                <td>{a.in_core ? <span className="b ok">Na listagem</span>
+                  : a.profile_code ? <span className="chip" title={`Componente do perfil ${a.profile_code} — ${a.profile_name ?? ''}`}>componente do {a.profile_code}</span>
+                    : <span className="b warn" title="Código não encontrado na listagem CORE activa">Fora da listagem</span>}</td>
+              </tr>
+            ))}</tbody></table>
+        )}
+        {d.analitos.length > 0 && <>
+          <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Nomes no relatório do organizador → analito</h3>
           <table className="t"><thead><tr><th>Edeia</th><th>Analito</th><th>Nome no organizador</th><th className="r">Resultados</th></tr></thead>
             <tbody>{d.analitos.map(a => (
               <tr key={a.provider_name}><td className="mono">{a.analyte_code}</td><td>{a.analyte_name}</td><td className="muted">{a.provider_name}</td><td className="r num">{a.results}</td></tr>
             ))}</tbody></table>
-        )}
+        </>}
         {admin && mode === 'view' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button className="btn" onClick={() => setMode('edit')}>Editar</button>
@@ -270,7 +287,7 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
         {d.historico.map((h, i) => (
           <div key={i} style={{ borderLeft: '3px solid #d5d8de', paddingLeft: 8 }}>
             <div style={{ fontSize: 13 }}>
-              <b>{h.field.startsWith('inscricao:') ? `Inscrição ${h.field.slice(10)}` : FIELD[h.field] ?? h.field}</b>
+              <b>{h.field.startsWith('inscricao:') ? `Inscrição ${h.field.slice(10)}` : h.field.startsWith('analito:') ? `Analito ${h.field.slice(8).replace(':', ' · ')}` : FIELD[h.field] ?? h.field}</b>
               {h.field === '*' ? <> ({h.new_value})</> : <>: {h.old_value ?? '—'} → {h.new_value ?? '—'}</>}
             </div>
             <div className="muted">{when(h.changed_at)} · {h.changed_by ?? '—'}{h.reason ? ` · ${h.reason}` : ''}{h.file_name ? ` · carga ${h.file_name}` : ''}</div>

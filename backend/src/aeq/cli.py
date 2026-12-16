@@ -353,6 +353,50 @@ def cmd_catalogo_aeq(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_analitos_programa(args: argparse.Namespace) -> int:
+    """Carrega a relação programa × código Edeia (exportação da aplicação anterior).
+
+    Sem --aplicar, só mostra as diferenças e os avisos (nada é gravado).
+    """
+    from aeq.services.core_catalog import CatalogError, file_sha256
+    from aeq.services.eqa_analytes import (
+        analytes_summary,
+        apply_analytes_load,
+        plan_analytes_load,
+        read_analytes_csv,
+    )
+
+    path = Path(args.ficheiro)
+    try:
+        rows, warnings = read_analytes_csv(path)
+    except CatalogError as exc:
+        print(f"Ficheiro recusado: {exc}")
+        return 1
+    with psycopg.connect(_db_url()) as conn:
+        try:
+            plan = plan_analytes_load(conn, rows, warnings)
+        except CatalogError as exc:
+            print(f"Ficheiro recusado: {exc}")
+            return 1
+        print("\n".join(analytes_summary(plan, limit=args.mostrar)))
+        if not args.aplicar:
+            print("Simulação: nada gravado. Repita com --aplicar para carregar.")
+            return 0
+        if plan.empty:
+            print("Sem diferenças: nada a carregar.")
+            return 0
+        load_id = apply_analytes_load(
+            conn,
+            plan,
+            file_name=path.name,
+            sha256=file_sha256(path),
+            actor=args.actor,
+            note=args.nota,
+        )
+        print(f"Carga {load_id} aplicada.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -413,8 +457,17 @@ def main(argv: list[str] | None = None) -> int:
     ca.add_argument("--actor", required=True)
     ca.add_argument("--nota")
     ca.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
+    ap = sub.add_parser(
+        "analitos-programa", help="Carregar a relação programa × código Edeia (CSV)"
+    )
+    ap.add_argument("ficheiro")
+    ap.add_argument("--aplicar", action="store_true", help="Gravar (sem isto: só simula)")
+    ap.add_argument("--actor", required=True)
+    ap.add_argument("--nota")
+    ap.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
     args = parser.parse_args(argv)
     commands = {
+        "analitos-programa": cmd_analitos_programa,
         "catalogo-aeq": cmd_catalogo_aeq,
         "datas-tratamento": cmd_datas_tratamento_csv,
         "catalogo-core": cmd_catalogo_core,
