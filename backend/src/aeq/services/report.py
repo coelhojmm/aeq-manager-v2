@@ -1,7 +1,8 @@
 """Relatório mensal do Core (fatia F).
 
-Grão: 1 linha por (mês, programa). O mês de cada ronda vem de ``v_round_period_current``:
-mês de RECEÇÃO do relatório (decisão de 15/12/2026), salvo correcção manual.
+Grão: 1 linha por (mês, programa). O mês de cada ensaio é o da sua "Data tratamento"
+(decisão de 16/12/2026: uma data por ensaio, comum a todos os analitos). Ensaios sem data
+ficam "por tratar" e não entram em nenhum mês (ver ``untreated_rounds``).
 
 Classificação de cada resultado vigente, por esta ordem (a primeira que se aplica):
 
@@ -30,6 +31,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 UNASSESSED_POLICIES = ("fora", "nao_conforme", "conforme")
 CASE_BUCKET = {
@@ -88,7 +90,7 @@ def monthly_report(
     filters: list[str] = ["TRUE"]
     params: list[Any] = []
     if year is not None:
-        filters.append("extract(year FROM p.period) = %s")
+        filters.append("extract(year FROM p.treated_on) = %s")
         params.append(year)
     if scheme_code:
         filters.append("s.code = %s")
@@ -97,7 +99,7 @@ def monthly_report(
 
     rows = conn.execute(
         f"""
-        SELECT p.period, s.code, r.round_label, r.status, d.outcome,
+        SELECT date_trunc('month', p.treated_on)::date, s.code, r.round_label, r.status, d.outcome,
                EXISTS (SELECT 1 FROM round_event e
                         WHERE e.scheme_id = r.scheme_id AND e.round_label = r.round_label
                           AND (e.effect = 'excluir_ronda'
@@ -109,7 +111,8 @@ def monthly_report(
                  ORDER BY ic.id DESC LIMIT 1) AS case_category
         FROM v_result_current r
         JOIN scheme s ON s.id = r.scheme_id
-        JOIN v_round_period_current p ON p.scheme_id = r.scheme_id AND p.round_label = r.round_label
+        JOIN v_round_treatment_current p
+          ON p.scheme_id = r.scheme_id AND p.round_label = r.round_label
         LEFT JOIN decision d ON d.result_version_id = r.result_version_id AND d.is_current
         WHERE {where}
         """,
@@ -155,11 +158,11 @@ def monthly_report(
     # Falhas administrativas sem resultado (casos ligados a um ensaio, sem resultados).
     admin = conn.execute(
         f"""
-        SELECT p.period, s.code, ic.round_label, count(*)
+        SELECT date_trunc('month', p.treated_on)::date, s.code, ic.round_label, count(*)
         FROM investigation_case ic
         JOIN scheme s ON s.id = ic.scheme_id
-        JOIN v_round_period_current p ON p.scheme_id = ic.scheme_id
-                                      AND p.round_label = ic.round_label
+        JOIN v_round_treatment_current p ON p.scheme_id = ic.scheme_id
+                                         AND p.round_label = ic.round_label
         WHERE ic.category = 'administrativa/processual'
           AND NOT EXISTS (SELECT 1 FROM case_result cr WHERE cr.case_id = ic.id)
           AND {where}
@@ -179,26 +182,81 @@ def monthly_report(
     return sorted(out.values(), key=lambda r: (r.period, r.scheme_code))
 
 
-def set_round_period(
+def set_treatment_date(
     conn: psycopg.Connection[Any],
     *,
     scheme_id: int,
     round_label: str,
-    period: date,
-    note: str,
+    treated_on: date,
     actor: str,
+    note: str | None = None,
 ) -> None:
-    """Correcção manual do mês de uma ronda (fica registada; não apaga o do organizador)."""
+    """Regista a "Data tratamento" de um ensaio. Alterar uma data já registada exige nota
+    (motivo); o registo anterior fica no histórico."""
+    previous = conn.execute(
+        "SELECT treated_on FROM v_round_treatment_current WHERE scheme_id=%s AND round_label=%s",
+        (scheme_id, round_label),
+    ).fetchone()
+    if previous is not None:
+        if previous[0] == treated_on:
+            return
+        if len((note or "").strip()) < 5:
+            raise ValueError("Alterar uma data de tratamento já registada exige o motivo (nota)")
     conn.execute(
-        "INSERT INTO round_period (scheme_id, round_label, period, source, note, set_by) "
-        "VALUES (%s, %s, %s, 'manual', %s, %s)",
-        (scheme_id, round_label, period.replace(day=1), note, actor),
+        "INSERT INTO round_treatment (scheme_id, round_label, treated_on, note, set_by) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        (scheme_id, round_label, treated_on, note, actor),
     )
     conn.execute(
         "INSERT INTO audit_log (actor, action, entity, entity_id, details) "
-        "VALUES (%s, 'corrigir_periodo', 'round_period', %s, '{}')",
-        (actor, f"{scheme_id}:{round_label}"),
+        "VALUES (%s, 'data_tratamento', 'round_treatment', %s, %s)",
+        (
+            actor,
+            f"{scheme_id}:{round_label}",
+            Jsonb(
+                {
+                    "data": treated_on.isoformat(),
+                    "anterior": previous[0].isoformat() if previous else None,
+                    "nota": note,
+                }
+            ),
+        ),
     )
+
+
+def treatment_dates(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
+    """Todos os ensaios com resultados ou casos, com a data de tratamento (ou None)."""
+    rows = conn.execute(
+        """
+        WITH rounds AS (
+            SELECT scheme_id, round_label, count(*) AS n FROM result_key GROUP BY 1, 2
+            UNION
+            SELECT scheme_id, round_label, 0 FROM investigation_case
+             WHERE scheme_id IS NOT NULL
+               AND (scheme_id, round_label) NOT IN (SELECT scheme_id, round_label FROM result_key)
+        )
+        SELECT s.code, r.round_label, max(r.n), t.treated_on, t.set_by, t.note,
+               (SELECT count(*) FROM round_treatment x
+                 WHERE x.scheme_id = r.scheme_id AND x.round_label = r.round_label)
+        FROM rounds r JOIN scheme s ON s.id = r.scheme_id
+        LEFT JOIN v_round_treatment_current t
+               ON t.scheme_id = r.scheme_id AND t.round_label = r.round_label
+        GROUP BY s.code, r.round_label, r.scheme_id, t.treated_on, t.set_by, t.note
+        ORDER BY s.code, r.round_label
+        """
+    ).fetchall()
+    return [
+        {
+            "scheme_code": c,
+            "round_label": rl,
+            "results": int(n),
+            "treated_on": d,
+            "set_by": by,
+            "note": note,
+            "changes": int(k),
+        }
+        for c, rl, n, d, by, note, k in rows
+    ]
 
 
 # ---------------------------------------------------------------------------------------------
@@ -270,8 +328,8 @@ def report_xlsx(rows: list[ReportRow], *, unassessed: str, generated_by: str) ->
     lines = [
         "Relatório mensal de AEQ — Core (gerado pelo AEQ Manager 2.0)",
         f"Gerado por: {generated_by}",
-        "Mês de cada ronda: mês de receção do relatório de avaliação, salvo correcção manual "
-        "registada.",
+        "Mês de cada ensaio: mês da sua Data tratamento (uma por ensaio, comum a todos os "
+        "analitos). Ensaios sem data de tratamento não entram em nenhum mês.",
         "Fora do denominador: educativos, não submetidas, excluídas por ocorrência de ensaio, "
         "por avaliar" + (", não avaliáveis/sem ETa." if unassessed == "fora" else "."),
         f"Política para não avaliáveis/sem ETa: {unassessed}.",

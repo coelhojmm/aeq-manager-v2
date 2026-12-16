@@ -17,15 +17,20 @@ from openpyxl import load_workbook
 from aeq.services import records
 from aeq.services.evaluator import evaluate_current
 from aeq.services.importer import import_labquality_pdf
-from aeq.services.report import monthly_report, report_xlsx, set_round_period
+from aeq.services.report import (
+    monthly_report,
+    report_xlsx,
+    set_treatment_date,
+    treatment_dates,
+)
 
 CONFIG = Path(__file__).resolve().parents[3] / "config"
 CRIT = CONFIG / "criterios_desempenho_2026-12-15.csv"
 ETA = CONFIG / "eta" / "eta_limites_2026-12-15.csv"
 
 
-def _setup(conn: psycopg.Connection[Any], tmp_path: Path) -> dict[str, int]:
-    """L2 25/1 (ronda de Fevereiro, recebida a 10/03/2025).
+def _setup(conn: psycopg.Connection[Any], tmp_path: Path, treated: bool = True) -> dict[str, int]:
+    """L2 25/1, tratado a 10/03/2025.
 
     S001 falha, S002 e S003 aceitáveis, S004 não submetida.
     """
@@ -50,25 +55,27 @@ def _setup(conn: psycopg.Connection[Any], tmp_path: Path) -> dict[str, int]:
         storage_dir=tmp_path,
         actor="t",
         report=rep,
-        received_on=date(2025, 3, 10),
     )
     evaluate_current(conn, criteria_path=CRIT, eta_path=ETA, actor="t")
     keys = dict(conn.execute("SELECT sample_label, result_key_id FROM v_result_current").fetchall())
     scheme = conn.execute("SELECT id FROM scheme WHERE code='L2'").fetchone()
     assert scheme is not None
     keys["scheme"] = int(scheme[0])
+    if treated:
+        set_treatment_date(
+            conn,
+            scheme_id=keys["scheme"],
+            round_label="25/1",
+            treated_on=date(2025, 3, 10),
+            actor="JC",
+        )
     return keys
 
 
-def test_mes_de_rececao_e_denominador(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+def test_mes_da_data_de_tratamento_e_denominador(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
     _setup(conn, tmp_path)
-    assert conn.execute("SELECT period, source FROM v_round_period_current").fetchone() == (
-        date(2025, 3, 1),
-        "rececao",
-    )
-    assert conn.execute(
-        "SELECT period FROM round_period WHERE source='organizador'"
-    ).fetchone() == (date(2025, 2, 1),)
     [row] = monthly_report(conn, year=2025)
     assert row.scheme_code == "L2" and row.rounds == ["25/1"]
     assert row.total == 4 and row.nao_submetidas == 1
@@ -154,20 +161,39 @@ def test_politica_nao_avaliaveis(conn: psycopg.Connection[Any], tmp_path: Path) 
         monthly_report(conn, unassessed="talvez")
 
 
-def test_correccao_manual_do_mes(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+def test_alterar_data_exige_motivo_e_guarda_historico(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
     keys = _setup(conn, tmp_path)
-    set_round_period(
+    with pytest.raises(ValueError, match="motivo"):
+        set_treatment_date(
+            conn,
+            scheme_id=keys["scheme"],
+            round_label="25/1",
+            treated_on=date(2025, 4, 2),
+            actor="JC",
+        )
+    set_treatment_date(
         conn,
         scheme_id=keys["scheme"],
         round_label="25/1",
-        period=date(2025, 4, 17),
-        note="Relatório só chegou em Abril",
+        treated_on=date(2025, 4, 2),
+        note="Data mal registada",
         actor="JC",
     )
     [row] = monthly_report(conn)
     assert row.period == date(2025, 4, 1)
-    assert conn.execute("SELECT count(*) FROM round_period").fetchone() == (3,)
+    assert conn.execute("SELECT count(*) FROM round_treatment").fetchone() == (2,)
     assert monthly_report(conn, year=2024) == []
+    [d] = treatment_dates(conn)
+    assert d["treated_on"] == date(2025, 4, 2) and d["changes"] == 2 and d["results"] == 4
+
+
+def test_ensaio_sem_data_fica_por_tratar(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    _setup(conn, tmp_path, treated=False)
+    assert monthly_report(conn) == []
+    [d] = treatment_dates(conn)
+    assert d["scheme_code"] == "L2" and d["treated_on"] is None
 
 
 def test_excel(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
@@ -180,21 +206,3 @@ def test_excel(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
     assert ws["A2"].value == "2025-03" and ws["J2"].value == 3
     assert str(ws.cell(2, len(headers) - 1).value).startswith("=IF(J2=0")
     assert "Notas" in wb.sheetnames
-
-
-def test_reimportacao_nao_muda_mes_de_rececao(
-    conn: psycopg.Connection[Any], tmp_path: Path
-) -> None:
-    _setup(conn, tmp_path)
-    page = _page("S-Chol", [("S001", "5.00", "6.10")])
-    import_labquality_pdf(
-        conn,
-        _file(tmp_path, "b.pdf", b"b"),
-        storage_dir=tmp_path,
-        actor="t",
-        report=_report([page]),
-        received_on=date(2025, 6, 1),
-    )
-    assert conn.execute("SELECT period FROM v_round_period_current").fetchone() == (
-        date(2025, 3, 1),
-    )

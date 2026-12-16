@@ -2,7 +2,8 @@
 // Fora do denominador: educativos, não submetidas, excluídas por ocorrência, por avaliar e
 // (política por omissão) não avaliáveis. Só a causa analítica conta como falha do método.
 import { Fragment, useEffect, useState } from 'react'
-import { ApiError, reports, type MonthlyRow, type UnassessedPolicy } from '../api'
+import { ApiError, reports, type Me, type MonthlyRow, type UnassessedPolicy } from '../api'
+import { TreatmentDates } from './TreatmentDates'
 import { dec, monthLabel } from '../format'
 
 
@@ -12,7 +13,8 @@ const POLICY: Record<UnassessedPolicy, string> = {
   conforme: 'no denominador, como conformes',
 }
 
-export function Monthly() {
+export function Monthly({ me }: { me: Me }) {
+  const [version, setVersion] = useState(0)
   const [thisYear] = useState(() => new Date().getFullYear())
   const [year, setYear] = useState<number | null>(thisYear)
   const [policy, setPolicy] = useState<UnassessedPolicy>('fora')
@@ -25,7 +27,7 @@ export function Monthly() {
       .then(r => { if (live) { setRows(r); setError(null) } })
       .catch(e => { if (live) setError(e instanceof ApiError ? e.message : String(e)) })
     return () => { live = false }
-  }, [year, policy])
+  }, [year, policy, version])
 
   const years = [thisYear, thisYear - 1, thisYear - 2]
   const outCols: [keyof MonthlyRow, string][] = [
@@ -38,10 +40,11 @@ export function Monthly() {
   ]
 
   return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
     <section className="card">
       <h2>Relatório mensal</h2>
       <div className="muted">
-        Cada ronda conta no mês de receção do relatório (corrigível, com registo). Respostas tratadas = denominador.
+        Cada ensaio conta no mês da sua data de tratamento. Respostas tratadas = denominador.
         Não avaliáveis: {POLICY[policy]}.
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
@@ -59,7 +62,7 @@ export function Monthly() {
         <a className="btn sec" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href={reports.xlsxUrl(year, policy)}>Exportar Excel</a>
       </div>
       {error && <div className="err" role="alert">{error}</div>}
-      {rows && rows.length === 0 && <div className="muted">Sem rondas recebidas no período.</div>}
+      {rows && rows.length === 0 && <div className="muted">Sem ensaios tratados no período.</div>}
       {rows && rows.length > 0 && (
         <div className="scroll">
           <table className="t">
@@ -96,5 +99,7 @@ export function Monthly() {
         </div>
       )}
     </section>
+    <TreatmentDates canWrite={me.perfil !== 'leitura'} onChanged={() => setVersion(v => v + 1)} />
+    </div>
   )
 }

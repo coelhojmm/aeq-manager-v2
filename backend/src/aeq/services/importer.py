@@ -22,7 +22,6 @@ from __future__ import annotations
 import hashlib
 import shutil
 from dataclasses import dataclass, field
-from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -120,10 +119,7 @@ def import_labquality_pdf(
     actor: str,
     source: str = "upload",
     report: LabqualityReport | None = None,
-    received_on: date | None = None,
 ) -> ImportReport:
-    """``received_on``: data de receção do relatório (conta para o mês do relatório mensal);
-    por omissão, a data da importação. Indicar ao importar relatórios antigos."""
     sha = sha256_of(pdf)
     existing = conn.execute("SELECT id FROM document WHERE sha256 = %s", (sha,)).fetchone()
     if existing is not None:
@@ -243,8 +239,6 @@ def import_labquality_pdf(
                     sha,
                 )
 
-        _record_periods(conn, out, scheme_id, parsed, received_on or date.today(), actor)
-
         conn.execute(
             "INSERT INTO audit_log (actor, action, entity, entity_id, details) "
             "VALUES (%s, 'importar_documento', 'document', %s, %s)",
@@ -267,74 +261,6 @@ def import_labquality_pdf(
             ),
         )
     return out
-
-
-def _record_periods(
-    conn: psycopg.Connection[Any],
-    out: ImportReport,
-    scheme_id: int,
-    parsed: LabqualityReport,
-    received_on: date,
-    actor: str,
-) -> None:
-    """Mês do relatório mensal (decisão de 15/12: mês de receção) + mês do organizador.
-
-    A receção só se regista na PRIMEIRA importação da ronda: uma reimportação ou correcção
-    posterior não muda o mês em que a ronda foi contada.
-    """
-    rl = parsed.current_round_label
-    exists = conn.execute(
-        "SELECT 1 FROM round_period WHERE scheme_id=%s AND round_label=%s AND source='rececao'",
-        (scheme_id, rl),
-    ).fetchone()
-    if not exists:
-        conn.execute(
-            "INSERT INTO round_period (scheme_id, round_label, period, source, set_by) "
-            "VALUES (%s, %s, %s, 'rececao', %s)",
-            (scheme_id, rl, received_on.replace(day=1), actor),
-        )
-    org = _round_month(parsed.month_literal, parsed.year)
-    if org is None:
-        out.warnings.append(f"Mês da ronda ilegível: '{parsed.month_literal} {parsed.year}'")
-    elif not conn.execute(
-        "SELECT 1 FROM round_period WHERE scheme_id=%s AND round_label=%s "
-        "AND source='organizador' AND period=%s",
-        (scheme_id, rl, org),
-    ).fetchone():
-        conn.execute(
-            "INSERT INTO round_period (scheme_id, round_label, period, source, set_by) "
-            "VALUES (%s, %s, %s, 'organizador', %s)",
-            (scheme_id, rl, org, actor),
-        )
-
-
-_MONTHS = {
-    m: i
-    for i, m in enumerate(
-        [
-            "january",
-            "february",
-            "march",
-            "april",
-            "may",
-            "june",
-            "july",
-            "august",
-            "september",
-            "october",
-            "november",
-            "december",
-        ],
-        start=1,
-    )
-}
-
-
-def _round_month(month_literal: str, year: int) -> date | None:
-    """Mês da ronda impresso no relatório (ex.: 'February' 2025 → 2025-02-01)."""
-    key = month_literal.strip().lower()
-    month = _MONTHS.get(key) or next((v for k, v in _MONTHS.items() if k[:3] == key[:3]), None)
-    return date(year, month, 1) if month else None
 
 
 def _project(

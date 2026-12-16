@@ -161,16 +161,29 @@ def test_serie_do_analito(client: TestClient) -> None:
 
 
 def test_relatorio_mensal_json_e_excel(client: TestClient) -> None:
-    from datetime import date
-
-    rows = client.get("/api/relatorio", headers=H).json()
+    assert client.get("/api/relatorio", headers=H).json() == []  # ainda sem data de tratamento
+    [pending] = client.get("/api/datas-tratamento", headers=H).json()
+    assert pending["treated_on"] is None
+    ok = client.post(
+        "/api/datas-tratamento",
+        json={"scheme_code": "L2", "round_label": "25/1", "treated_on": "2025-05-12"},
+        headers=H,
+    )
+    assert ok.status_code == 201
+    again = client.post(
+        "/api/datas-tratamento",
+        json={"scheme_code": "L2", "round_label": "25/1", "treated_on": "2025-05-13"},
+        headers=H,
+    )
+    assert again.status_code == 422
+    rows = client.get("/api/relatorio", params={"ano": 2025}, headers=H).json()
     assert len(rows) == 1
     r = rows[0]
-    assert r["period"] == date.today().isoformat()[:7]  # sem data de receção: mês da importação
+    assert r["period"] == "2025-05"
     assert r["denominador"] == 2 and r["conformes"] == 1 and r["pct_conformes"] == "50.0"
     assert (
         client.get("/api/relatorio", params={"nao_avaliaveis": "x"}, headers=H).status_code == 422
     )
-    x = client.get("/api/relatorio.xlsx", params={"ano": date.today().year}, headers=H)
+    x = client.get("/api/relatorio.xlsx", params={"ano": 2025}, headers=H)
     assert x.status_code == 200 and x.content[:2] == b"PK"
     assert "attachment" in x.headers["content-disposition"]

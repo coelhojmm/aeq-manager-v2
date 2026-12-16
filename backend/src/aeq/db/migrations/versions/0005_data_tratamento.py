@@ -1,4 +1,4 @@
-"""Período (mês) de cada ronda para o relatório mensal.
+"""Data de tratamento de cada ensaio (ronda).
 
 Revision ID: 0005
 Revises: 0004
@@ -11,7 +11,7 @@ from alembic import op
 revision = "0005"
 down_revision = "0004"
 
-SQL = Path(__file__).resolve().parents[2] / "sql" / "0005_periodo_ronda.sql"
+SQL = Path(__file__).resolve().parents[2] / "sql" / "0005_data_tratamento.sql"
 
 
 def upgrade() -> None:
@@ -19,4 +19,4 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DROP VIEW aeq.v_round_period_current; DROP TABLE aeq.round_period")
+    op.execute("DROP VIEW aeq.v_round_treatment_current; DROP TABLE aeq.round_treatment")

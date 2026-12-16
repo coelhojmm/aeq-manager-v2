@@ -46,7 +46,6 @@ def cmd_importar(args: argparse.Namespace) -> int:
                     Path(pdf),
                     storage_dir=storage,
                     actor=args.actor,
-                    received_on=args.recebido_em,
                 )
             except Exception as exc:
                 failures += 1
@@ -126,18 +125,37 @@ def cmd_criar_utilizador(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_data_tratamento(args: argparse.Namespace) -> int:
+    """Regista a Data tratamento de um ensaio (programa + ronda)."""
+    from aeq.services.report import set_treatment_date
+
+    with psycopg.connect(_db_url()) as conn:
+        conn.execute("SET search_path TO aeq")
+        row = conn.execute("SELECT id FROM scheme WHERE code=%s", (args.programa,)).fetchone()
+        if row is None:
+            print(f"Programa desconhecido: {args.programa}")
+            return 1
+        try:
+            set_treatment_date(
+                conn,
+                scheme_id=int(row[0]),
+                round_label=args.ronda,
+                treated_on=args.data,
+                note=args.nota,
+                actor=args.actor,
+            )
+        except ValueError as exc:
+            print(f"Recusado: {exc}")
+            return 1
+    print(f"{args.programa} {args.ronda}: data de tratamento {args.data.isoformat()}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
     imp = sub.add_parser("importar", help="Importar relatórios Labquality (PDF)")
     imp.add_argument("--actor", required=True, help="Quem importa (fica na auditoria)")
-    imp.add_argument(
-        "--recebido-em",
-        type=date.fromisoformat,
-        default=None,
-        help="Data de receção dos relatórios (AAAA-MM-DD); por omissão, hoje. Define o mês "
-        "do relatório mensal na 1.ª importação de cada ronda.",
-    )
     imp.add_argument("pdfs", nargs="+")
     ava = sub.add_parser(
         "avaliar", help="Avaliar resultados vigentes pelo critério do departamento"
@@ -151,8 +169,15 @@ def main(argv: list[str] | None = None) -> int:
     cu.add_argument("--nome", required=True)
     cu.add_argument("--perfil", choices=["leitura", "tecnico", "admin"], required=True)
     cu.add_argument("--actor", required=True, help="Quem cria (fica na auditoria)")
+    dt = sub.add_parser("data-tratamento", help="Registar a Data tratamento de um ensaio")
+    dt.add_argument("--programa", required=True, help="ex.: L2")
+    dt.add_argument("--ronda", required=True, help="ex.: 25/1")
+    dt.add_argument("--data", required=True, type=date.fromisoformat, help="AAAA-MM-DD")
+    dt.add_argument("--nota", help="Motivo (obrigatório ao alterar uma data já registada)")
+    dt.add_argument("--actor", required=True)
     args = parser.parse_args(argv)
     commands = {
+        "data-tratamento": cmd_data_tratamento,
         "importar": cmd_importar,
         "avaliar": cmd_avaliar,
         "pendentes": cmd_pendentes,

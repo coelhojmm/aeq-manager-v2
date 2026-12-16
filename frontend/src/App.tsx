@@ -102,7 +102,7 @@ export default function App() {
       )}
       {view === 'results' && <Results rows={visible} />}
       {view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} />}
-      {view === 'monthly' && <Monthly />}
+      {view === 'monthly' && <Monthly me={me} />}
       {view === 'records' && <Records me={me} scheme={scheme} rows={rows} onChanged={changed} />}
     </div>
   )

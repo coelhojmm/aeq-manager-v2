@@ -549,21 +549,32 @@ def monthly_xlsx(
     )
 
 
-class PeriodIn(BaseModel):
+class TreatmentIn(BaseModel):
     scheme_code: str
     round_label: str
-    period: date
-    note: str = Field(min_length=5)
+    treated_on: date
+    note: str | None = None
 
 
-@app.post("/api/periodos", status_code=201)
-def post_period(conn: Conn, user: Tech, body: PeriodIn) -> dict[str, str]:
-    report.set_round_period(
-        conn,
-        scheme_id=_scheme_id(conn, body.scheme_code),
-        round_label=body.round_label,
-        period=body.period,
-        note=body.note,
-        actor=user.username,
-    )
+@app.get("/api/datas-tratamento")
+def get_treatment_dates(conn: Conn, _: Reader) -> list[Any]:
+    return [
+        _plain({**r, "treated_on": r["treated_on"].isoformat() if r["treated_on"] else None})
+        for r in report.treatment_dates(conn)
+    ]
+
+
+@app.post("/api/datas-tratamento", status_code=201)
+def post_treatment_date(conn: Conn, user: Tech, body: TreatmentIn) -> dict[str, str]:
+    try:
+        report.set_treatment_date(
+            conn,
+            scheme_id=_scheme_id(conn, body.scheme_code),
+            round_label=body.round_label,
+            treated_on=body.treated_on,
+            note=body.note,
+            actor=user.username,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     return {"estado": "registado"}

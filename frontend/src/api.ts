@@ -134,3 +134,10 @@ export const reports = {
   monthly: (ano: number | null, politica: UnassessedPolicy) => call<MonthlyRow[]>('GET', `/api/relatorio?${reportQuery(ano, politica)}`),
   xlsxUrl: (ano: number | null, politica: UnassessedPolicy) => `/api/relatorio.xlsx?${reportQuery(ano, politica)}`,
 }
+
+export interface TreatmentDate { scheme_code: string; round_label: string; results: number; treated_on: string | null; set_by: string | null; note: string | null; changes: number }
+export const treatments = {
+  list: () => call<TreatmentDate[]>('GET', '/api/datas-tratamento'),
+  set: (body: { scheme_code: string; round_label: string; treated_on: string; note?: string }) =>
+    call<{ estado: string }>('POST', '/api/datas-tratamento', body),
+}
