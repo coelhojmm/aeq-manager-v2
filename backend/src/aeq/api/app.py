@@ -126,6 +126,51 @@ def schemes(conn: Conn, _: Reader) -> list[Any]:
     )
 
 
+@app.get("/api/catalogo/analises")
+def core_catalog(
+    conn: Conn,
+    _: Reader,
+    q: str | None = None,
+    ativas: bool = True,
+    limite: Annotated[int, Query(ge=1, le=2000)] = 200,
+) -> list[Any]:
+    """Catálogo de análises do CORE (Edeia). q procura no código, sigla ou nome."""
+    where, params = [], []
+    if ativas:
+        where.append("active")
+    if q:
+        where.append("(edeia_code ILIKE %s OR sigla ILIKE %s OR name ILIKE %s)")
+        like = f"%{q}%"
+        params += [like, like, like]
+    sql = (
+        "SELECT edeia_code, sigla, name, sample_type, method, work_groups, active, "
+        "created_at, updated_at FROM core_analysis"
+        + (" WHERE " + " AND ".join(where) if where else "")
+        + " ORDER BY sigla, edeia_code LIMIT %s"
+    )
+    return _rows(conn, sql, [*params, limite])
+
+
+@app.get("/api/catalogo/analises/{code}/historico")
+def core_catalog_history(code: str, conn: Conn, _: Reader) -> list[Any]:
+    return _rows(
+        conn,
+        "SELECT h.field, h.old_value, h.new_value, h.changed_at, l.file_name, l.loaded_by "
+        "FROM core_analysis_history h JOIN catalog_load l ON l.id = h.load_id "
+        "WHERE h.edeia_code = %s ORDER BY h.id",
+        (code,),
+    )
+
+
+@app.get("/api/catalogo/cargas")
+def catalog_loads(conn: Conn, _: Reader) -> list[Any]:
+    return _rows(
+        conn,
+        "SELECT id, kind, file_name, file_sha256, loaded_by, loaded_at, n_rows, n_new, "
+        "n_changed, n_deactivated, n_reactivated, note FROM catalog_load ORDER BY id DESC",
+    )
+
+
 @app.get("/api/resumo")
 def summary(conn: Conn, _: Reader, programa: str | None = None) -> dict[str, Any]:
     """Contagens por decisão (grão: 1 resultado vigente) e por grupo de comparação."""
