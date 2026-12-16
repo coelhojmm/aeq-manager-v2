@@ -47,8 +47,14 @@ uv run python -m aeq.cli analitos-programa analitos_programa.csv --actor <utiliz
 ```
 
 * programa = (organizador, referência); "QUALITY CLUB" = organizador THERMOFISHER;
+* `config/catalogo-aeq/correspondencias_referencia.csv`: referências da aplicação anterior que
+  correspondem a outro programa (confirmado 16/12/2026: ECAT 416 = ECAT 1001; "Screen 1"
+  ECAT 1B = PNAEQ 1B);
 * referências sem programa no catálogo são criadas (inscrição por definir), excepto as de
   `config/catalogo-aeq/referencias_a_confirmar.csv`, que ficam por resolver;
+* `config/catalogo-aeq/edeia_inactivos.csv`: códigos Edeia inactivos (833, 2880) — o analito
+  fica gravado mas inactivo;
+* um código interno que já pertence a outro organizador não é preenchido (aviso);
 * o código interno só é preenchido quando falta;
 * códigos fora da listagem CORE activa ficam gravados e assinalados; os do padrão 1NNXXX são
   componentes do perfil XXX (ex.: 101537 → 537 Urina II) e a página mostra o perfil.
@@ -62,9 +68,8 @@ resultados importados (`/api/programas`); o catálogo completo está em `/api/ca
 
 ## Pendente (aguarda o laboratório)
 
-* códigos internos dos 6 programas sem analitos na aplicação anterior (ECAT 1001 e 413,
-  PNAEQ 1B, Labquality 2202, 2610, 5460);
-* ECAT 416 (= 1001?) e ECAT "1B Screen 1" (= PNAEQ 1B?);
+* códigos internos de ECAT 413, PNAEQ 1B (na aplicação anterior tinha E36, que é da ECAT),
+  Labquality 2202, 2610 e 5460;
 * inscrição 2027 da UK NEQAS e da RIQAS (19 a confirmar);
 * centros da UK NEQAS deduzidos do website;
 * significado das marcas da lista (1 IMN, 2 RIA, 3 QAL);

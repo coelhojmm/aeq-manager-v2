@@ -257,7 +257,7 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
               <tr key={a.edeia_code} style={a.active ? undefined : { opacity: .55 }}>
                 <td className="mono">{a.edeia_code}</td>
                 <td>{a.parameter}{a.core_name && a.core_name !== a.parameter && <div className="dim" style={{ fontSize: 12 }}>{a.core_name}</div>}</td>
-                <td>{a.in_core ? <span className="b ok">Na listagem</span>
+                <td>{!a.active ? <span className="b na" title="Código Edeia inactivo">Inactivo</span> : a.in_core ? <span className="b ok">Na listagem</span>
                   : a.profile_code ? <span className="chip" title={`Componente do perfil ${a.profile_code} — ${a.profile_name ?? ''}`}>componente do {a.profile_code}</span>
                     : <span className="b warn" title="Código não encontrado na listagem CORE activa">Fora da listagem</span>}</td>
               </tr>

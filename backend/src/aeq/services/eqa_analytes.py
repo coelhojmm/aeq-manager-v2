@@ -23,7 +23,7 @@ from __future__ import annotations
 import csv
 import io
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -43,9 +43,10 @@ PROVIDERS: dict[str, tuple[str, str, str | None]] = {
     "RIQAS": ("RIQAS", "RIQAS — Randox", "Reino Unido"),
     "QUALITY CLUB": ("THERMOFISHER", "Thermo Fisher — Quality Club", None),
 }
-PENDING_FILE = (
-    Path(__file__).resolve().parents[4] / "config" / "catalogo-aeq" / "referencias_a_confirmar.csv"
-)
+_CFG = Path(__file__).resolve().parents[4] / "config" / "catalogo-aeq"
+PENDING_FILE = _CFG / "referencias_a_confirmar.csv"
+ALIASES_FILE = _CFG / "correspondencias_referencia.csv"
+INACTIVE_FILE = _CFG / "edeia_inactivos.csv"
 _EDEIA_RE = re.compile(r"^[0-9]+[A-Za-z/]?$")
 Key = tuple[str, str]  # (organizador na base, referência)
 
@@ -84,7 +85,8 @@ class AnalytePlan:
     incoming: dict[tuple[Key, str], AnalyteRow] = field(default_factory=dict)
     scheme_ids: dict[Key, int] = field(default_factory=dict)
     analyte_ids: dict[tuple[Key, str], int] = field(default_factory=dict)
-    deactivate: list[Any] = field(default_factory=list)  # compatibilidade com catalog_load
+    deactivate: list[tuple[Key, str]] = field(default_factory=list)  # Edeia inactivo
+    inactive_codes: dict[str, str] = field(default_factory=dict)
 
     @property
     def empty(self) -> bool:
@@ -95,6 +97,7 @@ class AnalytePlan:
             or self.new
             or self.changed
             or self.reactivate
+            or self.deactivate
         )
 
 
@@ -122,6 +125,38 @@ def load_pending(path: Path = PENDING_FILE) -> dict[Key, str]:
             if prov:
                 out[(prov[0], r["referencia"].strip().upper())] = r["motivo"].strip()
         return out
+
+
+def load_aliases(path: Path = ALIASES_FILE) -> dict[Key, Key]:
+    """Referência da aplicação anterior → programa do catálogo (confirmado pelo laboratório).
+
+    16/12/2026 (J. Coelho): ECAT 416 = ECAT 1001 (Homocysteine); "Screen 1" (ECAT, 1B) =
+    INSA PNAEQ 1B (Coagulação).
+    """
+    if not path.exists():
+        return {}
+    out: dict[Key, Key] = {}
+    with path.open(encoding="utf-8") as fh:
+        for r in csv.DictReader(fh, delimiter=";"):
+            src = PROVIDERS.get(r["organizador"].strip().upper())
+            dst = PROVIDERS.get(r["organizador_destino"].strip().upper())
+            if src is None or dst is None:
+                raise CatalogError(f"Correspondência com organizador desconhecido: {r}")
+            out[(src[0], r["referencia"].strip().upper())] = (
+                dst[0],
+                r["referencia_destino"].strip().upper(),
+            )
+    return out
+
+
+def load_inactive(path: Path = INACTIVE_FILE) -> dict[str, str]:
+    """Códigos Edeia inactivos (confirmados pelo laboratório) → nota."""
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as fh:
+        return {
+            r["cod_edeia"].strip(): r["nota"].strip() for r in csv.DictReader(fh, delimiter=";")
+        }
 
 
 def read_analytes_csv(path: Path) -> tuple[list[AnalyteRow], list[str]]:
@@ -192,9 +227,25 @@ def plan_analytes_load(
     rows: list[AnalyteRow],
     warnings: list[str],
     pending: dict[Key, str] | None = None,
+    aliases: dict[Key, Key] | None = None,
+    inactive: dict[str, str] | None = None,
 ) -> AnalytePlan:
     pend = load_pending() if pending is None else pending
+    alias = load_aliases() if aliases is None else aliases
     plan = AnalytePlan(rows=len(rows), warnings=list(warnings))
+    plan.inactive_codes = load_inactive() if inactive is None else inactive
+    remapped: list[AnalyteRow] = []
+    for row in rows:
+        dst = alias.get(row.key)
+        if dst is not None:
+            row = replace(row, provider=dst[0], reference=dst[1])
+        remapped.append(row)
+    for src, dst in alias.items():
+        if any((r.provider, r.reference.upper()) == src for r in rows):
+            plan.warnings.append(
+                f"{src[0]} {src[1]} → {dst[0]} {dst[1]} (correspondência confirmada)"
+            )
+    rows = remapped
     providers = {r[0] for r in conn.execute("SELECT code FROM aeq.provider").fetchall()}
     for prov in sorted({r.provider for r in rows} - providers):
         meta = next(v for v in PROVIDERS.values() if v[0] == prov)
@@ -230,7 +281,11 @@ def plan_analytes_load(
         first = lst[0]
         code = next((r.internal_code for r in lst if r.internal_code), None)
         if code and code_owner.get(code, k[0]) != k[0]:
-            raise CatalogError(f"{k[0]} {k[1]}: código interno {code} é de outro organizador")
+            plan.warnings.append(
+                f"{k[0]} {k[1]}: código interno {code} é de outro organizador "
+                f"({code_owner[code]}) — não preenchido"
+            )
+            code = None
         if k in pend:
             plan.unresolved[k] = pend[k]
             continue
@@ -251,10 +306,13 @@ def plan_analytes_load(
             plan.incoming[ak] = row
             if row.edeia not in core:
                 plan.not_in_core.append(row)
+            off = row.edeia in plan.inactive_codes
             cur = current.get(ak)
             if cur is None:
                 plan.new.append(row)
                 continue
+            if off and cur[3]:
+                plan.deactivate.append(ak)
             plan.analyte_ids[ak] = cur[0]
             diffs: list[tuple[str, str | None, str | None]] = [
                 (f, old, new)
@@ -266,7 +324,7 @@ def plan_analytes_load(
             ]
             if diffs:
                 plan.changed[ak] = diffs
-            if not cur[3]:
+            if not cur[3] and not off:
                 plan.reactivate.append(ak)
     for ak, cur in sorted(current.items()):
         if ak not in plan.incoming and ak[0] not in plan.unresolved and cur[3]:
@@ -320,8 +378,16 @@ def apply_analytes_load(
             sid = plan.scheme_ids[row.key]
             conn.execute(
                 "INSERT INTO aeq.scheme_analyte (scheme_id, edeia_code, parameter, area, "
-                "created_load_id, updated_load_id) VALUES (%s, %s, %s, %s, %s, %s)",
-                (sid, row.edeia, row.parameter, row.area, load_id, load_id),
+                "active, created_load_id, updated_load_id) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (
+                    sid,
+                    row.edeia,
+                    row.parameter,
+                    row.area,
+                    row.edeia not in plan.inactive_codes,
+                    load_id,
+                    load_id,
+                ),
             )
             _hist(conn, sid, load_id, f"analito:{row.edeia}", None, row.parameter)
         for ak in sorted(set(plan.changed) | set(plan.reactivate)):
@@ -334,6 +400,14 @@ def apply_analytes_load(
                 "UPDATE aeq.scheme_analyte SET parameter = %s, area = coalesce(%s, area), "
                 "active = true, updated_at = now(), updated_load_id = %s WHERE id = %s",
                 (row.parameter, row.area, load_id, aid),
+            )
+        for ak in plan.deactivate:
+            sid = plan.scheme_ids[ak[0]]
+            _hist(conn, sid, load_id, f"analito:{ak[1]}:active", "true", "false")
+            conn.execute(
+                "UPDATE aeq.scheme_analyte SET active = false, updated_at = now(), "
+                "updated_load_id = %s WHERE id = %s",
+                (load_id, plan.analyte_ids[ak]),
             )
         audit(conn, actor, "carga_analitos_programa", load_id, file_name, sha256)
     return load_id
@@ -371,6 +445,8 @@ def analytes_summary(plan: AnalytePlan, limit: int = 15) -> list[str]:
         if r.edeia not in seen and len(seen) < limit:
             seen.add(r.edeia)
             lines.append(f"  · {r.edeia} {r.parameter} ({r.provider} {r.reference}): fora do CORE")
+    for ak in plan.deactivate:
+        lines.append(f"  - {ak[0][0]} {ak[0][1]} / {ak[1]}: Edeia inactivo — analito desactivado")
     for s in plan.not_in_file[:limit]:
         lines.append(f"  = {s}: não vem no ficheiro (mantém-se)")
     return lines

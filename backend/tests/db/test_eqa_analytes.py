@@ -94,7 +94,7 @@ def test_carga_cria_preenche_e_e_idempotente(conn: psycopg.Connection[Any], tmp_
     _seed(conn)
     path = _csv(tmp_path)
     rows, w = read_analytes_csv(path)
-    plan = plan_analytes_load(conn, rows, w, PENDING)
+    plan = plan_analytes_load(conn, rows, w, PENDING, {}, {})
     assert [p[0] for p in plan.providers_new] == ["THERMOFISHER"]
     assert list(plan.schemes_new) == [("THERMOFISHER", "Q1")]
     assert plan.unresolved == {("ECAT", "416"): "talvez = ECAT 1001"}
@@ -109,7 +109,7 @@ def test_carga_cria_preenche_e_e_idempotente(conn: psycopg.Connection[Any], tmp_
     assert conn.execute("SELECT count(*) FROM scheme WHERE code = 'E38'").fetchone() == (2,)
     n = conn.execute("SELECT count(*) FROM scheme_analyte").fetchone()
     assert n == (6,)  # 7 linhas − 1 por resolver
-    again = plan_analytes_load(conn, *read_analytes_csv(path), PENDING)
+    again = plan_analytes_load(conn, *read_analytes_csv(path), PENDING, {}, {})
     assert again.empty
 
 
@@ -122,3 +122,32 @@ def test_codigo_interno_nao_se_partilha_entre_organizadores(
             "INSERT INTO scheme (provider_id, org_code, code, name) VALUES (%s, 'X', 'L2', 'x')",
             (ids["ECAT"],),
         )
+
+
+def test_correspondencia_e_edeia_inactivo(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    """ECAT 416 = ECAT 1001 e "Screen 1" (ECAT 1B) = PNAEQ 1B (J. Coelho, 16/12/2026)."""
+    ids = _seed(conn)
+    conn.execute(
+        "INSERT INTO scheme (provider_id, org_code, name) VALUES (%s, '1001', 'Homocysteine'), "
+        "(%s, '1B', 'Coagulação')",
+        (ids["ECAT"], ids["INSA"]),
+    )
+    lines = [
+        LINES[6],  # ECAT 416 Homocisteína, E67
+        "ECAT\tScreen 1\tL2\t1B\t1096\tFactor II\tHematologia\tAtivo",
+        "INSA\tToxoplasmose\tI23\t6M\t2880\tToxoplasma IgG\tImunologia\tAtivo",
+    ]
+    rows, w = read_analytes_csv(_csv(tmp_path, lines))
+    aliases = {("ECAT", "416"): ("ECAT", "1001"), ("ECAT", "1B"): ("INSA", "1B")}
+    plan = plan_analytes_load(conn, rows, w, {}, aliases, {"2880": "inactivo"})
+    assert plan.codes_fill[("ECAT", "1001")] == "E67"
+    # L2 é da Labquality: não se preenche num programa do INSA
+    assert ("INSA", "1B") not in plan.codes_fill
+    assert any("L2 é de outro organizador" in x for x in plan.warnings)
+    assert list(plan.schemes_new) == [("INSA", "6M")]
+    apply_analytes_load(conn, plan, file_name="a.csv", sha256="a" * 64, actor="JC")
+    got = conn.execute(
+        "SELECT s.org_code, a.edeia_code, a.active FROM scheme_analyte a "
+        "JOIN scheme s ON s.id = a.scheme_id ORDER BY 1"
+    ).fetchall()
+    assert got == [("1001", "555", True), ("1B", "1096", True), ("6M", "2880", False)]
