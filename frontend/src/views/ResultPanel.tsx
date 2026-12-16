@@ -2,8 +2,16 @@
 // autor e data; editar = novo comentário que substitui) e casos ligados.
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, records, type Me, type ResultDetail } from '../api'
-import { dec, OUTCOME } from '../format'
+import { dec, OUTCOME, shownValue } from '../format'
 
+const ASSIGN: Record<string, string> = {
+  algoritmo_a_iso13528: 'consenso robusto (Algoritmo A, ISO 13528)',
+  media_apos_exclusao_3sd: 'consenso: média após exclusão ±3SD',
+}
+const LABEL: Record<string, string> = {
+  rastreavel: 'rastreável', nao_rastreavel: 'não rastreável (consenso)',
+  comutavel: 'comutável', nao_comutavel: 'não comutável', desconhecida: 'desconhecida (não declarada pelo organizador)',
+}
 const when = (s: string) => new Date(s).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })
 
 export function ResultPanel({ id, me, onChanged }: { id: number; me: Me; onChanged?: () => void }) {
@@ -45,8 +53,15 @@ export function ResultPanel({ id, me, onChanged }: { id: number; me: Me; onChang
       <div><span className={`b ${OUTCOME[d.outcome].cls}`}>{OUTCOME[d.outcome].label}</span></div>
       <div className="muted">{d.justification}</div>
       <div className="muted">
-        Resultado {dec(d.value_numeric)} {d.unit} · alvo {dec(d.target_numeric)} · frente a {d.decision_group ?? 'nenhum grupo válido'} ({d.comparison_reason})
+        Resultado {shownValue(d)} {d.unit} · alvo {dec(d.target_numeric)} · frente a {d.decision_group ?? 'nenhum grupo válido'} ({d.comparison_reason})
       </div>
+      <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Valor-alvo</h3>
+      <dl className="muted" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', margin: 0 }}>
+        <dt>Atribuição</dt><dd style={{ margin: 0 }}>{ASSIGN[d.alvo.target_assignment ?? ''] ?? d.alvo.target_assignment ?? '—'} · {d.alvo.comparison_group ?? '—'} (n={d.alvo.n_participants ?? '?'})</dd>
+        <dt>Incerteza u</dt><dd style={{ margin: 0 }} title={d.alvo.target_u_basis ?? undefined}>{dec(d.alvo.target_u)} {d.unit}{d.alvo.target_u_negligible === false ? ' · não desprezável (u ≥ 0,3·σ): interpretar o z com cautela' : d.alvo.target_u_negligible ? ' · desprezável' : ''}</dd>
+        <dt>Rastreabilidade</dt><dd style={{ margin: 0 }}>{LABEL[d.alvo.target_traceability ?? ''] ?? '—'}</dd>
+        <dt>Comutabilidade</dt><dd style={{ margin: 0 }}>{LABEL[d.alvo.commutability ?? ''] ?? '—'}</dd>
+      </dl>
       <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Comentários</h3>
       {current.length === 0 && <div className="muted">{d.outcome === 'aceitavel' ? 'Aceitável (sem comentários).' : 'Sem comentários.'}</div>}
       {current.map(c => (

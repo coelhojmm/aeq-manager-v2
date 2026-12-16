@@ -1,4 +1,4 @@
-import { absNum, dec, roundDec, sortRounds } from './format'
+import { absNum, dec, roundDec, shownValue, sortRounds } from './format'
 
 test('dec preserva casas decimais e usa vírgula e menos tipográfico', () => {
   expect(dec('5.30')).toBe('5,30')
@@ -26,4 +26,9 @@ test('roundDec arredonda texto decimal sem erros de vírgula flutuante', () => {
   expect(roundDec('9.96', 1)).toBe('10.0')
   expect(roundDec('-0.04', 1)).toBe('0.0')
   expect(roundDec(null, 1)).toBeNull()
+})
+
+test('shownValue mostra o operador de um valor censurado', () => {
+  expect(shownValue({ operator: '<', value_numeric: '0.50' })).toBe('<0,50')
+  expect(shownValue({ operator: '=', value_numeric: '5.30' })).toBe('5,30')
 })

@@ -8,6 +8,12 @@ export function dec(value: string | null | undefined, suffix = ''): string {
   return s + suffix
 }
 
+/** Resultado como foi reportado: um valor censurado mostra o operador ("<0,5"). */
+export function shownValue(r: { operator?: string | null; value_numeric: string | null }): string {
+  const op = r.operator && r.operator !== '=' ? r.operator : ''
+  return op + dec(r.value_numeric)
+}
+
 /** Valor absoluto de um decimal em texto, só para geometria de gráficos (não para decisões). */
 export function absNum(value: string | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null

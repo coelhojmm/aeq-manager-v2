@@ -16,6 +16,7 @@ export interface ResultRow {
   analyte_code: number
   analyte_name: string
   status: string
+  operator: '=' | '<' | '≤' | '>' | '≥' | null
   value_numeric: Decimal | null
   unit: string | null
   target_numeric: Decimal | null
@@ -86,8 +87,13 @@ export interface CaseDetail extends CaseSummary {
   resultados: ResultRow[]; accoes: Action[]
   historico: { at: string; operation: string; snapshot: Record<string, unknown> }[]
 }
+export interface TargetMeta {
+  target_type: string | null; target_assignment: string | null; target_u: Decimal | null; target_u_basis: string | null
+  target_traceability: string | null; commutability: string | null; target_u_negligible: boolean | null
+  comparison_group: string | null; n_participants: number | null
+}
 export interface ResultDetail extends ResultRow {
-  comentarios: Comment[]; casos: CaseSummary[]
+  comentarios: Comment[]; casos: CaseSummary[]; alvo: TargetMeta
   decisoes: { id: number; version_no: number; outcome: Outcome; justification: string; eta_pct: Decimal | null; is_current: boolean; created_at: string; created_by: string; criteria_file: string; eta_file: string }[]
 }
 export interface Pending { result_key_id: number; scheme_code: string; round_label: string; sample_label: string; analyte_code: number; outcome: Outcome; justification: string }

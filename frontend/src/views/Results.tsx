@@ -1,6 +1,6 @@
 // Tabela de resultados: mostra SEMPRE contra quem se compara (peer ou "todos") e porquê.
 import type { ResultRow } from '../api'
-import { dec, OUTCOME, roundDec } from '../format'
+import { dec, OUTCOME, roundDec, shownValue } from '../format'
 
 // Valores calculados pela aplicação mostram-se arredondados (exacto no título da célula).
 function shown(value: string | null, origin: string | null, places: number): string {
@@ -42,7 +42,7 @@ export function Results({ rows }: { rows: ResultRow[] }) {
                   <td>{r.analyte_name}</td>
                   <td>{r.round_label}</td>
                   <td>{r.sample_label}</td>
-                  <td className="r num">{dec(r.value_numeric)} <span className="dim">{r.unit ?? ''}</span></td>
+                  <td className="r num">{shownValue(r)} <span className="dim">{r.unit ?? ''}</span></td>
                   <td className="r num">{dec(r.target_numeric)}</td>
                   <td className={`r num ${usePeer ? 'used' : 'dim'}`}>{peer?.n ?? '—'}</td>
                   <td className={`r num ${useAll ? 'used' : 'dim'}`}>{all?.n ?? '—'}</td>

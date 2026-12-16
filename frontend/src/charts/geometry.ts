@@ -7,6 +7,7 @@ export interface ScatterPoint { row: ResultRow; x: number; y: number }
 export function scatterPoints(rows: ResultRow[]): ScatterPoint[] {
   const out: ScatterPoint[] = []
   for (const row of rows) {
+    if (row.operator && row.operator !== '=') continue // censurado: não é um ponto
     const bias = absNum(row.bias_pct), eta = absNum(row.eta_pct), sdi = absNum(row.sdi)
     if (bias === null || eta === null || eta === 0 || sdi === null) continue
     out.push({ row, x: (bias / eta) * 100, y: sdi })
@@ -21,6 +22,7 @@ export function trianglePoints(rows: ResultRow[]): TrianglePoint[] {
   const out: TrianglePoint[] = []
   for (const row of rows) {
     if (row.value_numeric === null || row.target_numeric === null) continue
+    if (row.operator && row.operator !== '=') continue // censurado: não é um ponto
     const v = Number(row.value_numeric), t = Number(row.target_numeric)
     if (!Number.isFinite(v) || !Number.isFinite(t)) continue
     out.push({ row, x: t, y: v - t })

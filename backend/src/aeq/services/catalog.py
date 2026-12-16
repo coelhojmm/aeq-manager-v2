@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,27 @@ def load_scheme_map(config_dir: Path = CONFIG_DIR) -> dict[str, str]:
     """Nome do programa no relatório Labquality → código interno (L2, L15, ...)."""
     with (config_dir / "labquality_scheme_map.csv").open(encoding="utf-8") as f:
         return {r["programa_labquality"]: r["cod_core"] for r in csv.DictReader(f)}
+
+
+@dataclass(frozen=True, slots=True)
+class TargetSpec:
+    """Como o organizador atribui o valor-alvo num programa (metadados do alvo)."""
+
+    assignment: str  # ex.: algoritmo_a_iso13528, media_apos_exclusao_3sd
+    u_factor: Decimal  # u(alvo) = fator × SEM publicado
+    basis: str  # fonte e fórmula (texto para o utilizador)
+
+
+def load_scheme_targets(config_dir: Path = CONFIG_DIR) -> dict[str, TargetSpec]:
+    """Código interno do programa (L2, L15) → especificação do valor-alvo."""
+    with (config_dir / "labquality_scheme_map.csv").open(encoding="utf-8") as f:
+        return {
+            r["cod_core"]: TargetSpec(
+                r["atribuicao_alvo"], Decimal(r["fator_u_sem"]), r["fonte_atribuicao"]
+            )
+            for r in csv.DictReader(f)
+            if r.get("atribuicao_alvo")
+        }
 
 
 def load_analyte_map(config_dir: Path = CONFIG_DIR) -> dict[str, AnalyteMapEntry]:
