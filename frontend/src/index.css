@@ -34,3 +34,18 @@ body { margin:0; background:var(--bg); }
 .err { color:#9b1c1c; font-size:13px; }
 .r1 { fill:#9dc8f7; } .r2 { fill:#257de0; } .r3 { fill:#0e3d7e; }
 .scroll { overflow:auto; max-height:70vh; }
+/* Página Equipamentos */
+.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.toolbar .in { width:auto; min-width:160px; }
+.th-sort { background:none; border:0; padding:0; font:inherit; color:inherit; cursor:pointer; display:inline-flex; gap:4px; align-items:center; }
+.t tbody tr.click { cursor:pointer; } .t tbody tr.click:hover td { background:#f4f7fb; } .t tbody tr.sel td { background:#eaf1fb; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; }
+.split { display:grid; grid-template-columns:minmax(0,1fr) 420px; gap:20px; align-items:start; }
+@media (max-width: 1100px) { .split { grid-template-columns:1fr; } }
+.kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:13px; margin:0; }
+.kv dt { color:var(--ink3); } .kv dd { margin:0; }
+.tl { position:relative; height:26px; background:#f1f3f6; border-radius:4px; }
+.tl > span { position:absolute; top:4px; height:18px; border-radius:3px; font-size:11px; color:#fff; padding:0 6px; line-height:18px; white-space:nowrap; overflow:hidden; box-sizing:border-box; }
+.tl > span.cur { background:#1b64be; } .tl > span.old { background:#5b616b; }
+.form2 { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
+.btn.danger { background:#9b1c1c; }

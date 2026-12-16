@@ -216,3 +216,33 @@ def test_equipamentos_leitura(client: TestClient, conn: psycopg.Connection[Any])
     assert r.status_code == 200
     eq = next(e for e in r.json() if e["internal_number"] == "CRL-999")
     assert eq["plan"] == []
+
+
+def test_equipamentos_gestao_admin(client: TestClient) -> None:
+    body = {
+        "internal_number": "CRL-950",
+        "model": "c702",
+        "serial_number": "X-1",
+        "reason": "teste de criação",
+    }
+    r = client.post("/api/equipamentos", json=body, headers=H)
+    assert r.status_code == 201
+    iid = r.json()["id"]
+    r = client.patch(f"/api/equipamentos/{iid}", json={"notes": "OBS", "reason": "x"}, headers=H)
+    assert r.status_code == 422 and "motivo" in r.json()["detail"]
+    r = client.post(
+        f"/api/equipamentos/{iid}/fim-servico",
+        json={"service_end": "2026-12-01", "reason": "substituído"},
+        headers=H,
+    )
+    assert r.status_code == 200
+    d = client.get(f"/api/equipamentos/{iid}", headers=H).json()
+    assert d["obsolete"] is True and d["historico"][0]["changed_by"] == "JC"
+    fora = client.get("/api/equipamentos", params={"estado": "fora_de_servico"}, headers=H)
+    assert any(e["id"] == iid for e in fora.json())
+    r = client.post(
+        f"/api/equipamentos/{iid}/eliminar", json={"reason": "criado por engano"}, headers=H
+    )
+    assert r.status_code == 200
+    todos = client.get("/api/equipamentos", params={"estado": "todos"}, headers=H).json()
+    assert all(e["id"] != iid for e in todos)

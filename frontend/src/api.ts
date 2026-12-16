@@ -151,3 +151,34 @@ export const treatments = {
   set: (body: { scheme_code: string; round_label: string; treated_on: string; reference_year?: number; note?: string }) =>
     call<{ estado: string }>('POST', '/api/datas-tratamento', body),
 }
+
+// ---- Equipamentos ------------------------------------------------------------------------------
+export interface PlanItem { activity: 'manutencao' | 'calibracao'; frequency: string; times: number; executor: string; text?: string; source_text?: string }
+export interface Equipment {
+  id: number; internal_number: string; designation: string | null; location_note: string | null
+  lcin_code: string | null; brand: string | null; model: string; asset_number: string | null
+  serial_number: string | null; notes: string | null; aeq_relevant: boolean; active: boolean
+  updated_at: string; area: string | null; line_name: string | null; robotics: boolean | null
+  service_start: string | null; service_end: string | null; obsolete: boolean
+  source: 'csv' | 'plano' | 'manual'; same_number?: number; result_count: number; plan?: PlanItem[]
+}
+export interface EquipmentDetail extends Equipment {
+  created_at: string; plano: PlanItem[]
+  historico: { field: string; old_value: string | null; new_value: string | null; changed_at: string; changed_by: string | null; reason: string | null; file_name: string | null }[]
+  mesmo_numero: { id: number; model: string; serial_number: string | null; service_start: string | null; service_end: string | null; active: boolean }[]
+}
+export type EquipmentState = 'em_servico' | 'fora_de_servico' | 'todos'
+export type EquipmentFields = Partial<Pick<Equipment,
+  'internal_number' | 'designation' | 'area' | 'line_name' | 'brand' | 'model' | 'serial_number' |
+  'asset_number' | 'lcin_code' | 'location_note' | 'notes' | 'robotics' | 'service_start' |
+  'service_end' | 'obsolete' | 'aeq_relevant'>>
+
+export const equipment = {
+  list: (estado: EquipmentState) => call<Equipment[]>('GET', `/api/equipamentos?estado=${estado}`),
+  get: (id: number) => call<EquipmentDetail>('GET', `/api/equipamentos/${id}`),
+  create: (fields: EquipmentFields, reason: string) => call<{ id: number }>('POST', '/api/equipamentos', { ...fields, reason }),
+  update: (id: number, fields: EquipmentFields, reason: string) => call<{ id: number }>('PATCH', `/api/equipamentos/${id}`, { ...fields, reason }),
+  endService: (id: number, service_end: string, reason: string) => call<{ id: number }>('POST', `/api/equipamentos/${id}/fim-servico`, { service_end, reason }),
+  setActive: (id: number, active: boolean, reason: string) => call<{ id: number }>('POST', `/api/equipamentos/${id}/estado`, { active, reason }),
+  remove: (id: number, reason: string) => call<{ id: number }>('POST', `/api/equipamentos/${id}/eliminar`, { reason }),
+}
