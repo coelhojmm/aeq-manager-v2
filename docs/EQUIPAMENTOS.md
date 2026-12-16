@@ -17,7 +17,8 @@ uv run python -m aeq.cli equipamentos PLANO.xls --actor "J. Coelho" --aplicar  #
   equipamento emprestado) passa para OBS (regra de 16/12).
 - `[LCIN-…]` = instrução técnica do Laboratório Central; guardado em campo próprio.
 - Número de série guardado sempre como texto. Se no Excel estiver como número com mais de 15
-  algarismos, já perdeu algarismos: fica vazio e é dado aviso. Números de série guardados como
+  algarismos, pode ter perdido algarismos: é guardado como está, com aviso para confirmar
+  (o CRL-062 termina mesmo em zeros, confirmado a 16/12). Números de série guardados como
   número também perdem zeros à esquerda (não detectável).
 - Plano (manutenção e calibração/verificação), segundo a legenda do ficheiro:
   - colunas D/S/M/A = diária/semanal/mensal/anual; `L`, `Lsr`, `Lr`, `E`; `2x(L)` = 2 vezes

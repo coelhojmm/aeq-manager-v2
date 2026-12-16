@@ -111,17 +111,20 @@ def _text(v: Any) -> str | None:
 
 
 def _serial(v: Any, where: str, warnings: list[str]) -> str | None:
-    """Número de série como texto. O Excel guarda números com 15 algarismos significativos:
-    um número de série maior, guardado como número, já perdeu algarismos e não é aceite."""
-    if isinstance(v, float):
+    """Número de série como texto.
+
+    O Excel guarda números com 15 algarismos significativos: um número de série longo
+    guardado como número pode ter perdido algarismos (ficam zeros no fim). Guarda-se o valor
+    tal como o Excel o tem, com aviso para confirmar na placa do equipamento. (16/12: o
+    CRL-062 termina mesmo em zeros — confirmado por J. Coelho.)
+    """
+    if isinstance(v, float) and v.is_integer():
         if abs(v) >= 1e15:
             warnings.append(
-                f"{where}: número de série guardado como número no Excel ({v:.6g}) — perdeu "
-                "algarismos; ficou vazio. Corrigir a célula para texto."
+                f"{where}: número de série longo guardado como número no Excel "
+                f"({int(v)}) — confirmar na placa; preferir célula em texto."
             )
-            return None
-        if v.is_integer():
-            return str(int(v))
+        return str(int(v))
     return _text(v)
 
 
