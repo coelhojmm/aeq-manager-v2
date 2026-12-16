@@ -168,7 +168,8 @@ def equipment_list(conn: Conn, _: Reader, ativos: bool = True) -> list[Any]:
     return _rows(
         conn,
         "SELECT i.internal_number, i.designation, i.location_note, i.lcin_code, i.brand, "
-        "i.model, i.asset_number, i.serial_number, i.aeq_relevant, i.active, i.updated_at, "
+        "i.model, i.asset_number, i.serial_number, i.notes, i.aeq_relevant, i.active, "
+        "i.updated_at, "
         "coalesce(json_agg(json_build_object('activity', p.activity, 'frequency', "
         "p.frequency, 'times', p.times, 'executor', p.executor, 'text', p.source_text) "
         "ORDER BY p.activity, p.frequency) FILTER (WHERE p.id IS NOT NULL), '[]') AS plan "

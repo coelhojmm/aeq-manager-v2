@@ -13,6 +13,9 @@ uv run python -m aeq.cli equipamentos PLANO.xls --actor "J. Coelho" --aplicar  #
 - `Nr. LAB` normalizado: `CRL - 101` → `CRL-101` (chave do equipamento).
 - `Designação`: o código `[LCIN-…]` vai para `lcin_code`; o texto depois de `|` (ex.: `HEM`,
   `COBAS 8000-1`) vai para `location_note`.
+- Coluna opcional `OBS` lida se existir. Imobilizado que não seja número (ex.: `Microbiologia`,
+  equipamento emprestado) passa para OBS (regra de 16/12).
+- `[LCIN-…]` = instrução técnica do Laboratório Central; guardado em campo próprio.
 - Número de série guardado sempre como texto. Se no Excel estiver como número com mais de 15
   algarismos, já perdeu algarismos: fica vazio e é dado aviso. Números de série guardados como
   número também perdem zeros à esquerda (não detectável).

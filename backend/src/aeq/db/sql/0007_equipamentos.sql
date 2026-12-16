@@ -16,9 +16,10 @@ ALTER TABLE catalog_load ADD CONSTRAINT catalog_load_kind_check
 ALTER TABLE instrument
     ADD COLUMN designation   text,            -- "Designação" sem o código [LCIN-...]
     ADD COLUMN location_note text,            -- texto após "|" na designação (ex.: HEM)
-    ADD COLUMN lcin_code     text,            -- código [LCIN-...] da designação
+    ADD COLUMN lcin_code     text,            -- instrução técnica do Laboratório Central [LCIN-...]
     ADD COLUMN brand         text,
     ADD COLUMN asset_number  text,            -- "Imobilizado"
+    ADD COLUMN notes         text,            -- "OBS" (ex.: emprestado a outro departamento)
     ADD COLUMN aeq_relevant  boolean NOT NULL DEFAULT false,
     ADD COLUMN created_at    timestamptz NOT NULL DEFAULT now(),
     ADD COLUMN updated_at    timestamptz NOT NULL DEFAULT now(),

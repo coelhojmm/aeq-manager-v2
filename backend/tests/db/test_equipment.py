@@ -128,7 +128,8 @@ def test_leitura_normaliza_designacao_serie_e_plano(tmp_path: Path) -> None:
     assert by["CRL-103"].serial_number == "13034"
     assert by["CRL-040"].serial_number is None  # perdeu algarismos no Excel
     assert any("perdeu algarismos" in w for w in lst.warnings)
-    assert any("Imobilizado não numérico" in w for w in lst.warnings)
+    assert by["CRL-040"].asset_number is None
+    assert by["CRL-040"].notes == "Imobilizado: Microbiologia"
     keys = {p.key() for p in by["CRL-103"].plan}
     assert keys == {"manutencao:M:2x:L", "manutencao:A:2x:E", "calibracao:A:2x:E"}
     assert {p.key() for p in by["CRL-040"].plan} == {"manutencao:quando_necessario:1x:Lsr"}

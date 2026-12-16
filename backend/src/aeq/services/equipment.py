@@ -36,6 +36,7 @@ FIELDS = (
     "model",
     "asset_number",
     "serial_number",
+    "notes",
 )
 EXECUTORS = ("L", "Lsr", "Lr", "E")
 _NR = re.compile(r"^\s*([A-Za-z]+)\s*-\s*(\d+)\s*$")
@@ -68,6 +69,7 @@ class Equipment:
     model: str
     asset_number: str | None
     serial_number: str | None
+    notes: str | None = None  # "OBS"
     plan: tuple[PlanItem, ...] = ()
 
     def value(self, f: str) -> str | None:
@@ -175,6 +177,7 @@ def read_equipment_plan(path: Path) -> EquipmentListing:
     blocks = [i for i in range(6, len(h) - 4) if h[i : i + 5] == ["D", "S", "M", "A", "Outros"]]
     if len(blocks) != 2:
         raise CatalogError("Esperados dois blocos 'D S M A Outros' (manutenção e calibração)")
+    obs_col = h.index("OBS") if "OBS" in h else None  # coluna opcional de observações
     warnings: list[str] = []
     items: list[Equipment] = []
     seen: dict[str, int] = {}
@@ -200,8 +203,17 @@ def read_equipment_plan(path: Path) -> EquipmentListing:
         if not desig or not model:
             raise CatalogError(f"{where}: sem designação ou modelo")
         asset = _text(r[4])
+        obs = [
+            o
+            for o in [_text(r[obs_col]) if obs_col is not None and obs_col < len(r) else None]
+            if o
+        ]
         if asset and not asset.isdigit():
-            warnings.append(f"{where}: Imobilizado não numérico ({asset!r}) — confirmar")
+            # Regra de 16/12 (J. Coelho): texto no Imobilizado é uma observação (ex.:
+            # equipamento emprestado a outro departamento) → vai para OBS.
+            warnings.append(f"{where}: Imobilizado {asset!r} não é número — passou para OBS")
+            obs.append(f"Imobilizado: {asset}")
+            asset = None
         plan: list[PlanItem] = []
         for activity, start in zip(("manutencao", "calibracao"), blocks, strict=True):
             for k, col in enumerate(("D", "S", "M", "A", "Outros")):
@@ -219,6 +231,7 @@ def read_equipment_plan(path: Path) -> EquipmentListing:
                 model=model,
                 asset_number=asset,
                 serial_number=_serial(r[5], where, warnings),
+                notes="; ".join(obs) or None,
                 plan=tuple(plan),
             )
         )
@@ -237,13 +250,22 @@ def _current(conn: psycopg.Connection[Any]) -> dict[str, tuple[Equipment, bool]]
         plans.setdefault(iid, []).append(PlanItem(act, freq, times, ex, src))
     for r in conn.execute(
         "SELECT id, internal_number, designation, location_note, lcin_code, brand, model, "
-        "asset_number, serial_number, active FROM aeq.instrument"
+        "asset_number, serial_number, notes, active FROM aeq.instrument"
     ).fetchall():
         out[r[1]] = (
             Equipment(
-                r[1], r[2] or "", r[3], r[4], r[5], r[6], r[7], r[8], tuple(plans.get(r[0], []))
+                r[1],
+                r[2] or "",
+                r[3],
+                r[4],
+                r[5],
+                r[6],
+                r[7],
+                r[8],
+                r[9],
+                tuple(plans.get(r[0], [])),
             ),
-            bool(r[9]),
+            bool(r[10]),
         )
     return out
 
@@ -321,20 +343,12 @@ def apply_equipment_load(
                     (iid, load_id, p.activity, p.frequency, p.times, p.executor, p.source_text),
                 )
 
-        values = (
-            "designation",
-            "location_note",
-            "lcin_code",
-            "brand",
-            "model",
-            "asset_number",
-            "serial_number",
-        )
+        values = FIELDS
         for e in plan.new:
             r = conn.execute(
                 "INSERT INTO aeq.instrument (internal_number, designation, location_note, "
-                "lcin_code, brand, model, asset_number, serial_number, created_load_id, "
-                "updated_load_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                "lcin_code, brand, model, asset_number, serial_number, notes, created_load_id, "
+                "updated_load_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                 (e.internal_number, *(getattr(e, v) for v in values), load_id, load_id),
             ).fetchone()
             assert r is not None
@@ -352,7 +366,7 @@ def apply_equipment_load(
                 write_plan(iid, e)
             conn.execute(
                 "UPDATE aeq.instrument SET designation=%s, location_note=%s, lcin_code=%s, "
-                "brand=%s, model=%s, asset_number=%s, serial_number=%s, active=true, "
+                "brand=%s, model=%s, asset_number=%s, serial_number=%s, notes=%s, active=true, "
                 "updated_at=now(), updated_load_id=%s WHERE id=%s",
                 (*(getattr(e, v) for v in values), load_id, iid),
             )

@@ -27,7 +27,7 @@ def downgrade() -> None:
         DROP TABLE instrument_history;
         DROP TRIGGER instrument_no_delete ON instrument;
         ALTER TABLE instrument DROP COLUMN designation, DROP COLUMN location_note,
-            DROP COLUMN lcin_code, DROP COLUMN brand, DROP COLUMN asset_number,
+            DROP COLUMN lcin_code, DROP COLUMN brand, DROP COLUMN asset_number, DROP COLUMN notes,
             DROP COLUMN aeq_relevant, DROP COLUMN created_at, DROP COLUMN updated_at,
             DROP COLUMN created_load_id, DROP COLUMN updated_load_id;
         ALTER TABLE catalog_load DROP CONSTRAINT catalog_load_kind_check;
