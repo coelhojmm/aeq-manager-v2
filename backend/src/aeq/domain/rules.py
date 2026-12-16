@@ -119,3 +119,73 @@ def parse_bias_sdi_rule(text: str) -> BiasSdiRule | None:
     if match is None:
         return None
     return BiasSdiRule(sdi_limit=Decimal(match[1].replace(",", ".")), source_text=text)
+
+
+# --- Resultados censurados ("<a", "≤a", ">a", "≥a") ----------------------------------------
+#
+# Um resultado censurado não é um número: "<0,5" diz apenas que o valor está em [0; 0,5]. Nunca
+# se lhe atribui o limite como se fosse o valor, nem se usa o D%/z que o organizador possa ter
+# calculado a partir dele. Em vez disso avalia-se a regra nos dois extremos do intervalo de
+# valores possíveis (concentrações ≥ 0): se a conclusão é a mesma em todo o intervalo, é essa;
+# caso contrário o resultado é NÃO AVALIÁVEL. A regra é monótona em |BIAS| e |SDI|, por isso
+# basta avaliar o melhor e o pior caso (o pior caso de ">a" é um valor arbitrariamente alto).
+
+_UNBOUNDED = Decimal("1E12")
+
+
+def censored_interval(operator: str, bound: Decimal) -> tuple[Decimal, Decimal]:
+    """Intervalo de valores compatíveis com um resultado censurado (concentração ≥ 0)."""
+    if operator in ("<", "≤"):
+        return Decimal(0), bound
+    if operator in (">", "≥"):
+        return bound, _UNBOUNDED
+    raise ValueError(f"operador não censurado: {operator!r}")
+
+
+def evaluate_censored(
+    rule: BiasSdiRule,
+    operator: str,
+    bound: Decimal,
+    target: Decimal | None,
+    sd: Decimal | None,
+    traceability: TargetTraceability,
+    group_n: int | None,
+) -> tuple[Outcome, str, Decimal | None, Decimal | None]:
+    """Avalia um resultado censurado. Devolve (resultado, justificação, BIAS%, SDI) no melhor
+    caso (o mais próximo do alvo), para registo; o sinal é preservado."""
+    literal = f"{operator}{bound}"
+    if target is None or target == 0:
+        return Outcome.NOT_ASSESSABLE, f"resultado censurado ({literal}) sem alvo", None, None
+    low, high = censored_interval(operator, bound)
+    if low <= target <= high:
+        return (
+            Outcome.NOT_ASSESSABLE,
+            f"resultado censurado ({literal}) compatível com o alvo {target}: não se conclui",
+            None,
+            None,
+        )
+    best, worst = (high, low) if high < target else (low, high)
+
+    def metrics(x: Decimal) -> tuple[Decimal, Decimal | None]:
+        b = Decimal(100) * (x - target) / target
+        s = None if sd is None or sd == 0 else (x - target) / sd
+        return b, s
+
+    b_best, s_best = metrics(best)
+    b_worst, s_worst = metrics(worst)
+    o_best, why_best = rule.evaluate(b_best, s_best, traceability, group_n)
+    o_worst, _ = rule.evaluate(b_worst, s_worst, traceability, group_n)
+    if o_best is o_worst:
+        return (
+            o_best,
+            f"resultado censurado ({literal}); em todo o intervalo: {why_best}",
+            (b_best),
+            s_best,
+        )
+    return (
+        Outcome.NOT_ASSESSABLE,
+        f"resultado censurado ({literal}): a conclusão depende do valor real "
+        f"({o_best.value} no melhor caso, {o_worst.value} no pior)",
+        b_best,
+        s_best,
+    )
