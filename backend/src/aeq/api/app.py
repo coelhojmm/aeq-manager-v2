@@ -162,6 +162,22 @@ def core_catalog_history(code: str, conn: Conn, _: Reader) -> list[Any]:
     )
 
 
+@app.get("/api/equipamentos")
+def equipment_list(conn: Conn, _: Reader, ativos: bool = True) -> list[Any]:
+    """Equipamentos do CORE com o plano de acompanhamento em vigor."""
+    return _rows(
+        conn,
+        "SELECT i.internal_number, i.designation, i.location_note, i.lcin_code, i.brand, "
+        "i.model, i.asset_number, i.serial_number, i.aeq_relevant, i.active, i.updated_at, "
+        "coalesce(json_agg(json_build_object('activity', p.activity, 'frequency', "
+        "p.frequency, 'times', p.times, 'executor', p.executor, 'text', p.source_text) "
+        "ORDER BY p.activity, p.frequency) FILTER (WHERE p.id IS NOT NULL), '[]') AS plan "
+        "FROM instrument i LEFT JOIN v_instrument_plan_current p ON p.instrument_id = i.id "
+        + ("WHERE i.active " if ativos else "")
+        + "GROUP BY i.id ORDER BY i.internal_number",
+    )
+
+
 @app.get("/api/catalogo/cargas")
 def catalog_loads(conn: Conn, _: Reader) -> list[Any]:
     return _rows(

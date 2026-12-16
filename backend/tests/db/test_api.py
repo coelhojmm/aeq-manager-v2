@@ -206,3 +206,11 @@ def test_catalogo_core_leitura(client: TestClient, conn: psycopg.Connection[Any]
     assert r.status_code == 200
     assert [a["edeia_code"] for a in r.json()] == ["128H"]
     assert client.get("/api/catalogo/cargas", headers=H).json()[0]["file_name"] == "x.xlsx"
+
+
+def test_equipamentos_leitura(client: TestClient, conn: psycopg.Connection[Any]) -> None:
+    conn.execute("INSERT INTO instrument (internal_number, model) VALUES ('CRL-999', 'c702')")
+    r = client.get("/api/equipamentos", headers=H)
+    assert r.status_code == 200
+    eq = next(e for e in r.json() if e["internal_number"] == "CRL-999")
+    assert eq["plan"] == []

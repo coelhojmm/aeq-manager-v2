@@ -1,0 +1,37 @@
+# Equipamentos do CORE
+
+Fonte: "Plano de Acompanhamento" de equipamentos (Excel), livro `PLANO_ACOMPANHAMENTO-EQUIP.`
+(os outros livros do ficheiro são ignorados). Pedido de 16/12/2026.
+
+```bash
+uv run python -m aeq.cli equipamentos PLANO.xls --actor "J. Coelho"            # simula
+uv run python -m aeq.cli equipamentos PLANO.xls --actor "J. Coelho" --aplicar  # grava
+```
+
+## Interpretação do ficheiro
+
+- `Nr. LAB` normalizado: `CRL - 101` → `CRL-101` (chave do equipamento).
+- `Designação`: o código `[LCIN-…]` vai para `lcin_code`; o texto depois de `|` (ex.: `HEM`,
+  `COBAS 8000-1`) vai para `location_note`.
+- Número de série guardado sempre como texto. Se no Excel estiver como número com mais de 15
+  algarismos, já perdeu algarismos: fica vazio e é dado aviso. Números de série guardados como
+  número também perdem zeros à esquerda (não detectável).
+- Plano (manutenção e calibração/verificação), segundo a legenda do ficheiro:
+  - colunas D/S/M/A = diária/semanal/mensal/anual; `L`, `Lsr`, `Lr`, `E`; `2x(L)` = 2 vezes
+    no período;
+  - "Outros": `Nx Ano (X)` = N vezes por ano; `Qdo necessário (X)`; `Contrato Ext (X)`; `NA`
+    = não aplicável (ignorado);
+  - L = laboratório com registo no equipamento; Lsr = laboratório sem registo; Lr =
+    laboratório com registo em modelo próprio; E = entidade externa.
+  - Uma periodicidade que não encaixe nestes padrões recusa o ficheiro inteiro.
+
+## Regras
+
+Igual ao catálogo de análises: simulação antes de gravar, registo de cada carga (ficheiro,
+SHA-256, quem), histórico imutável por campo, nada se apaga (equipamento ausente fica inactivo).
+O plano é versionado por carga; vale o da carga mais recente (`v_instrument_plan_current`).
+
+`aeq_relevant` (equipamento usado em AEQ) não vem do ficheiro; será marcado na ligação
+analito × equipamento.
+
+API: `GET /api/equipamentos?ativos=`.
