@@ -77,7 +77,7 @@ Actualizado: 2026-12-15
   de ensaios ainda não importados ("por importar"). CLI `data-tratamento` e `datas-tratamento`
   (carga CSV, config/datas_tratamento/2025.csv), GET/POST /api/datas-tratamento. services/report.py: grão (mês de tratamento, programa, ano de referência);
   fora do denominador educativos, não submetidas, excluídas por ocorrência, por avaliar e
-  (política, omissão 'fora') não avaliáveis; fora do critério repartido pela causa do caso;
+  não avaliáveis (decisão de 16/12: fora, contados à parte; a política 'dentro' fica só para análise); fora do critério repartido pela causa do caso;
   só a analítica é falha do método; falhas administrativas sem resultado à parte.
   GET /api/relatorio e /api/relatorio.xlsx. Vista "Relatório mensal" + datas de tratamento.
 - Total: 160 testes backend + 14 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
