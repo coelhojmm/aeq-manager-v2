@@ -58,4 +58,22 @@ O plano é versionado por carga; vale o da carga mais recente (`v_instrument_pla
 `aeq_relevant` (equipamento usado em AEQ) não vem do ficheiro; será marcado na ligação
 analito × equipamento.
 
-API: `GET /api/equipamentos?ativos=`.
+## Gestão na aplicação (página "Equipamentos")
+
+Depois da carga inicial, a página passa a ser a fonte de verdade; recargas do CSV mostram as
+diferenças antes de aplicar.
+
+- Leitura: todos os perfis. Escrita: só `admin`, sempre com **motivo** (≥ 5 caracteres),
+  registado em `instrument_history` com autor e data.
+- "Apagar" não existe como eliminação física:
+  - **Fim de serviço** (data) — equipamento substituído ou abatido; mantém o histórico de AEQ;
+  - **Desactivar / reactivar** — registo fora de uso sem data de fim conhecida;
+  - **Eliminar** — só para registos criados por engano **sem resultados de AEQ ligados**;
+    é lógica (`deleted_at/by/reason`), o registo continua na base de dados e no histórico.
+- Correcções de Nr. LAB confirmadas pelo responsável ficam em
+  `config/equipamentos/correcoes_numero.csv` (ex.: CSV 306 / 18U0-04 → CRL-307) e são
+  aplicadas em cada carga do CSV, com aviso.
+
+API: `GET /api/equipamentos?estado=em_servico|fora_de_servico|todos`, `GET /api/equipamentos/{id}`,
+`POST /api/equipamentos`, `PATCH /api/equipamentos/{id}`, `POST …/{id}/fim-servico`,
+`POST …/{id}/estado`, `POST …/{id}/eliminar`.

@@ -90,7 +90,13 @@ Actualizado: 2026-12-15
   imutável e plano de acompanhamento versionado. Duas fontes: CSV da aplicação de equipamentos
   (identidade + datas de serviço; Nr. LAB reutiliza-se, chave = número + n.º de série) e Plano
   (manutenção/LCIN/OBS). CLI `equipamentos-csv` e `equipamentos`. Ver docs/EQUIPAMENTOS.md.
-- Total: 160 testes backend + 14 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Valores censurados e metadados do alvo (branch feat/metadados-alvo): "<x"/">x" avaliados nos
+  dois extremos do intervalo possível; atribuição/incerteza/rastreabilidade do alvo guardadas
+  (ISO 13528: u < 0,3·σpt = negligenciável). Ver docs/CRITERIOS_DEPARTAMENTO.md.
+- Página Equipamentos (branch feat/pagina-equipamentos): migração 0009, gestão só admin com
+  motivo e histórico; fim de serviço/desactivar; eliminação lógica só sem resultados ligados;
+  correcções de Nr. LAB confirmadas em config/equipamentos/. Ver docs/EQUIPAMENTOS.md.
+- Total: 201 testes backend + 19 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
@@ -100,7 +106,6 @@ Actualizado: 2026-12-15
 - 2026-12-14 — Frontend em React + TypeScript (escolha de José Coelho).
 
 ## Por decidir (bloqueiam partes específicas)
-- Denominador mensal: incluir resultados não avaliados pelo organizador?
 - Taxa de não submissão: fórmula proposta = não submetidas / (tratadas + não submetidas).
 - Subcategorias de nível 2 da taxonomia de falhas (proposta em `taxonomy.py`).
 
