@@ -314,6 +314,45 @@ def cmd_equipamentos_csv(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_catalogo_aeq(args: argparse.Namespace) -> int:
+    """Carrega o catálogo AEQ (organizadores, programas, inscrições) da tabela consolidada.
+
+    Sem --aplicar, só mostra as diferenças e os avisos (nada é gravado).
+    """
+    from aeq.services.core_catalog import CatalogError, file_sha256
+    from aeq.services.eqa_catalog import apply_eqa_load, eqa_summary, plan_eqa_load, read_eqa_table
+
+    path = Path(args.ficheiro)
+    try:
+        items, providers, warnings = read_eqa_table(path)
+    except CatalogError as exc:
+        print(f"Tabela recusada: {exc}")
+        return 1
+    with psycopg.connect(_db_url()) as conn:
+        try:
+            plan = plan_eqa_load(conn, items, providers, warnings)
+        except CatalogError as exc:
+            print(f"Tabela recusada: {exc}")
+            return 1
+        print("\n".join(eqa_summary(plan, limit=args.mostrar)))
+        if not args.aplicar:
+            print("Simulação: nada gravado. Repita com --aplicar para carregar.")
+            return 0
+        if plan.empty:
+            print("Sem diferenças: nada a carregar.")
+            return 0
+        load_id = apply_eqa_load(
+            conn,
+            plan,
+            file_name=path.name,
+            sha256=file_sha256(path),
+            actor=args.actor,
+            note=args.nota,
+        )
+        print(f"Carga {load_id} aplicada.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -366,8 +405,17 @@ def main(argv: list[str] | None = None) -> int:
     ec.add_argument("--actor", required=True)
     ec.add_argument("--nota")
     ec.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
+    ca = sub.add_parser(
+        "catalogo-aeq", help="Carregar o catálogo AEQ (organizadores, programas, inscrições)"
+    )
+    ca.add_argument("ficheiro", help="Tabela consolidada .xlsx (folha Ensaios)")
+    ca.add_argument("--aplicar", action="store_true", help="Gravar (sem isto: só simula)")
+    ca.add_argument("--actor", required=True)
+    ca.add_argument("--nota")
+    ca.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
     args = parser.parse_args(argv)
     commands = {
+        "catalogo-aeq": cmd_catalogo_aeq,
         "datas-tratamento": cmd_datas_tratamento_csv,
         "catalogo-core": cmd_catalogo_core,
         "equipamentos": cmd_equipamentos,

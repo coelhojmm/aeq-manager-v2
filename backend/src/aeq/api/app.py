@@ -30,7 +30,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
-from aeq.services import auth, equipment_admin, records, report
+from aeq.services import auth, eqa_catalog_admin, equipment_admin, records, report
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -46,6 +46,11 @@ async def _record_error(_: Request, exc: records.RecordError) -> JSONResponse:
 
 @app.exception_handler(equipment_admin.EquipmentError)
 async def _equipment_error(_: Request, exc: equipment_admin.EquipmentError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(eqa_catalog_admin.SchemeError)
+async def _scheme_error(_: Request, exc: eqa_catalog_admin.SchemeError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
@@ -121,12 +126,16 @@ def whoami(user: Reader) -> dict[str, str]:
 
 @app.get("/api/programas")
 def schemes(conn: Conn, _: Reader) -> list[Any]:
+    """Programas com resultados importados (selector do cabeçalho).
+
+    O catálogo completo (incluindo programas sem resultados) está em /api/catalogo/programas.
+    """
     return _rows(
         conn,
         "SELECT s.id, s.code, s.name, p.code AS provider, "
         "count(DISTINCT rk.round_label) AS rounds, count(rk.id) AS results "
         "FROM scheme s JOIN provider p ON p.id = s.provider_id "
-        "LEFT JOIN result_key rk ON rk.scheme_id = s.id "
+        "JOIN result_key rk ON rk.scheme_id = s.id "
         "GROUP BY s.id, p.code ORDER BY s.code",
     )
 
@@ -315,6 +324,182 @@ def post_delete(conn: Conn, admin: Admin, iid: int, body: ReasonIn) -> dict[str,
     """Eliminação lógica — só registos criados por engano e sem resultados ligados."""
     equipment_admin.delete_instrument(conn, iid, actor=admin.username, reason=body.reason)
     return {"id": iid}
+
+
+# -------------------------------------------------------------------------------------------
+# Catálogo AEQ (página «Programas AEQ») -------------------------------------------------------
+_SCHEME_COLS = (
+    "s.id, s.code, s.org_code, s.org_code_by_lab, s.distributor_code, s.name, s.name_pt, "
+    "s.name_short, s.language, s.group_name, s.area, s.rounds_per_year, s.rounds_text, "
+    "s.accreditation, s.results_per_set, s.eqa3, s.poct, s.responsible, s.legend_mark, "
+    "s.active, s.source, s.centre_inferred, "
+    "p.id AS provider_id, p.code AS provider, p.name AS provider_name, "
+    "d.code AS distributor, d.name AS distributor_name, "
+    "c.name AS centre, c.role AS centre_role"
+)
+_SCHEME_FROM = (
+    "FROM scheme s JOIN provider p ON p.id = s.provider_id "
+    "LEFT JOIN provider d ON d.id = s.distributor_id "
+    "LEFT JOIN eqa_centre c ON c.id = s.centre_id "
+)
+
+
+@app.get("/api/catalogo/organizadores")
+def eqa_providers(conn: Conn, _: Reader) -> list[Any]:
+    """Organizadores com o número de programas (activos) e de distribuídos."""
+    return _rows(
+        conn,
+        "SELECT p.id, p.code, p.name, p.country, p.website, p.active, "
+        "(SELECT count(*) FROM scheme s WHERE s.provider_id = p.id AND s.active) AS schemes, "
+        "(SELECT count(*) FROM scheme s WHERE s.distributor_id = p.id AND s.active) "
+        "AS distributed FROM provider p ORDER BY p.name",
+    )
+
+
+@app.get("/api/catalogo/programas")
+def eqa_schemes(conn: Conn, _: Reader) -> list[Any]:
+    """Todos os programas do catálogo, com inscrições por ano e resultados importados."""
+    return _rows(
+        conn,
+        f"SELECT {_SCHEME_COLS}, "
+        "coalesce((SELECT json_agg(json_build_object('year', e.year, 'status', e.status, "
+        "'rounds_planned', e.rounds_planned) ORDER BY e.year) FROM scheme_enrolment e "
+        "WHERE e.scheme_id = s.id), '[]') AS enrolments, "
+        "(SELECT count(DISTINCT rk.round_label) FROM result_key rk WHERE rk.scheme_id = s.id) "
+        "AS rounds_imported, "
+        "(SELECT count(*) FROM result_key rk WHERE rk.scheme_id = s.id) AS results "
+        f"{_SCHEME_FROM} ORDER BY p.name, s.code NULLS LAST, s.org_code",
+    )
+
+
+@app.get("/api/catalogo/programas/{sid}")
+def eqa_scheme_detail(conn: Conn, _: Reader, sid: int) -> dict[str, Any]:
+    """Programa + inscrições + analitos mapeados + rondas importadas + histórico."""
+    row: dict[str, Any] = _one(
+        conn,
+        f"SELECT {_SCHEME_COLS}, s.samples_text, s.parameters_text, s.examinations_en, "
+        "s.accreditation_text, s.notes, s.website, s.source_text, s.centre_note, "
+        "s.created_at, s.updated_at, p.country AS provider_country "
+        f"{_SCHEME_FROM} WHERE s.id = %s",
+        (sid,),
+        "Programa",
+    )
+    row["inscricoes"] = _rows(
+        conn,
+        "SELECT year, status, rounds_planned, notes, updated_at FROM scheme_enrolment "
+        "WHERE scheme_id = %s ORDER BY year DESC",
+        (sid,),
+    )
+    row["analitos"] = _rows(
+        conn,
+        "SELECT m.provider_name, m.analyte_code, a.name AS analyte_name, "
+        "(SELECT count(*) FROM result_key rk WHERE rk.scheme_id = m.scheme_id "
+        " AND rk.analyte_code = m.analyte_code) AS results "
+        "FROM analyte_mapping m JOIN analyte a ON a.code = m.analyte_code "
+        "WHERE m.scheme_id = %s ORDER BY a.name",
+        (sid,),
+    )
+    row["rondas"] = _rows(
+        conn,
+        "SELECT rk.round_label, count(*) AS results FROM result_key rk "
+        "WHERE rk.scheme_id = %s GROUP BY 1 ORDER BY 1",
+        (sid,),
+    )
+    row["historico"] = _rows(
+        conn,
+        "SELECT h.field, h.old_value, h.new_value, h.changed_at, "
+        "coalesce(h.changed_by, l.loaded_by) AS changed_by, h.reason, l.file_name "
+        "FROM scheme_history h LEFT JOIN catalog_load l ON l.id = h.load_id "
+        "WHERE h.scheme_id = %s ORDER BY h.id DESC",
+        (sid,),
+    )
+    return row
+
+
+class SchemeIn(BaseModel):
+    """Campos do programa (só os enviados são alterados) + motivo obrigatório."""
+
+    reason: str
+    provider_id: int | None = None  # só na criação
+    code: str | None = None
+    org_code: str | None = None
+    org_code_by_lab: bool | None = None
+    distributor_code: str | None = None
+    name: str | None = None
+    name_pt: str | None = None
+    name_short: str | None = None
+    language: str | None = None
+    group_name: str | None = None
+    area: str | None = None
+    rounds_per_year: int | None = None
+    rounds_text: str | None = None
+    samples_text: str | None = None
+    parameters_text: str | None = None
+    examinations_en: str | None = None
+    accreditation: str | None = None
+    accreditation_text: str | None = None
+    results_per_set: int | None = None
+    eqa3: bool | None = None
+    poct: bool | None = None
+    notes: str | None = None
+    responsible: str | None = None
+    website: str | None = None
+    legend_mark: str | None = None
+    centre_note: str | None = None
+
+
+class EnrolmentIn(BaseModel):
+    status: str
+    rounds_planned: int | None = None
+    notes: str | None = None
+    reason: str
+
+
+def _scheme_fields(body: SchemeIn) -> dict[str, Any]:
+    return body.model_dump(exclude_unset=True, exclude={"reason", "provider_id"})
+
+
+@app.post("/api/catalogo/programas", status_code=201)
+def post_eqa_scheme(conn: Conn, admin: Admin, body: SchemeIn) -> dict[str, int]:
+    if body.provider_id is None:
+        raise HTTPException(422, "Indique o organizador")
+    sid = eqa_catalog_admin.create_scheme(
+        conn, body.provider_id, _scheme_fields(body), actor=admin.username, reason=body.reason
+    )
+    return {"id": sid}
+
+
+@app.patch("/api/catalogo/programas/{sid}")
+def patch_eqa_scheme(conn: Conn, admin: Admin, sid: int, body: SchemeIn) -> dict[str, Any]:
+    if body.provider_id is not None:
+        raise HTTPException(422, "O organizador de um programa não se altera")
+    fields = eqa_catalog_admin.update_scheme(
+        conn, sid, _scheme_fields(body), actor=admin.username, reason=body.reason
+    )
+    return {"id": sid, "alterados": fields}
+
+
+@app.post("/api/catalogo/programas/{sid}/estado")
+def post_eqa_scheme_active(conn: Conn, admin: Admin, sid: int, body: ActiveIn) -> dict[str, int]:
+    eqa_catalog_admin.set_active(conn, sid, body.active, actor=admin.username, reason=body.reason)
+    return {"id": sid}
+
+
+@app.put("/api/catalogo/programas/{sid}/inscricoes/{year}")
+def put_eqa_enrolment(
+    conn: Conn, admin: Admin, sid: int, year: int, body: EnrolmentIn
+) -> dict[str, int]:
+    eqa_catalog_admin.set_enrolment(
+        conn,
+        sid,
+        year,
+        body.status,
+        body.rounds_planned,
+        body.notes,
+        actor=admin.username,
+        reason=body.reason,
+    )
+    return {"id": sid, "ano": year}
 
 
 @app.get("/api/catalogo/cargas")

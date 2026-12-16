@@ -7,10 +7,11 @@ import { Analyte } from './views/Analyte'
 import { Equipment } from './views/Equipment'
 import { Monthly } from './views/Monthly'
 import { Overview } from './views/Overview'
+import { Programs } from './views/Programs'
 import { Records } from './views/Records'
 import { Results } from './views/Results'
 
-type View = 'overview' | 'results' | 'analyte' | 'records' | 'monthly' | 'equipment'
+type View = 'overview' | 'results' | 'analyte' | 'records' | 'monthly' | 'equipment' | 'programs'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'results', label: 'Resultados' },
@@ -18,6 +19,7 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'records', label: 'Registos e acções' },
   { id: 'monthly', label: 'Relatório mensal' },
   { id: 'equipment', label: 'Equipamentos' },
+  { id: 'programs', label: 'Programas AEQ' },
 ]
 const ROLE_LABEL = { leitura: 'leitura', tecnico: 'técnico', admin: 'administrador' }
 
@@ -106,6 +108,7 @@ export default function App() {
       {view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} />}
       {view === 'monthly' && <Monthly me={me} />}
       {view === 'equipment' && <Equipment me={me} />}
+      {view === 'programs' && <Programs me={me} />}
       {view === 'records' && <Records me={me} scheme={scheme} rows={rows} onChanged={changed} />}
     </div>
   )

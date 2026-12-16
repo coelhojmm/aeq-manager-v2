@@ -182,3 +182,44 @@ export const equipment = {
   setActive: (id: number, active: boolean, reason: string) => call<{ id: number }>('POST', `/api/equipamentos/${id}/estado`, { active, reason }),
   remove: (id: number, reason: string) => call<{ id: number }>('POST', `/api/equipamentos/${id}/eliminar`, { reason }),
 }
+
+// ---- Catálogo AEQ (página «Programas AEQ») ---------------------------------------------------
+export type EnrolmentStatus = 'inscrito' | 'a_confirmar' | 'nao_inscrito'
+export interface Enrolment { year: number; status: EnrolmentStatus; rounds_planned: number | null; notes?: string | null; updated_at?: string }
+export interface EqaProvider { id: number; code: string; name: string; country: string | null; website: string | null; active: boolean; schemes: number; distributed: number }
+export interface EqaScheme {
+  id: number; code: string | null; org_code: string | null; org_code_by_lab: boolean; distributor_code: string | null
+  name: string; name_pt: string | null; name_short: string | null; language: string | null; group_name: string | null
+  area: string | null; rounds_per_year: number | null; rounds_text: string | null
+  accreditation: 'sim' | 'parcial' | 'nao' | null; results_per_set: number | null; eqa3: boolean | null; poct: boolean | null
+  responsible: string | null; legend_mark: string | null; active: boolean; source: 'importacao' | 'carga' | 'manual'
+  centre_inferred: boolean; provider_id: number; provider: string; provider_name: string
+  distributor: string | null; distributor_name: string | null; centre: string | null; centre_role: 'gestor' | 'colaborador' | null
+  enrolments?: Enrolment[]; rounds_imported?: number; results?: number
+}
+export interface EqaSchemeDetail extends EqaScheme {
+  samples_text: string | null; parameters_text: string | null; examinations_en: string | null; accreditation_text: string | null
+  notes: string | null; website: string | null; source_text: string | null; centre_note: string | null
+  created_at: string; updated_at: string; provider_country: string | null
+  inscricoes: Enrolment[]
+  analitos: { provider_name: string; analyte_code: number; analyte_name: string; results: number }[]
+  rondas: { round_label: string; results: number }[]
+  historico: { field: string; old_value: string | null; new_value: string | null; changed_at: string; changed_by: string | null; reason: string | null; file_name: string | null }[]
+}
+export type SchemeFields = Partial<Pick<EqaSchemeDetail,
+  'code' | 'org_code' | 'org_code_by_lab' | 'distributor_code' | 'name' | 'name_pt' | 'name_short' | 'group_name' | 'area'
+  | 'rounds_per_year' | 'accreditation' | 'results_per_set' | 'eqa3' | 'poct' | 'responsible' | 'legend_mark' | 'notes' | 'website'>>
+
+export const catalog = {
+  providers: () => call<EqaProvider[]>('GET', '/api/catalogo/organizadores'),
+  schemes: () => call<EqaScheme[]>('GET', '/api/catalogo/programas'),
+  scheme: (id: number) => call<EqaSchemeDetail>('GET', `/api/catalogo/programas/${id}`),
+  create: (provider_id: number, fields: SchemeFields, reason: string) =>
+    call<{ id: number }>('POST', '/api/catalogo/programas', { provider_id, ...fields, reason }),
+  update: (id: number, fields: SchemeFields, reason: string) =>
+    call<{ id: number }>('PATCH', `/api/catalogo/programas/${id}`, { ...fields, reason }),
+  setActive: (id: number, active: boolean, reason: string) =>
+    call<{ id: number }>('POST', `/api/catalogo/programas/${id}/estado`, { active, reason }),
+  enrol: (id: number, year: number, status: EnrolmentStatus, rounds_planned: number | null, notes: string | null, reason: string) =>
+    call<{ id: number }>('PUT', `/api/catalogo/programas/${id}/inscricoes/${year}`, { status, rounds_planned, notes, reason }),
+}
