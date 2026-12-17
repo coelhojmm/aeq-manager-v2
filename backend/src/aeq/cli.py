@@ -234,6 +234,86 @@ def cmd_catalogo_core(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_equipamentos(args: argparse.Namespace) -> int:
+    """Carrega o Plano de Acompanhamento de equipamentos (Excel .xls/.xlsx).
+
+    Sem --aplicar, só mostra as diferenças e os avisos de qualidade (nada é gravado).
+    """
+    from aeq.services.core_catalog import CatalogError, file_sha256
+    from aeq.services.equipment import (
+        apply_equipment_load,
+        equipment_summary,
+        plan_equipment_load,
+        read_equipment_plan,
+    )
+
+    path = Path(args.ficheiro)
+    try:
+        listing = read_equipment_plan(path)
+    except CatalogError as exc:
+        print(f"Listagem recusada: {exc}")
+        return 1
+    with psycopg.connect(_db_url()) as conn:
+        plan = plan_equipment_load(conn, listing)
+        print("\n".join(equipment_summary(plan, limit=args.mostrar)))
+        if not args.aplicar:
+            print("Simulação: nada gravado. Repita com --aplicar para carregar.")
+            return 0
+        if plan.empty:
+            print("Sem diferenças: nada a carregar.")
+            return 0
+        load_id = apply_equipment_load(
+            conn,
+            plan,
+            file_name=path.name,
+            sha256=file_sha256(path),
+            actor=args.actor,
+            note=args.nota,
+        )
+        print(f"Carga {load_id} aplicada.")
+    return 0
+
+
+def cmd_equipamentos_csv(args: argparse.Namespace) -> int:
+    """Carrega a exportação CSV da aplicação de gestão de equipamentos (identidade e datas).
+
+    Sem --aplicar, só mostra as diferenças e os avisos (nada é gravado).
+    """
+    from aeq.services.core_catalog import CatalogError, file_sha256
+    from aeq.services.equipment_registry import (
+        apply_registry_load,
+        plan_registry_load,
+        read_registry_csv,
+        registry_summary,
+    )
+
+    path = Path(args.ficheiro)
+    try:
+        items, warnings = read_registry_csv(path)
+    except CatalogError as exc:
+        print(f"CSV recusado: {exc}")
+        return 1
+    with psycopg.connect(_db_url()) as conn:
+        plan = plan_registry_load(conn, items, warnings)
+        print("\n".join(registry_summary(plan, limit=args.mostrar)))
+        if not args.aplicar:
+            print("Simulação: nada gravado. Repita com --aplicar para carregar.")
+            return 0
+        if plan.empty:
+            print("Sem diferenças: nada a carregar.")
+            return 0
+        load_id = apply_registry_load(
+            conn,
+            plan,
+            file_name=path.name,
+            sha256=file_sha256(path),
+            actor=args.actor,
+            note=args.nota,
+        )
+        print(f"Carga {load_id} aplicada.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -272,10 +352,26 @@ def main(argv: list[str] | None = None) -> int:
     cc.add_argument("--actor", required=True)
     cc.add_argument("--nota")
     cc.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
+    eq = sub.add_parser("equipamentos", help="Carregar o Plano de Acompanhamento de equipamentos")
+    eq.add_argument("ficheiro", help="Excel (.xls/.xlsx) com o livro PLANO_ACOMPANHAMENTO-EQUIP.")
+    eq.add_argument("--aplicar", action="store_true", help="Gravar (sem isto: só simula)")
+    eq.add_argument("--actor", required=True)
+    eq.add_argument("--nota")
+    eq.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
+    ec = sub.add_parser(
+        "equipamentos-csv", help="Carregar equipamentos da aplicação de gestão (CSV)"
+    )
+    ec.add_argument("ficheiro")
+    ec.add_argument("--aplicar", action="store_true", help="Gravar (sem isto: só simula)")
+    ec.add_argument("--actor", required=True)
+    ec.add_argument("--nota")
+    ec.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
     args = parser.parse_args(argv)
     commands = {
         "datas-tratamento": cmd_datas_tratamento_csv,
         "catalogo-core": cmd_catalogo_core,
+        "equipamentos": cmd_equipamentos,
+        "equipamentos-csv": cmd_equipamentos_csv,
         "data-tratamento": cmd_data_tratamento,
         "importar": cmd_importar,
         "avaliar": cmd_avaliar,

@@ -85,6 +85,11 @@ Actualizado: 2026-12-15
   criado/actualizado), catalog_load (ficheiro, SHA-256, quem, contagens) e
   core_analysis_history (imutável). CLI `catalogo-core` (simula; --aplicar grava), API de
   leitura /api/catalogo/*. Ver docs/CATALOGO_CORE.md.
+- Equipamentos (branch feat/equipamentos, sobre o catálogo): migração 0007 alarga `instrument`
+  (designação, LCIN, marca, imobilizado, série em texto, relevante para AEQ, datas), histórico
+  imutável e plano de acompanhamento versionado. Duas fontes: CSV da aplicação de equipamentos
+  (identidade + datas de serviço; Nr. LAB reutiliza-se, chave = número + n.º de série) e Plano
+  (manutenção/LCIN/OBS). CLI `equipamentos-csv` e `equipamentos`. Ver docs/EQUIPAMENTOS.md.
 - Total: 160 testes backend + 14 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas

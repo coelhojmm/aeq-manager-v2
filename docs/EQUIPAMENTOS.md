@@ -1,0 +1,61 @@
+# Equipamentos do CORE
+
+## Duas fontes (decisão de 16/12/2026)
+
+| Fonte | Comando | O que gere |
+|---|---|---|
+| Aplicação de gestão de equipamentos (CSV) | `equipamentos-csv` | identidade (número + n.º de série), área, fornecedor, modelo, linha, datas de início/fim de serviço, obsoleto |
+| Plano de Acompanhamento (Excel) | `equipamentos` | LCIN, localização, imobilizado, OBS, plano de manutenção/calibração; cria só os equipamentos de apoio que não estão no CSV |
+
+Carregar primeiro o CSV e depois o Plano. Ambos simulam e só gravam com `--aplicar`.
+
+- O Nr. LAB é uma **posição** e reutiliza-se quando um equipamento é substituído (CRL-302:
+  e602 16L8-13 de 2017-01-01 a 2024-04-08; e801 18U0-03 desde 2024-03-20). A chave é
+  (Nr. LAB, n.º de série normalizado: maiúsculas, só letras/algarismos, sem zeros à esquerda;
+  "O" e "0" não se confundem).
+- Datas sobrepostas no mesmo número são aceites com aviso (uso em paralelo: estudo e
+  esgotamento de reagentes — confirmado para o CRL-302). Um resultado de AEQ nesse intervalo é
+  atribuído manualmente. `instruments_in_service(número, data)` devolve o(s) equipamento(s)
+  em serviço numa data.
+- N.º de série diferente entre o Plano e o CSV: vale o do CSV; o Plano dá aviso.
+- Linhas "Manual" (Numero 999, NS "default") do CSV são ignoradas.
+
+Fonte: "Plano de Acompanhamento" de equipamentos (Excel), livro `PLANO_ACOMPANHAMENTO-EQUIP.`
+(os outros livros do ficheiro são ignorados). Pedido de 16/12/2026.
+
+```bash
+uv run python -m aeq.cli equipamentos PLANO.xls --actor "J. Coelho"            # simula
+uv run python -m aeq.cli equipamentos PLANO.xls --actor "J. Coelho" --aplicar  # grava
+```
+
+## Interpretação do ficheiro
+
+- `Nr. LAB` normalizado: `CRL - 101` → `CRL-101` (chave do equipamento).
+- `Designação`: o código `[LCIN-…]` vai para `lcin_code`; o texto depois de `|` (ex.: `HEM`,
+  `COBAS 8000-1`) vai para `location_note`.
+- Coluna opcional `OBS` lida se existir. Imobilizado que não seja número (ex.: `Microbiologia`,
+  equipamento emprestado) passa para OBS (regra de 16/12).
+- `[LCIN-…]` = instrução técnica do Laboratório Central; guardado em campo próprio.
+- Número de série guardado sempre como texto. Se no Excel estiver como número com mais de 15
+  algarismos, pode ter perdido algarismos: é guardado como está, com aviso para confirmar
+  (o CRL-062 termina mesmo em zeros, confirmado a 16/12). Números de série guardados como
+  número também perdem zeros à esquerda (não detectável).
+- Plano (manutenção e calibração/verificação), segundo a legenda do ficheiro:
+  - colunas D/S/M/A = diária/semanal/mensal/anual; `L`, `Lsr`, `Lr`, `E`; `2x(L)` = 2 vezes
+    no período;
+  - "Outros": `Nx Ano (X)` = N vezes por ano; `Qdo necessário (X)`; `Contrato Ext (X)`; `NA`
+    = não aplicável (ignorado);
+  - L = laboratório com registo no equipamento; Lsr = laboratório sem registo; Lr =
+    laboratório com registo em modelo próprio; E = entidade externa.
+  - Uma periodicidade que não encaixe nestes padrões recusa o ficheiro inteiro.
+
+## Regras
+
+Igual ao catálogo de análises: simulação antes de gravar, registo de cada carga (ficheiro,
+SHA-256, quem), histórico imutável por campo, nada se apaga (equipamento ausente fica inactivo).
+O plano é versionado por carga; vale o da carga mais recente (`v_instrument_plan_current`).
+
+`aeq_relevant` (equipamento usado em AEQ) não vem do ficheiro; será marcado na ligação
+analito × equipamento.
+
+API: `GET /api/equipamentos?ativos=`.
