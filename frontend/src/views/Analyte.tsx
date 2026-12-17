@@ -4,8 +4,10 @@ import { useMemo, useState } from 'react'
 import type { Me, ResultRow } from '../api'
 import { EtaTriangle } from '../charts/EtaTriangle'
 import { etaOf } from '../charts/geometry'
+import { INSTRUMENT_COLORS, instrumentsOf } from '../charts/instruments'
 import { Trend, type TrendPoint } from '../charts/Trend'
 import { dec, OUTCOME, roundDec, sortRounds, shownValue } from '../format'
+import { InstrumentComparison } from './InstrumentComparison'
 import { ResultPanel } from './ResultPanel'
 
 interface Props { rows: ResultRow[]; analyte: number | null; onAnalyte: (code: number) => void; me: Me; onChanged: () => void }
@@ -18,20 +20,29 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
   }, [rows])
   const code = analyte ?? analytes[0]?.[0] ?? null
   const [selected, setSelected] = useState<number | null>(null)
-  const ar = useMemo(() => {
+  // Filtro de equipamento (null = todos). Só aparece quando o analito tem vários equipamentos.
+  const [inst, setInst] = useState<string | null>(null)
+  const all = useMemo(() => {
     const rounds = sortRounds(rows.map(r => r.round_label))
     return rows.filter(r => r.analyte_code === code)
-      .sort((a, b) => rounds.indexOf(a.round_label) - rounds.indexOf(b.round_label) || a.sample_label.localeCompare(b.sample_label))
+      .sort((a, b) => rounds.indexOf(a.round_label) - rounds.indexOf(b.round_label) || a.sample_label.localeCompare(b.sample_label)
+        || (a.instrument ?? '').localeCompare(b.instrument ?? '', 'pt', { numeric: true }))
   }, [rows, code])
+  const instruments = instrumentsOf(all)
+  const multi = instruments.length > 1
+  const shownInst = inst !== null && instruments.includes(inst) ? inst : null
+  const ar = shownInst ? all.filter(r => r.instrument === shownInst) : all
   const rounds = sortRounds(ar.map(r => r.round_label))
-  const eta = etaOf(ar)
+  const eta = etaOf(all)
   const cls = (r: ResultRow) => (rounds.length <= 3 ? `r${rounds.indexOf(r.round_label) + 1}` : 'r2')
+  const instColor = (i: string | null | undefined) => (i ? INSTRUMENT_COLORS[instruments.indexOf(i) % INSTRUMENT_COLORS.length] : undefined)
   const pt = (r: ResultRow, v: string | null, origin: string | null, places: number): TrendPoint => ({
     key: String(r.result_key_id), label: `${r.round_label} ${r.sample_label}`,
     value: v === null ? null : Number(origin === 'calculado' ? roundDec(v, places) : v), cls: cls(r),
-    tip: `${r.round_label} ${r.sample_label}: BIAS ${dec(r.bias_origin === 'calculado' ? roundDec(r.bias_pct, 1) : r.bias_pct, '%')} · SDI ${dec(r.sdi_origin === 'calculado' ? roundDec(r.sdi, 2) : r.sdi)} · frente a ${r.decision_group ?? '—'}`,
+    ...(multi ? { series: r.instrument ?? '', color: instColor(r.instrument) } : {}),
+    tip: `${r.round_label} ${r.sample_label}${r.instrument ? ` · ${r.instrument}` : ''}: BIAS ${dec(r.bias_origin === 'calculado' ? roundDec(r.bias_pct, 1) : r.bias_pct, '%')} · SDI ${dec(r.sdi_origin === 'calculado' ? roundDec(r.sdi, 2) : r.sdi)} · frente a ${r.decision_group ?? '—'}`,
   })
-  const unit = ar.find(r => r.unit)?.unit ?? ''
+  const unit = all.find(r => r.unit)?.unit ?? ''
 
   if (code === null) return <div className="card muted">Sem resultados.</div>
   return (
@@ -41,6 +52,20 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
           {analytes.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
         </select>
       </label>
+      {multi && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span className="muted">Equipamento</span>
+          <div role="group" aria-label="Equipamento" style={{ display: 'flex' }}>
+            <button className={`seg ${shownInst === null ? 'on' : ''}`} onClick={() => setInst(null)}>Todos</button>
+            {instruments.map(i => (
+              <button key={i} className={`seg ${shownInst === i ? 'on' : ''}`} onClick={() => setInst(i)}>
+                <svg width="10" height="10" aria-hidden="true" style={{ marginRight: 6 }}><circle cx="5" cy="5" r="5" fill={instColor(i)} /></svg>{i}
+              </button>
+            ))}
+          </div>
+          <span className="muted">Nos gráficos, cada cor é um equipamento; a linha só une resultados do mesmo equipamento.</span>
+        </div>
+      )}
       <div className="row">
         <section className="card">
           <h2>SDI por resultado</h2>
@@ -56,6 +81,12 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
             bands={eta ? [{ from: -eta, to: eta, fill: '#e3f5e6' }] : []} limits={eta ? [eta, -eta] : []} />
         </section>
       </div>
+      {multi && (
+        <section className="card">
+          <h2>Comparação entre equipamentos</h2>
+          <InstrumentComparison rows={all} instruments={instruments} eta={eta} unit={unit} />
+        </section>
+      )}
       <div className="row">
         <section className="card">
           <h2>Gráfico triângulo do ETa</h2>
@@ -64,11 +95,12 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
         <section className="card">
           <h2>Resultados do analito</h2>
           <table className="t">
-            <thead><tr><th>Ronda</th><th>Amostra</th><th className="r">Resultado</th><th className="r">Alvo</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
+            <thead><tr><th>Ronda</th><th>Amostra</th>{instruments.length > 0 && <th>Equipamento</th>}<th className="r">Resultado</th><th className="r">Alvo</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
             <tbody>
               {ar.map(r => (
                 <tr key={r.result_key_id} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
                   <td>{r.round_label}</td><td>{r.sample_label}</td>
+                  {instruments.length > 0 && <td title={r.instrument_model ?? undefined}>{r.instrument ?? '—'}</td>}
                   <td className="r num">{shownValue(r)}</td><td className="r num">{dec(r.target_numeric)}</td>
                   <td>{r.decision_group ?? '—'}</td>
                   <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span></td>
