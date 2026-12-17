@@ -22,3 +22,24 @@ test('mostra contra quem se compara e marca BIAS/SDI calculados', () => {
   expect(within(rows[2]).getByText('Não avaliável')).toBeInTheDocument()
   expect(within(rows[0]).getByText('5,30')).toBeInTheDocument()
 })
+
+test('coluna Equipamento só quando há vários resultados por amostra', () => {
+  const { unmount } = render(<Results rows={[row()]} />)
+  expect(screen.queryByText('Equipamento')).not.toBeInTheDocument()
+  unmount()
+  render(<Results rows={[
+    row({ instrument: 'CRL-511', instrument_model: 'XR-10' }),
+    row({ result_key_id: 2, instrument: 'CRL-512', instrument_model: 'XR-10' }),
+  ]} />)
+  expect(screen.getByText('Equipamento')).toBeInTheDocument()
+  expect(screen.getByText('CRL-511')).toBeInTheDocument()
+  expect(screen.getAllByTitle('XR-10')).toHaveLength(2)
+})
+
+test('assinala «só peer» quando o analito nunca se compara com todos', () => {
+  render(<Results rows={[row({ decision_group: null,
+    comparison_flags: ['Só frente ao peer group: analito sem comparação com todos os métodos (decisão do laboratório)'],
+    comparison_reason: 'peer group com n=6 < 10 e analito sem comparação com todos os métodos: RDW' })]} />)
+  expect(screen.getByText('só peer')).toBeInTheDocument()
+  expect(screen.queryByText('sem grupo válido')).not.toBeInTheDocument()
+})

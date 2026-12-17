@@ -13,6 +13,7 @@ versão da tabela de ETa:
 from __future__ import annotations
 
 import csv
+import hashlib
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -39,10 +40,15 @@ from aeq.eta_table import EtaTable, load_eta_table
 from aeq.services.catalog import CONFIG_DIR
 from aeq.services.criteria_table import load_criteria_table
 
-ENGINE_VERSION = "criterio-departamento/3"
+ENGINE_VERSION = "criterio-departamento/4"
 # 2: resultados censurados (16/12/2026)
 # 3: analitos sem comparação com «todos» (config/comparacao/sem_comparacao_todos.csv, 17/12/2026)
+# 4: assinala «só frente ao peer group»; a versão gravada inclui o SHA da lista, para que uma
+#    alteração à lista provoque reavaliação
 
+SO_PEER_FLAG = (
+    "Só frente ao peer group: analito sem comparação com todos os métodos (decisão do laboratório)"
+)
 NO_ALL_FILE = CONFIG_DIR / "comparacao" / "sem_comparacao_todos.csv"
 
 
@@ -115,7 +121,12 @@ def evaluate_current(
 ) -> EvaluationReport:
     criteria = load_criteria_table(criteria_path)
     criteria_sha = criteria.sha256
-    no_all = load_no_all_codes() if no_all_path is None else load_no_all_codes(no_all_path)
+    no_all_file = NO_ALL_FILE if no_all_path is None else no_all_path
+    no_all = load_no_all_codes(no_all_file)
+    no_all_sha = (
+        hashlib.sha256(no_all_file.read_bytes()).hexdigest()[:12] if no_all_file.exists() else "-"
+    )
+    engine = f"{ENGINE_VERSION}+sem-todos:{no_all_sha}"
     eta: EtaTable = load_eta_table(eta_path)
     out = EvaluationReport()
     with conn.transaction():
@@ -152,7 +163,7 @@ def evaluate_current(
                 cur_id is not None
                 and cur_crit == crit_id
                 and cur_eta == eta_id
-                and cur_engine == ENGINE_VERSION
+                and cur_engine == engine
             ):
                 out.unchanged += 1
                 continue
@@ -175,6 +186,7 @@ def evaluate_current(
                     None,
                     f"peer group com n={peer.n} < 10 e analito sem comparação com todos os "
                     f"métodos: {no_all[str(code)]}",
+                    (SO_PEER_FLAG,),
                 )
             if comp.group is ComparisonGroup.ALL:
                 b, s = bias_pct(x, all_g.mean), sdi_calc(x, all_g.mean, all_g.sd)
@@ -205,6 +217,8 @@ def evaluate_current(
             else:
                 r2 = replace(rule, eta_pct=choice.eta_pct if choice else None)
                 outcome, why = r2.evaluate(b, s, TargetTraceability.CONSENSUS, group_n)
+            if SO_PEER_FLAG in comp.flags:
+                why = f"{why} [só frente ao peer group]"
             if cur_id is not None:
                 conn.execute("UPDATE decision SET is_current = false WHERE id = %s", (cur_id,))
                 out.superseded += 1
@@ -235,7 +249,7 @@ def evaluate_current(
                     s_or if s is not None else None,
                     _OUTCOME_CODE[outcome],
                     why,
-                    ENGINE_VERSION,
+                    engine,
                     actor,
                 ),
             )

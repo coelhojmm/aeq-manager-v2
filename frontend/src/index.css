@@ -18,6 +18,7 @@ body { margin:0; background:var(--bg); }
 .b.warn { background:#fff1d0; color:#7a4b00; } .b.na { background:#eceef1; color:var(--ink2); }
 .chip { display:inline-flex; font-size:11px; font-weight:500; padding:2px 7px; border-radius:4px; background:#eef5fd; color:#0f4a96; white-space:nowrap; }
 .chip.all { background:#fff1d0; color:#7a4b00; } .chip.none { background:#eceef1; color:var(--ink2); }
+.chip.peeronly { background:#eef5fd; color:#0f4a96; border:1px dashed #0f4a96; }
 .t { width:100%; border-collapse:separate; border-spacing:0; font-size:13px; }
 .t th { font-weight:600; color:var(--ink2); text-align:left; padding:10px; border-bottom:1px solid var(--line2); background:#fafbfc; font-size:12px; position:sticky; top:0; }
 .t td { padding:8px 10px; border-bottom:1px solid #eceef1; vertical-align:middle; }

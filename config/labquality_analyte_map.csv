@@ -32,3 +32,16 @@ Myoglobin,96,aprovado,Mioglobina,José Coelho (aplicação anterior: analitos_pr
 Troponin I,2643,aprovado,Troponina I - cTnI,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
 Troponin T,1953,aprovado,Troponina T - cTnT (hs),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
 CRP,20,aprovado,Proteína C Reactiva (no L13 o reagente é hs; código 20 confirmado por J. Coelho em 17/12/2026),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+B -Leuk,368,aprovado,Leucócitos,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+B -Eryt,525,aprovado,Eritrócitos,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+B -HGB,192,aprovado,Hemoglobina,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+B -HCT,232,aprovado,Hematócrito,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+E -MCV,3979,aprovado,Volume Globular Médio,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+E -MCH,100503,aprovado,HGM (componente do hemograma 503),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+E -MCHC,101503,aprovado,CHGM (componente do hemograma 503),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+B -PLT,4,aprovado,Plaquetas,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+RDW -CV,102503,aprovado,RDW-CV (componente do hemograma 503; confirmado pela tabela de ETa),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+RDW -SD,103503,aprovado,RDW-SD (componente do hemograma 503; confirmado pela tabela de ETa),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
+Patient-MCV,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17
+Patient-MCH,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17
+Patient-MCHC,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17

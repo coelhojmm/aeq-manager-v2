@@ -85,7 +85,10 @@ diferença entre fabricantes e não o desempenho do laboratório.
 `config/comparacao/sem_comparacao_todos.csv` lista os analitos (código Edeia) que nunca se
 comparam com «todos»; com peer < 10 decide só o BIAS publicado frente ao próprio método (n = 1 →
 não avaliável; BIAS > ETa → avaliação técnica). Estado: **decidido por José Coelho em
-17/12/2026** (cTnI, 2643).
+17/12/2026** (cTnI, 2643; RDW-CV 102503 e RDW-SD 103503). Estas decisões ficam assinaladas:
+flag «Só frente ao peer group…», sufixo «[só frente ao peer group]» na justificação e etiqueta
+«só peer» na tabela de resultados. A versão do motor gravada em cada decisão inclui o SHA da
+lista, por isso alterar a lista provoca reavaliação.
 
 ## Valor-alvo Labquality e tamanho do grupo
 

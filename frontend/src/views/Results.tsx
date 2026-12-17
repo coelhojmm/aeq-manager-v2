@@ -10,10 +10,15 @@ function shown(value: string | null, origin: string | null, places: number): str
 function GroupChip({ row }: { row: ResultRow }) {
   if (row.decision_group === 'peer') return <span className="chip">peer</span>
   if (row.decision_group === 'todos') return <span className="chip all">todos</span>
+  // Analitos que o laboratório decidiu nunca comparar com «todos» (cTnI, RDW): assinalado.
+  const soPeer = row.comparison_flags.find(f => f.startsWith('Só frente ao peer group'))
+  if (soPeer) return <span className="chip peeronly" title={`${soPeer}. ${row.comparison_reason}`}>só peer</span>
   return <span className="chip none">sem grupo válido</span>
 }
 
 export function Results({ rows }: { rows: ResultRow[] }) {
+  // Vários resultados por amostra (um por equipamento): a coluna só aparece quando é útil.
+  const withInstrument = rows.some(r => r.instrument)
   return (
     <section className="card">
       <h2>Resultados</h2>
@@ -26,6 +31,7 @@ export function Results({ rows }: { rows: ResultRow[] }) {
           <thead>
             <tr>
               <th>Analito</th><th>Ronda</th><th>Amostra</th>
+              {withInstrument && <th>Equipamento</th>}
               <th className="r">Resultado</th><th className="r">Alvo</th>
               <th className="r">n peer</th><th className="r">n todos</th><th className="r">CV% todos</th>
               <th>Frente a</th>
@@ -42,6 +48,9 @@ export function Results({ rows }: { rows: ResultRow[] }) {
                   <td>{r.analyte_name}</td>
                   <td>{r.round_label}</td>
                   <td>{r.sample_label}</td>
+                  {withInstrument && (
+                    <td title={r.instrument_model ?? undefined}>{r.instrument ?? '—'}</td>
+                  )}
                   <td className="r num">{shownValue(r)} <span className="dim">{r.unit ?? ''}</span></td>
                   <td className="r num">{dec(r.target_numeric)}</td>
                   <td className={`r num ${usePeer ? 'used' : 'dim'}`}>{peer?.n ?? '—'}</td>
