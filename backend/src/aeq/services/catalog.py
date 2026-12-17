@@ -80,9 +80,23 @@ def ensure_provider(conn: psycopg.Connection[Any]) -> int:
 
 
 def ensure_scheme(conn: psycopg.Connection[Any], provider_id: int, code: str, name: str) -> int:
+    """Programa do organizador com este código interno (cria-o se não existir).
+
+    Desde 0011 o código interno pode agrupar vários programas (ex.: E38 na ECAT); a importação
+    de relatórios exige um único programa com o código — senão recusa (ambíguo).
+    """
+    rows = conn.execute(
+        "SELECT id FROM scheme WHERE provider_id = %s AND upper(code) = upper(%s)",
+        (provider_id, code),
+    ).fetchall()
+    if len(rows) > 1:
+        raise ValueError(
+            f"Código interno {code} agrupa {len(rows)} programas: indique o programa do relatório"
+        )
+    if rows:
+        return int(rows[0][0])
     row = conn.execute(
-        "INSERT INTO scheme (provider_id, code, name) VALUES (%s, %s, %s) "
-        "ON CONFLICT (provider_id, code) DO UPDATE SET code = EXCLUDED.code RETURNING id",
+        "INSERT INTO scheme (provider_id, code, name) VALUES (%s, %s, %s) RETURNING id",
         (provider_id, code, name),
     ).fetchone()
     assert row is not None

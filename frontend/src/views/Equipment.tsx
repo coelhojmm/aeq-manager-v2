@@ -255,7 +255,7 @@ function EquipmentPanel({ id, admin, reload, onChanged, onClose, onPick }: {
   )
 }
 
-function ReasonForm({ title, hint, submit, date, danger, onSubmit, onDone, onCancel }: {
+export function ReasonForm({ title, hint, submit, date, danger, onSubmit, onDone, onCancel }: {
   title: string; hint?: string; submit: string; date?: boolean; danger?: boolean
   onSubmit: (reason: string, date?: string) => Promise<unknown>; onDone: () => void; onCancel: () => void
 }) {

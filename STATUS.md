@@ -96,7 +96,13 @@ Actualizado: 2026-12-15
 - Página Equipamentos (branch feat/pagina-equipamentos): migração 0009, gestão só admin com
   motivo e histórico; fim de serviço/desactivar; eliminação lógica só sem resultados ligados;
   correcções de Nr. LAB confirmadas em config/equipamentos/. Ver docs/EQUIPAMENTOS.md.
-- Total: 201 testes backend + 19 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Catálogo AEQ e página «Programas AEQ» (branch feat/programas-aeq): migração 0010 alarga
+  `provider` e `scheme` (código do organizador, distribuidor, centro gestor/colaborador, nomes
+  original/PT/curto, acreditação ISO/IEC 17043, ensaios/ano...), inscrição anual por programa e
+  histórico imutável. CLI `catalogo-aeq` (simula; --aplicar grava). Gestão só admin com motivo.
+  Migração 0011: analitos inscritos por programa (código Edeia), CLI `analitos-programa`;
+  código interno pode agrupar programas do mesmo organizador. Ver docs/CATALOGO_AEQ.md.
+- Total: 212 testes backend + 22 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
