@@ -66,10 +66,23 @@ Editar campos, registar/alterar a inscrição de um ano, desactivar/reactivar. T
 rondas e resultados ligados. O selector de programa no cabeçalho mostra só os programas com
 resultados importados (`/api/programas`); o catálogo completo está em `/api/catalogo/programas`.
 
+## Cobertura de critérios
+
+`aeq.services.coverage` cruza os analitos inscritos com as tabelas de critérios e de ETa mais
+recentes em `config/` e classifica cada um, por esta ordem: `sem_codigo` (programa sem código
+interno), `sem_criterio` (sem linha ou só linhas inactivas), `motor_por_implementar` (critério
+que não é BIAS/SDI, ex.: qualitativo), `falta_eta`, `pronto`. A procura na tabela de critérios
+(`criteria_table.CriteriaTable.find`) prefere a linha cujo «Cod Org» contém o código do
+organizador (activas primeiro); sem isso usa a única linha activa do código interno e anota-o.
+O Excel das lacunas (`/api/catalogo/cobertura.xlsx`) tem resumo por programa com fórmulas.
+
 ## Pendente (aguarda o laboratório)
 
-* códigos internos de ECAT 413, PNAEQ 1B (na aplicação anterior tinha E36, que é da ECAT),
-  Labquality 2202, 2610 e 5460;
+* códigos internos de PNAEQ 1B e Labquality 2202 (referências do fornecedor confirmadas;
+  falta saber se o código interno é igual à referência ou fica vazio). ECAT 413 e LQ 2610
+  desactivados (não CORE); LQ 5460 tem nota (responde-se no 5462);
+* tabela de critérios: L79 = LQ 5460 activo e L72 = LQ 5462 inactivo (contrário ao que o
+  laboratório faz); L70 (IL-6) inactivo;
 * inscrição 2027 da UK NEQAS e da RIQAS (19 a confirmar);
 * centros da UK NEQAS deduzidos do website;
 * significado das marcas da lista (1 IMN, 2 RIA, 3 QAL);

@@ -102,7 +102,12 @@ Actualizado: 2026-12-15
   histórico imutável. CLI `catalogo-aeq` (simula; --aplicar grava). Gestão só admin com motivo.
   Migração 0011: analitos inscritos por programa (código Edeia), CLI `analitos-programa`;
   código interno pode agrupar programas do mesmo organizador. Ver docs/CATALOGO_AEQ.md.
-- Total: 212 testes backend + 22 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Cobertura de critérios (branch feat/cobertura-criterios): separador em «Programas AEQ» e
+  `/api/catalogo/cobertura(.xlsx)` dizem, por analito inscrito, se já pode ser avaliado (sem código
+  interno / sem critério / critério ainda não suportado pelo motor / falta ETa / pronto).
+  Correcção: a tabela de critérios era indexada só pelo código interno (vencia a última linha,
+  por vezes uma linha agregada inactiva); agora procura (código interno, código do organizador).
+- Total: 216 testes backend + 23 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

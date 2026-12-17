@@ -151,3 +151,38 @@ def test_correspondencia_e_edeia_inactivo(conn: psycopg.Connection[Any], tmp_pat
         "JOIN scheme s ON s.id = a.scheme_id ORDER BY 1"
     ).fetchall()
     assert got == [("1001", "555", True), ("1B", "1096", True), ("6M", "2880", False)]
+
+
+def test_cobertura(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    from openpyxl import load_workbook
+
+    from aeq.services.coverage import compute_coverage, coverage_xlsx
+
+    _seed(conn)
+    rows, w = read_analytes_csv(_csv(tmp_path, LINES[:6]))
+    apply_analytes_load(
+        conn, plan_analytes_load(conn, rows, w, {}, {}, {}), file_name="a", sha256="a" * 64,
+        actor="JC",
+    )  # fmt: skip
+    crit = tmp_path / "criterios_desempenho_x.csv"
+    crit.write_text(
+        "Org,Cod Org,Cod Core,Criterio Falha,Inativo\n"
+        'LABQUALITY,2200,L2,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0",'
+        "False\nECAT,406,E38,Critérios qualitativos,False\n",
+        encoding="utf-8",
+    )
+    eta = tmp_path / "eta.csv"
+    eta.write_text(
+        "N Testes,Sub Sigla,Nivel,Erro Total,Unidades Et\n300 - Colesterol, ,1,8.5,%\n",
+        encoding="utf-8",
+    )
+    cov = compute_coverage(conn, criteria_path=crit, eta_path=eta)
+    state = {r.edeia_code: r.state for r in cov.rows}
+    assert state["300"] == "pronto" and state["301"] == "falta_eta"
+    assert state["311"] == "motor_por_implementar"  # E38/406 qualitativo
+    assert state["1096"] == "motor_por_implementar"  # E38/407: só pelo código interno
+    assert state["101537"] == "sem_criterio"  # I42 não está na tabela
+    assert state["900"] == "sem_criterio"  # Q1
+    wb = load_workbook(__import__("io").BytesIO(coverage_xlsx(cov, generated_by="t")))
+    assert wb.sheetnames == ["Por programa", "Analitos", "Notas"]
+    assert str(wb["Por programa"]["E2"].value).startswith("=COUNTIFS(")

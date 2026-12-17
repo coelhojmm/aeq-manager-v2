@@ -9,6 +9,7 @@ import {
   type Me, type SchemeFields,
 } from '../api'
 import { ReasonForm } from './Equipment'
+import { Coverage } from './Coverage'
 
 const ENROL: Record<EnrolmentStatus, { label: string; cls: string }> = {
   inscrito: { label: 'Inscrito', cls: 'ok' },
@@ -46,6 +47,19 @@ function EnrolBadge({ s, year }: { s: EqaScheme; year: number | null }) {
 }
 
 export function Programs({ me }: { me: Me }) {
+  const [tab, setTab] = useState<'catalogo' | 'cobertura'>('catalogo')
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div role="group" aria-label="Secção" style={{ display: 'flex' }}>
+        <button className={`seg ${tab === 'catalogo' ? 'on' : ''}`} onClick={() => setTab('catalogo')}>Catálogo</button>
+        <button className={`seg ${tab === 'cobertura' ? 'on' : ''}`} onClick={() => setTab('cobertura')}>Cobertura de critérios</button>
+      </div>
+      {tab === 'catalogo' ? <Catalog me={me} /> : <Coverage />}
+    </div>
+  )
+}
+
+function Catalog({ me }: { me: Me }) {
   const admin = me.perfil === 'admin'
   const [list, setList] = useState<EqaScheme[]>([])
   const [providers, setProviders] = useState<EqaProvider[]>([])
