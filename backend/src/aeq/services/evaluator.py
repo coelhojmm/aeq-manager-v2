@@ -1,0 +1,217 @@
+"""Avaliação persistida dos resultados vigentes pelo critério do departamento.
+
+Para cada resultado vigente (v_result_current), com uma versão da tabela de critérios e uma
+versão da tabela de ETa:
+  1. escolhe o grupo de comparação (aeq.domain.comparison): peer se n ≥ 10, senão todos;
+  2. usa BIAS% e SDI PUBLICADOS (peer) ou CALCULADOS (todos), registando a origem;
+  3. aplica a regra BIAS/SDI do programa (aeq.domain.rules) com o ETa do código Edeia;
+  4. grava uma decisão com todas as entradas. Já existindo decisão vigente para a mesma
+     versão do resultado e as mesmas versões das tabelas, nada muda (idempotente); com tabelas
+     diferentes, a decisão anterior deixa de ser vigente e é criada uma nova.
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+from dataclasses import dataclass, field, replace
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from aeq.domain.comparison import (
+    ComparisonGroup,
+    GroupStats,
+    bias_pct,
+    choose_comparison,
+)
+from aeq.domain.comparison import sdi as sdi_calc
+from aeq.domain.rules import Outcome, TargetTraceability, parse_bias_sdi_rule
+from aeq.eta_table import EtaTable, load_eta_table
+
+ENGINE_VERSION = "criterio-departamento/1"
+_OUTCOME_CODE = {
+    Outcome.ACCEPTABLE: "aceitavel",
+    Outcome.METHOD_FAILURE: "falha",
+    Outcome.PENDING_ETA: "pendente_eta",
+    Outcome.NOT_ASSESSABLE: "nao_avaliavel",
+    Outcome.TECHNICAL_REVIEW: "avaliacao_tecnica",
+}
+
+
+@dataclass
+class EvaluationReport:
+    evaluated: int = 0
+    unchanged: int = 0
+    superseded: int = 0
+    outcomes: dict[str, int] = field(default_factory=dict)
+
+
+def dec(literal: object) -> Decimal | None:
+    """Literal publicado → Decimal; ausente, '-' ou censurado → None (ausente ≠ 0)."""
+    if literal is None:
+        return None
+    text = str(literal).replace("%", "").replace(",", ".").strip()
+    if not text or text == "-" or text[0] in "<>≤≥":
+        return None
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        return None
+
+
+def _int(literal: object) -> int | None:
+    text = str(literal or "").strip()
+    return int(text) if text.isdigit() else None
+
+
+def _register_table(
+    conn: psycopg.Connection[Any], kind: str, path: Path, sha: str, actor: str
+) -> int:
+    row = conn.execute(
+        "INSERT INTO reference_table_version (kind, file_name, sha256, loaded_by) "
+        "VALUES (%s, %s, %s, %s) ON CONFLICT (kind, sha256) DO NOTHING RETURNING id",
+        (kind, path.name, sha, actor),
+    ).fetchone()
+    if row is None:
+        row = conn.execute(
+            "SELECT id FROM reference_table_version WHERE kind = %s AND sha256 = %s", (kind, sha)
+        ).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def load_criteria_table(path: Path) -> tuple[dict[str, dict[str, str]], str]:
+    raw = path.read_bytes()
+    rows = csv.DictReader(raw.decode("utf-8-sig").splitlines())
+    return {r["Cod Core"].strip(): r for r in rows}, hashlib.sha256(raw).hexdigest()
+
+
+def evaluate_current(
+    conn: psycopg.Connection[Any],
+    *,
+    criteria_path: Path,
+    eta_path: Path,
+    actor: str,
+) -> EvaluationReport:
+    criteria, criteria_sha = load_criteria_table(criteria_path)
+    eta: EtaTable = load_eta_table(eta_path)
+    out = EvaluationReport()
+    with conn.transaction():
+        crit_id = _register_table(conn, "criterios", criteria_path, criteria_sha, actor)
+        eta_id = _register_table(conn, "eta", eta_path, eta.sha256, actor)
+        rows = conn.execute(
+            "SELECT r.result_version_id, s.code, r.analyte_code, r.value_kind, r.operator, "
+            "r.value_numeric, r.target_numeric, r.n_participants, rr.sd_literal, "
+            "rr.metrics_literal, d.id, d.criteria_table_id, d.eta_table_id "
+            "FROM v_result_current r JOIN scheme s ON s.id = r.scheme_id "
+            "JOIN raw_result rr ON rr.id = r.raw_result_id "
+            "LEFT JOIN decision d ON d.result_version_id = r.result_version_id AND d.is_current "
+            "ORDER BY r.result_version_id"
+        ).fetchall()
+        for (
+            rv_id,
+            scheme_code,
+            code,
+            kind,
+            op,
+            x_num,
+            target,
+            n_peer,
+            sd_lit,
+            metrics,
+            cur_id,
+            cur_crit,
+            cur_eta,
+        ) in rows:
+            if cur_id is not None and cur_crit == crit_id and cur_eta == eta_id:
+                out.unchanged += 1
+                continue
+            crow = criteria.get(scheme_code)
+            rule_text = crow["Criterio Falha"] if crow else "(programa sem linha na tabela)"
+            rule = parse_bias_sdi_rule(rule_text) if crow else None
+            choice = eta.choose(str(code))
+            x = x_num if kind == "quantitativo" and op == "=" else None
+            allm = (metrics or {}).get("all") or {}
+            peer = GroupStats(n=n_peer, mean=target, sd=dec(sd_lit), cv_pct=None)
+            all_g = GroupStats(
+                n=_int(allm.get("n")),
+                mean=dec(allm.get("x")),
+                sd=dec(allm.get("sd")),
+                cv_pct=dec(allm.get("cv")),
+            )
+            comp = choose_comparison(peer, all_g)
+            if comp.group is ComparisonGroup.ALL:
+                b, s = bias_pct(x, all_g.mean), sdi_calc(x, all_g.mean, all_g.sd)
+                b_or = s_or = "calculado"
+                group_n = all_g.n
+            else:
+                b, s = dec((metrics or {}).get("D%")), dec((metrics or {}).get("z"))
+                b_or = s_or = "publicado"
+                group_n = peer.n
+            if rule is None:
+                outcome, why = (
+                    Outcome.NOT_ASSESSABLE,
+                    "programa sem critério BIAS/SDI interpretável",
+                )
+            else:
+                r2 = replace(rule, eta_pct=choice.eta_pct if choice else None)
+                outcome, why = r2.evaluate(b, s, TargetTraceability.CONSENSUS, group_n)
+            if cur_id is not None:
+                conn.execute("UPDATE decision SET is_current = false WHERE id = %s", (cur_id,))
+                out.superseded += 1
+            first = choice.entries[0] if choice else None
+            conn.execute(
+                "INSERT INTO decision (result_version_id, criteria_table_id, eta_table_id, "
+                "rule_text, sdi_limit, eta_pct, eta_source, eta_note, target_traceability, "
+                "comparison_group, comparison_reason, comparison_flags, group_n, bias_pct, "
+                "bias_origin, sdi, sdi_origin, outcome, justification, engine_version, "
+                "created_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'ANC/VANRSR', %s, %s, %s, "
+                "%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                (
+                    rv_id,
+                    crit_id,
+                    eta_id,
+                    rule_text,
+                    rule.sdi_limit if rule else None,
+                    choice.eta_pct if choice else None,
+                    first.source if first else None,
+                    choice.note if choice else None,
+                    comp.group.value if comp.group else None,
+                    comp.reason,
+                    Jsonb(list(comp.flags)),
+                    group_n,
+                    b,
+                    b_or if b is not None else None,
+                    s,
+                    s_or if s is not None else None,
+                    _OUTCOME_CODE[outcome],
+                    why,
+                    ENGINE_VERSION,
+                    actor,
+                ),
+            )
+            out.evaluated += 1
+            key = _OUTCOME_CODE[outcome]
+            out.outcomes[key] = out.outcomes.get(key, 0) + 1
+        conn.execute(
+            "INSERT INTO audit_log (actor, action, entity, entity_id, details) "
+            "VALUES (%s, 'avaliar', 'decision', 'lote', %s)",
+            (
+                actor,
+                Jsonb(
+                    {
+                        "criterios": criteria_path.name,
+                        "eta": eta.file_name,
+                        "avaliados": out.evaluated,
+                        "sem_alteracao": out.unchanged,
+                        "substituidas": out.superseded,
+                        "resultados": out.outcomes,
+                    }
+                ),
+            ),
+        )
+    return out

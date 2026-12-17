@@ -33,7 +33,11 @@ Actualizado: 2026-12-15
   (`aeq/services/importer.py`, CLI `python -m aeq.cli importar`). Idempotente por SHA-256, PDF
   guardado inalterado, RAW literal, projecção versionada com correction_event na reimportação,
   auditoria. Os 6 PDFs de 2025: 139 RAW, 131 projectados, 6 fora do CORE, 2 AMH não projectados.
-- Total: 126 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Fatia B (branch feat/avaliacao-persistida, sobre a A): migração 0002 (decision +
+  reference_table_version, imutáveis), `aeq/services/evaluator.py`, CLI `avaliar`. Cada decisão
+  guarda versões (SHA-256) das tabelas, grupo de comparação, origem das métricas e justificação;
+  reavaliar com tabelas novas cria novas decisões. 2025: 130 aceitáveis, 1 não avaliável.
+- Total: 131 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

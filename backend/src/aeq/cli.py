@@ -17,7 +17,10 @@ from pathlib import Path
 
 import psycopg
 
+from aeq.services.evaluator import evaluate_current
 from aeq.services.importer import import_labquality_pdf
+
+CONFIG = Path(__file__).resolve().parents[3] / "config"
 
 
 def _db_url() -> str:
@@ -50,14 +53,45 @@ def cmd_importar(args: argparse.Namespace) -> int:
     return 1 if failures else 0
 
 
+def _latest(pattern: str, folder: Path) -> Path:
+    found = sorted(folder.glob(pattern))
+    if not found:
+        sys.exit(f"Nenhum ficheiro {pattern} em {folder}")
+    return found[-1]
+
+
+def cmd_avaliar(args: argparse.Namespace) -> int:
+    criteria = (
+        Path(args.criterios) if args.criterios else _latest("criterios_desempenho_*.csv", CONFIG)
+    )
+    eta = Path(args.eta) if args.eta else _latest("eta_limites_*.csv", CONFIG / "eta")
+    with psycopg.connect(_db_url(), autocommit=True) as conn:
+        conn.execute("SET search_path TO aeq")
+        out = evaluate_current(conn, criteria_path=criteria, eta_path=eta, actor=args.actor)
+    print(f"Critérios: {criteria.name} · ETa: {eta.name}")
+    print(
+        f"Avaliados {out.evaluated}, sem alteração {out.unchanged}, "
+        f"decisões substituídas {out.superseded}"
+    )
+    for k, n in sorted(out.outcomes.items()):
+        print(f"  {k}: {n}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
     imp = sub.add_parser("importar", help="Importar relatórios Labquality (PDF)")
     imp.add_argument("--actor", required=True, help="Quem importa (fica na auditoria)")
     imp.add_argument("pdfs", nargs="+")
+    ava = sub.add_parser(
+        "avaliar", help="Avaliar resultados vigentes pelo critério do departamento"
+    )
+    ava.add_argument("--actor", required=True)
+    ava.add_argument("--criterios", help="Tabela de critérios (por omissão: a mais recente)")
+    ava.add_argument("--eta", help="Tabela de ETa (por omissão: a mais recente em config/eta)")
     args = parser.parse_args(argv)
-    return cmd_importar(args)
+    return cmd_importar(args) if args.cmd == "importar" else cmd_avaliar(args)
 
 
 if __name__ == "__main__":
