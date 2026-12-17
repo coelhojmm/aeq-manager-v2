@@ -1,0 +1,158 @@
+"""Fatia D: API HTTP sobre a base de testes (cada teste numa transacção revertida)."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from lq_synth import make_file as _file
+from lq_synth import page as _page
+from lq_synth import report as _report
+
+from aeq.api.app import app
+from aeq.api.deps import get_conn
+from aeq.services.evaluator import evaluate_current
+from aeq.services.importer import import_labquality_pdf
+
+CONFIG = Path(__file__).resolve().parents[3] / "config"
+CRIT = CONFIG / "criterios_desempenho_2026-12-15.csv"
+ETA = CONFIG / "eta" / "eta_limites_2026-12-15.csv"
+H = {"X-AEQ-Utilizador": "JC"}
+
+
+@pytest.fixture
+def client(
+    conn: psycopg.Connection[Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[TestClient]:
+    monkeypatch.setenv("AEQ_AUTH_MODE", "dev")
+    page = _page("S-Chol", [("S001", "5.00", "6.00"), ("S002", "4.00", "4.10")])
+    page.history[0] = page.history[0].model_copy(
+        update={"diff_pct_literal": "20.0%", "z_literal": "4.00"}
+    )
+    import_labquality_pdf(
+        conn,
+        _file(tmp_path, "a.pdf", b"a"),
+        storage_dir=tmp_path,
+        actor="t",
+        report=_report([page]),
+    )
+    evaluate_current(conn, criteria_path=CRIT, eta_path=ETA, actor="t")
+
+    def _conn() -> Iterator[psycopg.Connection[Any]]:
+        yield conn
+
+    app.dependency_overrides[get_conn] = _conn
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_sem_modo_dev_recusa(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("AEQ_AUTH_MODE")
+    assert client.get("/api/programas", headers=H).status_code == 503
+
+
+def test_sem_utilizador_recusa(client: TestClient) -> None:
+    assert client.get("/api/programas").status_code == 401
+
+
+def test_leitura_resultados_decimais_como_texto(client: TestClient) -> None:
+    rows = client.get("/api/resultados", params={"programa": "L2"}, headers=H).json()
+    assert [(r["sample_label"], r["outcome"]) for r in rows] == [
+        ("S001", "falha"),
+        ("S002", "aceitavel"),
+    ]
+    s1 = rows[0]
+    assert s1["value_numeric"] == "6.00" and s1["target_numeric"] == "5.00"
+    assert s1["bias_pct"] == "20.0" and s1["sdi"] == "4.00" and s1["decision_group"] == "peer"
+    assert s1["metrics_literal"]["all"]["n"] == "90"
+    only_fail = client.get("/api/resultados", params={"decisao": "falha"}, headers=H).json()
+    assert len(only_fail) == 1
+    resumo = client.get("/api/resumo", headers=H).json()
+    assert resumo["pendentes"] == 1
+    assert {r["outcome"]: r["n"] for r in resumo["por_decisao"]} == {"aceitavel": 1, "falha": 1}
+
+
+def test_fluxo_comentario_caso_accao(client: TestClient) -> None:
+    rk = client.get("/api/pendentes", headers=H).json()[0]["result_key_id"]
+    r = client.post(
+        f"/api/resultados/{rk}/comentarios", json={"text": "Rever calibração"}, headers=H
+    )
+    assert r.status_code == 201
+    case = client.post(
+        "/api/casos", json={"description": "Colesterol S001", "result_key_ids": [rk]}, headers=H
+    ).json()["id"]
+    assert client.get("/api/pendentes", headers=H).json() == []
+    assert (
+        client.patch(
+            f"/api/casos/{case}",
+            json={
+                "category": "analítica/metodológica",
+                "root_cause": "Deriva de calibração",
+                "patient_impact": "Sem impacto (CIQ conforme)",
+            },
+            headers=H,
+        ).status_code
+        == 200
+    )
+    bad = client.post(f"/api/casos/{case}/fechar", headers=H)
+    assert bad.status_code == 422 and "correctiva" in bad.json()["detail"]
+    aid = client.post(
+        f"/api/casos/{case}/accoes",
+        json={"kind": "correctiva", "description": "Recalibrar", "owner": "JC"},
+        headers=H,
+    ).json()["id"]
+    assert (
+        client.post(f"/api/accoes/{aid}/concluir", json={"effective": True}, headers=H).status_code
+        == 200
+    )
+    assert client.post(f"/api/casos/{case}/fechar", headers=H).status_code == 200
+
+    detail = client.get(f"/api/casos/{case}", headers=H).json()
+    assert detail["status"] == "fechado" and detail["closed_by"] == "JC"
+    assert [h["operation"] for h in detail["historico"]] == ["INSERT", "UPDATE", "UPDATE"]
+    res = client.get(f"/api/resultados/{rk}", headers=H).json()
+    assert res["comentarios"][0]["author"] == "JC" and res["casos"][0]["status"] == "fechado"
+    assert res["decisoes"][0]["eta_file"] == ETA.name
+
+
+def test_falha_administrativa_por_ensaio(client: TestClient) -> None:
+    r = client.post(
+        "/api/casos",
+        json={
+            "description": "Não submetido no prazo",
+            "scheme_code": "L2",
+            "round_label": "25/2",
+            "category": "administrativa/processual",
+            "subcategory": "não submissão (esquecimento no envio)",
+        },
+        headers=H,
+    )
+    assert r.status_code == 201
+    ev = client.post(
+        "/api/ocorrencias",
+        json={
+            "scheme_code": "L2",
+            "round_label": "25/1",
+            "kind": "transporte",
+            "effect": "so_registo",
+            "text": "Atraso de 2 dias na entrega",
+        },
+        headers=H,
+    )
+    assert ev.status_code == 201
+    listed = client.get("/api/ocorrencias", headers=H).json()
+    assert listed[0]["author"] == "JC" and listed[0]["scheme_code"] == "L2"
+    assert client.get("/api/programas/inexistente", headers=H).status_code == 404
+
+
+def test_serie_do_analito(client: TestClient) -> None:
+    code = client.get("/api/resultados", headers=H).json()[0]["analyte_code"]
+    serie = client.get(f"/api/analitos/{code}/serie", headers=H).json()
+    assert len(serie["pontos"]) == 2
+    assert client.get("/api/analitos/999999/serie", headers=H).status_code == 404

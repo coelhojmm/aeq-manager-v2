@@ -5,15 +5,23 @@ description = "AEQ Manager 2.0 — gestão da Avaliação Externa da Qualidade e
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.14",
+    "fastapi>=0.168.1",
     "openpyxl>=3.1",
     "pdfplumber>=0.11",
     "psycopg[binary]>=3.2",
     "pydantic>=2.9",
     "sqlalchemy>=2.0",
+    "uvicorn>=0.57.0",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "hypothesis>=6", "ruff>=0.8", "mypy>=1.13"]
+dev = [
+    "pytest>=8",
+    "hypothesis>=6",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "httpx>=0.29.0",
+]
 
 [build-system]
 requires = ["hatchling"]

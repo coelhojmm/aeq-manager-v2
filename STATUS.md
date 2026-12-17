@@ -45,7 +45,13 @@ Actualizado: 2026-12-15
   services/records.py com regras de fecho (PROPOSTA): categoria; causa provável salvo
   "indeterminada"; analítica exige impacto nos doentes e ≥ 1 acção correctiva concluída.
   CLI `pendentes`.
-- Total: 136 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Fatia D (branch feat/api, sobre a C): API FastAPI em backend/src/aeq/api (leitura: programas,
+  resumo, resultados com filtros, detalhe com versões/decisões/comentários/casos, série por
+  analito, pendentes, ocorrências, casos com histórico; escrita só via services/records.py).
+  Decimais saem como texto (I7). Autenticação POR DECIDIR: só existe modo dev explícito
+  (AEQ_AUTH_MODE=dev + cabeçalho X-AEQ-Utilizador); sem ele a API recusa tudo (503).
+  Arranque: `AEQ_DATABASE_URL=... AEQ_AUTH_MODE=dev uv run uvicorn aeq.api.app:app`; /docs.
+- Total: 142 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
