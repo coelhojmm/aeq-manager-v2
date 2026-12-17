@@ -1,0 +1,65 @@
+// Formatação para leitura (pt-PT). Trabalha sobre o texto decimal, sem passar por float:
+// "5.30" → "5,30"; "-0.06" → "−0,06" (sinal de menos tipográfico).
+import type { Outcome } from './api'
+
+export function dec(value: string | null | undefined, suffix = ''): string {
+  if (value === null || value === undefined || value === '') return '—'
+  const s = value.replace('.', ',').replace(/^-/, '−')
+  return s + suffix
+}
+
+/** Valor absoluto de um decimal em texto, só para geometria de gráficos (não para decisões). */
+export function absNum(value: string | null | undefined): number | null {
+  if (value === null || value === undefined || value === '') return null
+  const n = Number(value)
+  return Number.isFinite(n) ? Math.abs(n) : null
+}
+
+export const OUTCOME: Record<Outcome, { label: string; cls: string }> = {
+  aceitavel: { label: 'Aceitável', cls: 'ok' },
+  falha: { label: 'Falha', cls: 'fail' },
+  avaliacao_tecnica: { label: 'Requer avaliação técnica', cls: 'warn' },
+  pendente_eta: { label: 'Sem ETa', cls: 'na' },
+  nao_avaliavel: { label: 'Não avaliável', cls: 'na' },
+}
+
+/** Ordenação natural de rondas "25/1", "25/10", "26/2". */
+export function roundKey(label: string): [number, number] {
+  const [y, n] = label.split('/').map(x => parseInt(x, 10))
+  return [Number.isFinite(y) ? y : 0, Number.isFinite(n) ? n : 0]
+}
+
+export function sortRounds(labels: Iterable<string>): string[] {
+  return [...new Set(labels)].sort((a, b) => {
+    const [ya, na] = roundKey(a), [yb, nb] = roundKey(b)
+    return ya - yb || na - nb
+  })
+}
+
+/**
+ * Arredonda um decimal em texto a `places` casas (meio para longe do zero), sem float.
+ * Só para APRESENTAR valores calculados pela aplicação (ex.: BIAS frente a "todos");
+ * o valor exacto continua guardado na base e visível no título da célula.
+ */
+export function roundDec(value: string | null | undefined, places: number): string | null {
+  if (value === null || value === undefined || value === '') return null
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim())
+  if (!m) return value
+  const [, sign, int, frac = ''] = m
+  const digits = (int + frac.padEnd(places + 1, '0')).split('').map(Number)
+  const keep = int.length + places
+  const roundUp = digits[keep] >= 5
+  const kept = digits.slice(0, keep)
+  if (roundUp) {
+    let i = kept.length - 1
+    while (i >= 0) {
+      if (kept[i] === 9) { kept[i] = 0; i-- } else { kept[i]++; break }
+    }
+    if (i < 0) kept.unshift(1)
+  }
+  const s = kept.join('')
+  const ip = s.slice(0, s.length - places).replace(/^0+(?=\d)/, '') || '0'
+  const fp = places > 0 ? '.' + s.slice(s.length - places) : ''
+  const out = ip + fp
+  return /^[0.]+$/.test(out) ? out : sign + out
+}

@@ -57,7 +57,15 @@ Actualizado: 2026-12-15
   perfis leitura < tecnico < admin; CLI `criar-utilizador` para o 1.º administrador.
   Modo dev (AEQ_AUTH_MODE=dev + X-AEQ-Utilizador) só para desenvolvimento/testes.
   Arranque: `AEQ_DATABASE_URL=... AEQ_AUTH_MODE=dev uv run uvicorn aeq.api.app:app`; /docs.
-- Total: 152 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Fatia E1 (branch feat/frontend, sobre as contas locais): frontend React + TypeScript (Vite)
+  em frontend/: login, cabeçalho (programa, ronda), Visão geral (KPIs, dispersão |BIAS|/ETa ×
+  |SDI| com zona de falha, lista "a precisar de atenção") e Resultados (frente a peer/todos,
+  n de cada grupo, CV% todos, BIAS/SDI calculados marcados e arredondados só na apresentação).
+  Decimais tratados como texto (formatação sem float). Sem fontes externas. Arranque local:
+  API em :8000 (`AEQ_COOKIE_SECURE=0 uv run uvicorn aeq.api.app:app`) + `cd frontend &&
+  npm run dev` (proxy /api). E2 a seguir: vista Analito (tendências, triângulo ETa) e
+  Registos e acções.
+- Total: 152 testes backend + 8 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
