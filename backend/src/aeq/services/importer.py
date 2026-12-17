@@ -20,6 +20,7 @@ projectadas e geram um aviso informativo.
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -42,6 +43,7 @@ from aeq.extraction.labquality import (
     parse_pdf,
 )
 from aeq.services import catalog
+from aeq.services.equipment import serial_key
 
 
 @dataclass
@@ -182,9 +184,15 @@ def import_labquality_pdf(
         ).fetchone()
         assert run is not None
         run_id = int(run[0])
-        seen: set[tuple[int, str]] = set()
+        seen: set[tuple[int, str, int | None]] = set()
 
+        instruments: dict[str | None, int | None] = {}
         for page in parsed.pages:
+            if page.instrument_literal not in instruments:
+                instruments[page.instrument_literal] = resolve_instrument(
+                    conn, page.instrument_literal
+                )
+            instrument_id = instruments[page.instrument_literal]
             entry = analyte_map.get(page.analyte_literal)
             code = catalog.ensure_analyte_mapping(conn, scheme_id, entry) if entry else None
             if entry is None:
@@ -226,7 +234,7 @@ def import_labquality_pdf(
                 if code is None:
                     out.outside_core += 1
                     continue
-                key = (code, h.sample_label)
+                key = (code, h.sample_label, instrument_id)
                 if key in seen:
                     out.not_projected += 1
                     out.warnings.append(
@@ -248,6 +256,7 @@ def import_labquality_pdf(
                     pdf.name,
                     sha,
                     target_specs.get(scheme_code),
+                    instrument_id,
                 )
 
         conn.execute(
@@ -298,6 +307,26 @@ def _spec_for_group(
     )
 
 
+_SERIAL_IN_LITERAL = re.compile(r"-\s*([A-Za-z0-9/.-]+)\s*$")
+
+
+def resolve_instrument(conn: psycopg.Connection[Any], literal: str | None) -> int | None:
+    """Equipamento do relatório («XR1 - 13034») → instrument.id pelo número de série.
+
+    Só quando o literal termina em «- <n.º de série>» e esse número identifica UM equipamento
+    não eliminado do registo. Caso contrário (ex.: «cobas e801», sem série) → None: o resultado
+    fica sem equipamento atribuído, como até aqui.
+    """
+    m = _SERIAL_IN_LITERAL.search(literal or "")
+    key = serial_key(m.group(1)) if m else None
+    if not key:
+        return None
+    rows = conn.execute(
+        "SELECT id FROM instrument WHERE serial_key = %s AND deleted_at IS NULL", (key,)
+    ).fetchall()
+    return int(rows[0][0]) if len(rows) == 1 else None
+
+
 def _target_meta(spec: catalog.TargetSpec | None, peer: GroupStats | None) -> dict[str, Any]:
     """Metadados do valor-alvo (consenso do grupo do método).
 
@@ -333,6 +362,7 @@ def _project(
     doc_name: str,
     sha: str,
     spec: catalog.TargetSpec | None = None,
+    instrument_id: int | None = None,
 ) -> None:
     try:
         value = parse_reported_value(h.result_literal)
@@ -360,11 +390,11 @@ def _project(
         **_target_meta(spec, peer),
     }
     key = conn.execute(
-        "INSERT INTO result_key (scheme_id, round_label, sample_label, analyte_code) "
-        "VALUES (%s, %s, %s, %s) ON CONFLICT (scheme_id, round_label, sample_label, "
-        "analyte_code, instrument_id) DO UPDATE SET round_label = EXCLUDED.round_label "
-        "RETURNING id",
-        (scheme_id, round_label, h.sample_label, code),
+        "INSERT INTO result_key (scheme_id, round_label, sample_label, analyte_code, "
+        "instrument_id) VALUES (%s, %s, %s, %s, %s) ON CONFLICT (scheme_id, round_label, "
+        "sample_label, analyte_code, instrument_id) DO UPDATE SET round_label = "
+        "EXCLUDED.round_label RETURNING id",
+        (scheme_id, round_label, h.sample_label, code, instrument_id),
     ).fetchone()
     assert key is not None
     key_id = int(key[0])

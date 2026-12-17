@@ -15,6 +15,8 @@ export interface ResultRow {
   sample_label: string
   analyte_code: number
   analyte_name: string
+  instrument?: string | null
+  instrument_model?: string | null
   status: string
   operator: '=' | '<' | '≤' | '>' | '≥' | null
   value_numeric: Decimal | null

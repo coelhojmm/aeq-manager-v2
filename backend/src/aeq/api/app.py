@@ -103,11 +103,13 @@ SELECT d.result_key_id, s.code AS scheme_code, s.name AS scheme_name, d.round_la
        (SELECT count(*) FROM v_result_comment_current c
          WHERE c.result_key_id = d.result_key_id) AS comment_count,
        (SELECT count(*) FROM case_result cr
-         WHERE cr.result_key_id = d.result_key_id) AS case_count
+         WHERE cr.result_key_id = d.result_key_id) AS case_count,
+       i.internal_number AS instrument, i.model AS instrument_model
 FROM v_decision_current d
 JOIN scheme s ON s.id = d.scheme_id
 JOIN analyte a ON a.code = d.analyte_code
 JOIN raw_result r ON r.id = d.raw_result_id
+LEFT JOIN instrument i ON i.id = d.instrument_id
 """
 
 
@@ -592,7 +594,8 @@ def results(
     where = ("WHERE " + " AND ".join(filters)) if filters else ""
     return _rows(
         conn,
-        f"{RESULT_SELECT} {where} ORDER BY s.code, d.round_label, a.name, d.sample_label",
+        f"{RESULT_SELECT} {where} ORDER BY s.code, d.round_label, a.name, d.sample_label, "
+        "i.internal_number NULLS FIRST",
         params,
     )
 

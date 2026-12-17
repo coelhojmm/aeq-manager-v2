@@ -112,7 +112,10 @@ Actualizado: 2026-12-15
 - L13 (Marcadores cardíacos, LQ 2541) 2025 importado: extractor 1.1.0 (amostra em duas linhas,
   páginas de continuação do histórico), alvo Labquality dependente de n, motor v3 (analitos sem
   comparação com «todos»: cTnI, decidido 17/12). Testes golden com AEQ_REAL_PDF_DIR_L13.
-- Total: 222 testes backend + 23 frontend (vitest) (13 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- L77 (Basic blood count, LQ 4110) 2025 importado: extractor 1.2.0 (unidades x10⁹/l, fl, pg),
+  um resultado por analisador (XR1/XR2/XR3 → CRL-511/512/513 pelo n.º de série), coluna
+  Equipamento na tabela de resultados. Patient-MCV/MCH/MCHC aguardam decisão.
+- Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

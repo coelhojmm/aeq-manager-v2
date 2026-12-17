@@ -85,3 +85,11 @@ actualizado). O RAW guarda sempre o literal; `config/equipamentos/equipamento_re
 diz qual o modelo real (ex.: L13 Troponin I «e602» → e801, decisão de 17/12/2026). O módulo
 concreto (CRL-…) vem da tabela analito × módulo, ainda por receber; até lá os resultados não
 têm módulo atribuído.
+
+## Vários resultados por amostra (um por equipamento)
+
+Quando o relatório identifica o equipamento com o número de série («XR1 - 13034», L77), o
+importador associa o resultado a esse equipamento do registo (`resolve_instrument`, por
+`serial_key`, só se a correspondência for única). A chave do resultado inclui o equipamento,
+por isso a mesma amostra pode ter um resultado por analisador. Sem série no literal (ex.:
+«cobas e801») o resultado fica sem equipamento, como antes.

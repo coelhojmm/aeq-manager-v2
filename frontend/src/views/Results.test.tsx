@@ -22,3 +22,16 @@ test('mostra contra quem se compara e marca BIAS/SDI calculados', () => {
   expect(within(rows[2]).getByText('Não avaliável')).toBeInTheDocument()
   expect(within(rows[0]).getByText('5,30')).toBeInTheDocument()
 })
+
+test('coluna Equipamento só quando há vários resultados por amostra', () => {
+  const { unmount } = render(<Results rows={[row()]} />)
+  expect(screen.queryByText('Equipamento')).not.toBeInTheDocument()
+  unmount()
+  render(<Results rows={[
+    row({ instrument: 'CRL-511', instrument_model: 'XR-10' }),
+    row({ result_key_id: 2, instrument: 'CRL-512', instrument_model: 'XR-10' }),
+  ]} />)
+  expect(screen.getByText('Equipamento')).toBeInTheDocument()
+  expect(screen.getByText('CRL-511')).toBeInTheDocument()
+  expect(screen.getAllByTitle('XR-10')).toHaveLength(2)
+})

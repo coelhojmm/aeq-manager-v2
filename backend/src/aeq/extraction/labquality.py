@@ -30,7 +30,7 @@ import pdfplumber
 from pydantic import BaseModel, Field
 
 PARSER_ID = "labquality.lab_report"
-PARSER_VERSION = "1.1.0"
+PARSER_VERSION = "1.2.0"
 CONTRACT_VERSION = "1"
 
 _TITLE_RE = re.compile(
@@ -39,7 +39,10 @@ _TITLE_RE = re.compile(
 _ROUND_RE = re.compile(r"^\d{2}/\d+$")
 _SAMPLE_RE = re.compile(r"^S\d{3}$")
 _NUMLIKE_RE = re.compile(r"^(?:[<>]?[-−]?\d+(?:[.,]\d+)?%?|-)$")
-_UNIT_RE = re.compile(r"^[a-zA-Zµμ]*(?:mol|g|U|IU|kat|l|L)/[a-zA-Zµμ]*[lL]$|^%$")
+_UNIT_RE = re.compile(
+    r"^[a-zA-Zµμ]*(?:mol|g|U|IU|kat|l|L)/[a-zA-Zµμ]*[lL]$|^%$"
+    r"|^(?:fl|fL|pg)$"  # hemograma (L77); x10⁹/l é lido por _power_unit
+)
 
 _ROW_TOL = 3.0  # tolerância vertical (pt) para considerar palavras na mesma linha
 _COL_TOL = 6.0  # tolerância horizontal (pt) para alinhar um valor com o cabeçalho
@@ -213,6 +216,23 @@ def _col_of(word: _Word, cols: dict[str, float]) -> str | None:
     return None
 
 
+def _power_unit(extra: list[_Word], region: list[_Word]) -> str | None:
+    """Unidade «x10⁹/l»: o expoente vem como palavra própria, ligeiramente acima da linha."""
+    base = next((w for w in extra if w.text == "x10"), None)
+    slash = next((w for w in extra if w.text.startswith("/")), None)
+    if base is None or slash is None:
+        return None
+    exp = next(
+        (
+            w.text
+            for w in region
+            if w.text.isdigit() and base.x0 < w.x0 < slash.x0 + 1 and 0 <= base.top - w.top <= 8
+        ),
+        None,
+    )
+    return f"10^{exp}{slash.text}" if exp else None
+
+
 def _parse_block(
     words: list[_Word], header: _Header, stop_top: float, page_no: int, position: int
 ) -> SampleBlock:
@@ -234,6 +254,7 @@ def _parse_block(
         ]
         if "n" in values:  # linha de dados
             unit = next((w.text for w in extra_x if _UNIT_RE.match(w.text)), None)
+            unit = unit or _power_unit(extra_x, region)
             rows.append({"label": label_words, "values": values, "unit": unit, "all": list(line)})
         elif rows:  # continuação: nome do grupo partido em várias linhas e/ou unidade
             rows[-1]["label"].extend(label_words)
