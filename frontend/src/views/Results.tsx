@@ -10,6 +10,9 @@ function shown(value: string | null, origin: string | null, places: number): str
 function GroupChip({ row }: { row: ResultRow }) {
   if (row.decision_group === 'peer') return <span className="chip">peer</span>
   if (row.decision_group === 'todos') return <span className="chip all">todos</span>
+  // Analitos que o laboratório decidiu nunca comparar com «todos» (cTnI, RDW): assinalado.
+  const soPeer = row.comparison_flags.find(f => f.startsWith('Só frente ao peer group'))
+  if (soPeer) return <span className="chip peeronly" title={`${soPeer}. ${row.comparison_reason}`}>só peer</span>
   return <span className="chip none">sem grupo válido</span>
 }
 

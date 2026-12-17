@@ -7,6 +7,7 @@ Nunca se edita uma versão já usada numa avaliação: cria-se um ficheiro novo.
 |---|---|---|
 | `eta_limites_2026-12-15.csv` | Exportação fornecida por José Coelho em 2026-12-15 (cópia literal) | Maioria dos valores com data 2023-01-01; fontes Ricós/Westgard, In House, CLIA |
 | `eta_limites_2026-12-17.csv` | 2026-12-15 + RDW-SD (103503) = 3,8% | Valor indicado por José Coelho (EFLM BVD, especificação mínima); não verificado automaticamente na EFLM (termos de uso) |
+| `eta_limites_2026-12-17_v2.csv` | 2026-12-17 + RDW-CV (102503) = 3,8% (era 4,6%) | Decisão de José Coelho em 17/12/2026; a versão anterior já tinha sido usada numa avaliação, por isso não foi editada |
 
 ## Como criar uma versão actualizada
 

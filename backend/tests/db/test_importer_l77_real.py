@@ -50,3 +50,25 @@ def test_l77_um_resultado_por_analisador(conn: psycopg.Connection[Any], tmp_path
         for r in conn.execute("SELECT DISTINCT unit FROM v_result_current WHERE unit IS NOT NULL")
     }
     assert {"10^9/l", "10^12/l", "fl", "pg", "g/l", "%"} <= units
+
+
+def test_rdw_so_frente_ao_peer(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    """RDW-CV/SD nunca se comparam com «todos» (decisão de 17/12/2026) e ficam assinalados."""
+    from aeq.services.evaluator import SO_PEER_FLAG, evaluate_current
+
+    for p in sorted(Path(PDF_DIR or ".").glob("*.pdf")):
+        import_labquality_pdf(conn, p, storage_dir=tmp_path, actor="teste")
+    config = Path(__file__).resolve().parents[3] / "config"
+    evaluate_current(
+        conn,
+        criteria_path=config / "criterios_desempenho_2026-12-17.csv",
+        eta_path=config / "eta" / "eta_limites_2026-12-17_v2.csv",
+        actor="teste",
+    )
+    rows = conn.execute(
+        "SELECT d.decision_group, d.comparison_flags, d.justification, d.eta_pct "
+        "FROM v_decision_current d WHERE d.analyte_code IN (102503, 103503)"
+    ).fetchall()
+    assert rows and all(g is None for g, *_ in rows)
+    assert all(SO_PEER_FLAG in f and "[só frente ao peer group]" in j for _, f, j, _ in rows)
+    assert {str(e) for *_, e in rows} == {"3.8"}

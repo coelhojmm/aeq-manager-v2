@@ -35,3 +35,11 @@ test('coluna Equipamento só quando há vários resultados por amostra', () => {
   expect(screen.getByText('CRL-511')).toBeInTheDocument()
   expect(screen.getAllByTitle('XR-10')).toHaveLength(2)
 })
+
+test('assinala «só peer» quando o analito nunca se compara com todos', () => {
+  render(<Results rows={[row({ decision_group: null,
+    comparison_flags: ['Só frente ao peer group: analito sem comparação com todos os métodos (decisão do laboratório)'],
+    comparison_reason: 'peer group com n=6 < 10 e analito sem comparação com todos os métodos: RDW' })]} />)
+  expect(screen.getByText('só peer')).toBeInTheDocument()
+  expect(screen.queryByText('sem grupo válido')).not.toBeInTheDocument()
+})
