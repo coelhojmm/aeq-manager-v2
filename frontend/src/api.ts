@@ -228,3 +228,19 @@ export const catalog = {
   enrol: (id: number, year: number, status: EnrolmentStatus, rounds_planned: number | null, notes: string | null, reason: string) =>
     call<{ id: number }>('PUT', `/api/catalogo/programas/${id}/inscricoes/${year}`, { status, rounds_planned, notes, reason }),
 }
+
+// ---- Cobertura de critérios ------------------------------------------------------------------
+export type CoverageState = 'pronto' | 'falta_eta' | 'motor_por_implementar' | 'sem_criterio' | 'sem_codigo'
+export interface CoverageRow {
+  scheme_id: number; provider: string; org_code: string | null; internal_code: string | null; scheme_name: string
+  edeia_code: string; parameter: string; criterion_kind: string; criterion_text: string | null; criterion_note: string | null
+  eta_pct: Decimal | null; eta_note: string | null; state: CoverageState
+}
+export interface Coverage {
+  tabela_criterios: string; tabela_criterios_sha256: string; tabela_eta: string; tabela_eta_sha256: string
+  contagens: Record<CoverageState, number>; analitos: CoverageRow[]
+}
+export const coverageApi = {
+  get: () => call<Coverage>('GET', '/api/catalogo/cobertura'),
+  xlsxUrl: '/api/catalogo/cobertura.xlsx',
+}

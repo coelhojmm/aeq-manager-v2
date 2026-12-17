@@ -12,8 +12,6 @@ versão da tabela de ETa:
 
 from __future__ import annotations
 
-import csv
-import hashlib
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -36,6 +34,7 @@ from aeq.domain.rules import (
     parse_bias_sdi_rule,
 )
 from aeq.eta_table import EtaTable, load_eta_table
+from aeq.services.criteria_table import load_criteria_table
 
 ENGINE_VERSION = "criterio-departamento/2"  # 2: resultados censurados (16/12/2026)
 _OUTCOME_CODE = {
@@ -89,12 +88,6 @@ def _register_table(
     return int(row[0])
 
 
-def load_criteria_table(path: Path) -> tuple[dict[str, dict[str, str]], str]:
-    raw = path.read_bytes()
-    rows = csv.DictReader(raw.decode("utf-8-sig").splitlines())
-    return {r["Cod Core"].strip(): r for r in rows}, hashlib.sha256(raw).hexdigest()
-
-
 def evaluate_current(
     conn: psycopg.Connection[Any],
     *,
@@ -102,14 +95,16 @@ def evaluate_current(
     eta_path: Path,
     actor: str,
 ) -> EvaluationReport:
-    criteria, criteria_sha = load_criteria_table(criteria_path)
+    criteria = load_criteria_table(criteria_path)
+    criteria_sha = criteria.sha256
     eta: EtaTable = load_eta_table(eta_path)
     out = EvaluationReport()
     with conn.transaction():
         crit_id = _register_table(conn, "criterios", criteria_path, criteria_sha, actor)
         eta_id = _register_table(conn, "eta", eta_path, eta.sha256, actor)
         rows = conn.execute(
-            "SELECT r.result_version_id, s.code, r.analyte_code, r.value_kind, r.operator, "
+            "SELECT r.result_version_id, s.code, s.org_code, r.analyte_code, r.value_kind, "
+            "r.operator, "
             "r.value_numeric, r.target_numeric, r.n_participants, rr.sd_literal, "
             "rr.metrics_literal, d.id, d.criteria_table_id, d.eta_table_id, d.engine_version "
             "FROM v_result_current r JOIN scheme s ON s.id = r.scheme_id "
@@ -120,6 +115,7 @@ def evaluate_current(
         for (
             rv_id,
             scheme_code,
+            org_code,
             code,
             kind,
             op,
@@ -141,7 +137,7 @@ def evaluate_current(
             ):
                 out.unchanged += 1
                 continue
-            crow = criteria.get(scheme_code)
+            crow, _ = criteria.find(scheme_code, org_code)
             rule_text = crow["Criterio Falha"] if crow else "(programa sem linha na tabela)"
             rule = parse_bias_sdi_rule(rule_text) if crow else None
             choice = eta.choose(str(code))

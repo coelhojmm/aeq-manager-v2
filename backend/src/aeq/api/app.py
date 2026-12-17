@@ -30,7 +30,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
-from aeq.services import auth, eqa_catalog_admin, equipment_admin, records, report
+from aeq.services import auth, coverage, eqa_catalog_admin, equipment_admin, records, report
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -522,6 +522,22 @@ def put_eqa_enrolment(
         reason=body.reason,
     )
     return {"id": sid, "ano": year}
+
+
+@app.get("/api/catalogo/cobertura")
+def eqa_coverage(conn: Conn, _: Reader) -> dict[str, Any]:
+    """Analitos inscritos × critérios × ETa: o que está pronto a avaliar e o que falta."""
+    return coverage.compute_coverage(conn).as_dict()
+
+
+@app.get("/api/catalogo/cobertura.xlsx")
+def eqa_coverage_xlsx(conn: Conn, user: Reader) -> RawResponse:
+    data = coverage.coverage_xlsx(coverage.compute_coverage(conn), generated_by=user.username)
+    return RawResponse(
+        data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="cobertura_criterios.xlsx"'},
+    )
 
 
 @app.get("/api/catalogo/cargas")
