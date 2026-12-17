@@ -11,12 +11,14 @@ Cada PDF é importado na sua própria transacção: um erro num ficheiro não af
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import sys
 from pathlib import Path
 
 import psycopg
 
+from aeq.services.auth import AuthError, create_user
 from aeq.services.evaluator import evaluate_current
 from aeq.services.importer import import_labquality_pdf
 from aeq.services.records import pending_classification
@@ -93,6 +95,30 @@ def cmd_pendentes(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_criar_utilizador(args: argparse.Namespace) -> int:
+    """Cria um utilizador (uso típico: o primeiro administrador). Pede a palavra-passe."""
+    pw = getpass.getpass("Palavra-passe: ")
+    if pw != getpass.getpass("Repita: "):
+        print("As palavras-passe não coincidem")
+        return 1
+    with psycopg.connect(_db_url()) as conn:
+        conn.execute("SET search_path TO aeq")
+        try:
+            uid = create_user(
+                conn,
+                username=args.utilizador,
+                display_name=args.nome,
+                password=pw,
+                role=args.perfil,
+                actor=args.actor,
+            )
+        except AuthError as exc:
+            print(f"Recusado: {exc}")
+            return 1
+    print(f"Utilizador {args.utilizador} criado (id {uid}, perfil {args.perfil})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -106,8 +132,18 @@ def main(argv: list[str] | None = None) -> int:
     ava.add_argument("--criterios", help="Tabela de critérios (por omissão: a mais recente)")
     ava.add_argument("--eta", help="Tabela de ETa (por omissão: a mais recente em config/eta)")
     sub.add_parser("pendentes", help="Resultados em falha/avaliação técnica sem caso aberto")
+    cu = sub.add_parser("criar-utilizador", help="Criar conta local (ex.: 1.º administrador)")
+    cu.add_argument("--utilizador", required=True)
+    cu.add_argument("--nome", required=True)
+    cu.add_argument("--perfil", choices=["leitura", "tecnico", "admin"], required=True)
+    cu.add_argument("--actor", required=True, help="Quem cria (fica na auditoria)")
     args = parser.parse_args(argv)
-    commands = {"importar": cmd_importar, "avaliar": cmd_avaliar, "pendentes": cmd_pendentes}
+    commands = {
+        "importar": cmd_importar,
+        "avaliar": cmd_avaliar,
+        "pendentes": cmd_pendentes,
+        "criar-utilizador": cmd_criar_utilizador,
+    }
     return commands[args.cmd](args)
 
 

@@ -9,7 +9,7 @@ Princípios (fatia C):
   Causa desconhecida fica "indeterminada", nunca "analítica".
 * Cada operação escreve também em ``audit_log``.
 
-Regras de fecho de caso (PROPOSTA, a validar com o responsável científico, inspirada na
+Regras de fecho de caso (APROVADAS pelo responsável científico em 15/12/2026; inspiradas na
 secção 5 do Plano de AEQ do departamento):
 
 * qualquer caso: categoria obrigatória;

@@ -12,7 +12,9 @@ Fluxo, numa só transacção (tudo ou nada):
   6. Entrada no audit_log.
 
 Linhas duplicadas para a mesma chave no mesmo documento (ex.: AMH com duas linhas por
-amostra) ficam no RAW mas NÃO são projectadas: exigem decisão humana (aviso no relatório).
+amostra): conta a PRIMEIRA linha de cada amostra (regra confirmada pelo responsável
+científico em 15/12/2026 para a AMH, ronda 25/1); as seguintes ficam no RAW, não são
+projectadas e geram um aviso informativo.
 """
 
 from __future__ import annotations
@@ -219,7 +221,7 @@ def import_labquality_pdf(
                     out.not_projected += 1
                     out.warnings.append(
                         f"{page.analyte_literal} {h.sample_label}: mais de uma linha na ronda "
-                        "(réplica?) — só a primeira foi projectada; decidir manualmente"
+                        "— conta a primeira (regra confirmada); as restantes ficam só no RAW"
                     )
                     continue
                 seen.add(key)

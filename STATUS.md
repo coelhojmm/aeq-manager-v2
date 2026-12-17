@@ -32,7 +32,8 @@ Actualizado: 2026-12-15
 - Fatia A (branch feat/importacao-labquality): serviço de importação = via única de escrita
   (`aeq/services/importer.py`, CLI `python -m aeq.cli importar`). Idempotente por SHA-256, PDF
   guardado inalterado, RAW literal, projecção versionada com correction_event na reimportação,
-  auditoria. Os 6 PDFs de 2025: 139 RAW, 131 projectados, 6 fora do CORE, 2 AMH não projectados.
+  auditoria. Os 6 PDFs de 2025: 139 RAW, 131 projectados, 6 fora do CORE, 2 AMH não projectados
+  (linhas repetidas por amostra: conta a primeira — regra confirmada em 15/12/2026).
 - Fatia B (branch feat/avaliacao-persistida, sobre a A): migração 0002 (decision +
   reference_table_version, imutáveis), `aeq/services/evaluator.py`, CLI `avaliar`. Cada decisão
   guarda versões (SHA-256) das tabelas, grupo de comparação, origem das métricas e justificação;
@@ -42,16 +43,21 @@ Actualizado: 2026-12-15
   (transporte, amostras danificadas, erro do organizador; efeito só registo / excluir ronda /
   excluir analitos), casos ligados a resultados OU a um ensaio sem resultado (não submissão),
   histórico de casos escrito por gatilho, casos fechados congelados. Serviço
-  services/records.py com regras de fecho (PROPOSTA): categoria; causa provável salvo
+  services/records.py com regras de fecho (aprovadas 15/12): categoria; causa provável salvo
   "indeterminada"; analítica exige impacto nos doentes e ≥ 1 acção correctiva concluída.
   CLI `pendentes`.
 - Fatia D (branch feat/api, sobre a C): API FastAPI em backend/src/aeq/api (leitura: programas,
   resumo, resultados com filtros, detalhe com versões/decisões/comentários/casos, série por
   analito, pendentes, ocorrências, casos com histórico; escrita só via services/records.py).
-  Decimais saem como texto (I7). Autenticação POR DECIDIR: só existe modo dev explícito
-  (AEQ_AUTH_MODE=dev + cabeçalho X-AEQ-Utilizador); sem ele a API recusa tudo (503).
+  Decimais saem como texto (I7).
+- Contas locais (branch feat/contas-locais, sobre a D; decisão de 15/12): migração 0004
+  (app_user, app_session), services/auth.py — Argon2id, mínimo 15 caracteres sem regras de
+  composição (NIST SP 800-63B-4), bloqueio 15 min após 5 falhas, sessão por cookie HttpOnly
+  SameSite=Strict com token guardado só em SHA-256, 30 min inactividade / 12 h máximo,
+  perfis leitura < tecnico < admin; CLI `criar-utilizador` para o 1.º administrador.
+  Modo dev (AEQ_AUTH_MODE=dev + X-AEQ-Utilizador) só para desenvolvimento/testes.
   Arranque: `AEQ_DATABASE_URL=... AEQ_AUTH_MODE=dev uv run uvicorn aeq.api.app:app`; /docs.
-- Total: 142 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Total: 152 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

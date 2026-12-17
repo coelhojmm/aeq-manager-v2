@@ -320,7 +320,7 @@ def _assign_samples(page: AnalytePage) -> None:
             if r.sample_label in current:
                 page.warnings.append(
                     f"Amostra {r.sample_label} com mais de uma linha na ronda actual "
-                    "(réplica ou duplicado) — confirmar"
+                    "— conta a primeira (regra confirmada em 15/12/2026)"
                 )
             current.setdefault(r.sample_label, r)
     free = set(current)

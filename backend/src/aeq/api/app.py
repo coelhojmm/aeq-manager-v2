@@ -16,19 +16,20 @@ Regras:
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any
 
 import psycopg
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Cookie, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
-from aeq.api.deps import Conn, User
-from aeq.services import records
+from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
+from aeq.services import auth, records
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -39,6 +40,11 @@ app = FastAPI(
 
 @app.exception_handler(records.RecordError)
 async def _record_error(_: Request, exc: records.RecordError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(auth.AuthError)
+async def _auth_error(_: Request, exc: auth.AuthError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
@@ -103,12 +109,12 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/utilizador")
-def whoami(user: User) -> dict[str, str]:
-    return {"utilizador": user}
+def whoami(user: Reader) -> dict[str, str]:
+    return {"utilizador": user.username, "nome": user.display_name, "perfil": user.role}
 
 
 @app.get("/api/programas")
-def schemes(conn: Conn, _: User) -> list[Any]:
+def schemes(conn: Conn, _: Reader) -> list[Any]:
     return _rows(
         conn,
         "SELECT s.id, s.code, s.name, p.code AS provider, "
@@ -120,7 +126,7 @@ def schemes(conn: Conn, _: User) -> list[Any]:
 
 
 @app.get("/api/resumo")
-def summary(conn: Conn, _: User, programa: str | None = None) -> dict[str, Any]:
+def summary(conn: Conn, _: Reader, programa: str | None = None) -> dict[str, Any]:
     """Contagens por decisão (grão: 1 resultado vigente) e por grupo de comparação."""
     where, params = ("WHERE s.code = %s", [programa]) if programa else ("", [])
     base = "FROM v_decision_current d JOIN scheme s ON s.id = d.scheme_id " + where
@@ -140,7 +146,7 @@ def summary(conn: Conn, _: User, programa: str | None = None) -> dict[str, Any]:
 @app.get("/api/resultados")
 def results(
     conn: Conn,
-    _: User,
+    _: Reader,
     programa: str | None = None,
     ronda: str | None = None,
     analito: int | None = None,
@@ -168,7 +174,7 @@ def results(
 
 
 @app.get("/api/resultados/{result_key_id}")
-def result_detail(conn: Conn, _: User, result_key_id: int) -> dict[str, Any]:
+def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
     """Resultado vigente + histórico de versões e decisões + comentários + casos ligados."""
     row = _one(conn, f"{RESULT_SELECT} WHERE d.result_key_id = %s", (result_key_id,), "Resultado")
     row["versoes"] = _rows(
@@ -209,7 +215,7 @@ def result_detail(conn: Conn, _: User, result_key_id: int) -> dict[str, Any]:
 
 @app.get("/api/analitos/{analyte_code}/serie")
 def analyte_series(
-    conn: Conn, _: User, analyte_code: int, programa: str | None = None
+    conn: Conn, _: Reader, analyte_code: int, programa: str | None = None
 ) -> dict[str, Any]:
     """Série temporal de um analito (para os gráficos de tendência e do triângulo ETa)."""
     analyte = _one(
@@ -229,12 +235,12 @@ def analyte_series(
 
 
 @app.get("/api/pendentes")
-def pending(conn: Conn, _: User) -> list[Any]:
+def pending(conn: Conn, _: Reader) -> list[Any]:
     return [_plain(p.__dict__) for p in records.pending_classification(conn)]
 
 
 @app.get("/api/ocorrencias")
-def round_events(conn: Conn, _: User, programa: str | None = None) -> list[Any]:
+def round_events(conn: Conn, _: Reader, programa: str | None = None) -> list[Any]:
     where, params = ("WHERE s.code = %s", [programa]) if programa else ("", [])
     return _rows(
         conn,
@@ -245,7 +251,7 @@ def round_events(conn: Conn, _: User, programa: str | None = None) -> list[Any]:
 
 
 @app.get("/api/casos")
-def cases(conn: Conn, _: User, estado: str | None = None) -> list[Any]:
+def cases(conn: Conn, _: Reader, estado: str | None = None) -> list[Any]:
     where, params = ("WHERE ic.status = %s", [estado]) if estado else ("", [])
     return _rows(
         conn,
@@ -259,7 +265,7 @@ def cases(conn: Conn, _: User, estado: str | None = None) -> list[Any]:
 
 
 @app.get("/api/casos/{case_id}")
-def case_detail(conn: Conn, _: User, case_id: int) -> dict[str, Any]:
+def case_detail(conn: Conn, _: Reader, case_id: int) -> dict[str, Any]:
     row = _one(conn, "SELECT * FROM investigation_case WHERE id = %s", (case_id,), "Caso")
     row["resultados"] = _rows(
         conn,
@@ -330,20 +336,20 @@ def _scheme_id(conn: psycopg.Connection[Any], code: str) -> int:
 
 
 @app.post("/api/resultados/{result_key_id}/comentarios", status_code=201)
-def post_comment(conn: Conn, user: User, result_key_id: int, body: CommentIn) -> dict[str, int]:
+def post_comment(conn: Conn, user: Tech, result_key_id: int, body: CommentIn) -> dict[str, int]:
     _one(conn, "SELECT id FROM result_key WHERE id = %s", (result_key_id,), "Resultado")
     cid = records.add_result_comment(
         conn,
         result_key_id=result_key_id,
         text=body.text,
-        author=user,
+        author=user.username,
         supersedes_id=body.supersedes_id,
     )
     return {"id": cid}
 
 
 @app.post("/api/ocorrencias", status_code=201)
-def post_round_event(conn: Conn, user: User, body: RoundEventIn) -> dict[str, int]:
+def post_round_event(conn: Conn, user: Tech, body: RoundEventIn) -> dict[str, int]:
     eid = records.record_round_event(
         conn,
         scheme_id=_scheme_id(conn, body.scheme_code),
@@ -351,18 +357,18 @@ def post_round_event(conn: Conn, user: User, body: RoundEventIn) -> dict[str, in
         kind=body.kind,
         effect=body.effect,
         text=body.text,
-        author=user,
+        author=user.username,
         analyte_codes=body.analyte_codes,
     )
     return {"id": eid}
 
 
 @app.post("/api/casos", status_code=201)
-def post_case(conn: Conn, user: User, body: CaseIn) -> dict[str, int]:
+def post_case(conn: Conn, user: Tech, body: CaseIn) -> dict[str, int]:
     scheme_id = _scheme_id(conn, body.scheme_code) if body.scheme_code else None
     cid = records.open_case(
         conn,
-        author=user,
+        author=user.username,
         description=body.description,
         result_key_ids=body.result_key_ids,
         scheme_id=scheme_id,
@@ -374,17 +380,17 @@ def post_case(conn: Conn, user: User, body: CaseIn) -> dict[str, int]:
 
 
 @app.patch("/api/casos/{case_id}")
-def patch_case(conn: Conn, user: User, case_id: int, body: CaseUpdate) -> dict[str, int]:
-    records.update_case(conn, case_id, actor=user, **body.model_dump())
+def patch_case(conn: Conn, user: Tech, case_id: int, body: CaseUpdate) -> dict[str, int]:
+    records.update_case(conn, case_id, actor=user.username, **body.model_dump())
     return {"id": case_id}
 
 
 @app.post("/api/casos/{case_id}/accoes", status_code=201)
-def post_action(conn: Conn, user: User, case_id: int, body: ActionIn) -> dict[str, int]:
+def post_action(conn: Conn, user: Tech, case_id: int, body: ActionIn) -> dict[str, int]:
     aid = records.add_action(
         conn,
         case_id,
-        actor=user,
+        actor=user.username,
         kind=body.kind,
         description=body.description,
         owner=body.owner,
@@ -394,12 +400,112 @@ def post_action(conn: Conn, user: User, case_id: int, body: ActionIn) -> dict[st
 
 
 @app.post("/api/accoes/{action_id}/concluir")
-def post_action_done(conn: Conn, user: User, action_id: int, body: ActionDone) -> dict[str, int]:
-    records.complete_action(conn, action_id, actor=user, effective=body.effective)
+def post_action_done(conn: Conn, user: Tech, action_id: int, body: ActionDone) -> dict[str, int]:
+    records.complete_action(conn, action_id, actor=user.username, effective=body.effective)
     return {"id": action_id}
 
 
 @app.post("/api/casos/{case_id}/fechar")
-def post_close_case(conn: Conn, user: User, case_id: int) -> dict[str, int]:
-    records.close_case(conn, case_id, actor=user)
+def post_close_case(conn: Conn, user: Tech, case_id: int) -> dict[str, int]:
+    records.close_case(conn, case_id, actor=user.username)
     return {"id": case_id}
+
+
+# ---------------------------------------------------------------------------------------------
+# Sessão e utilizadores (contas locais)
+# ---------------------------------------------------------------------------------------------
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class UserIn(BaseModel):
+    username: str
+    display_name: str
+    password: str
+    role: str
+
+
+class UserUpdate(BaseModel):
+    role: str | None = None
+    active: bool | None = None
+    display_name: str | None = None
+
+
+def _cookie_secure() -> bool:
+    return os.environ.get("AEQ_COOKIE_SECURE", "1") != "0"
+
+
+@app.post("/api/sessao")
+def post_login(conn: Conn, body: LoginIn, response: Response) -> dict[str, str]:
+    out = auth.login(conn, body.username, body.password)
+    if out is None:
+        # Sem excepção: o registo da tentativa falhada fica confirmado na base.
+        response.status_code = 401
+        return {"detail": "Utilizador ou palavra-passe inválidos, ou conta bloqueada"}
+    token, principal = out
+    response.set_cookie(
+        COOKIE,
+        token,
+        httponly=True,
+        secure=_cookie_secure(),
+        samesite="strict",
+        max_age=int(auth.ABSOLUTE.total_seconds()),
+        path="/",
+    )
+    return {
+        "utilizador": principal.username,
+        "nome": principal.display_name,
+        "perfil": principal.role,
+    }
+
+
+@app.delete("/api/sessao", status_code=204)
+def delete_login(
+    conn: Conn, response: Response, aeq_sessao: Annotated[str | None, Cookie()] = None
+) -> None:
+    if aeq_sessao:
+        auth.logout(conn, aeq_sessao)
+    response.delete_cookie(COOKIE, path="/")
+
+
+@app.post("/api/utilizador/palavra-passe", status_code=204)
+def post_password(conn: Conn, user: Reader, body: PasswordChange) -> None:
+    if not auth.verify_password(conn, user.user_id, body.current_password):
+        raise HTTPException(403, "Palavra-passe actual incorrecta")
+    auth.set_password(conn, user.user_id, new_password=body.new_password, actor=user.username)
+
+
+@app.get("/api/utilizadores")
+def users(conn: Conn, _: Admin) -> list[Any]:
+    return _rows(
+        conn,
+        "SELECT id, username, display_name, role, active, created_at, created_by, "
+        "password_changed_at, locked_until FROM app_user ORDER BY username",
+    )
+
+
+@app.post("/api/utilizadores", status_code=201)
+def post_user(conn: Conn, admin: Admin, body: UserIn) -> dict[str, int]:
+    uid = auth.create_user(
+        conn,
+        username=body.username,
+        display_name=body.display_name,
+        password=body.password,
+        role=body.role,
+        actor=admin.username,
+    )
+    return {"id": uid}
+
+
+@app.patch("/api/utilizadores/{user_id}")
+def patch_user(conn: Conn, admin: Admin, user_id: int, body: UserUpdate) -> dict[str, int]:
+    if user_id == admin.user_id and (body.active is False or body.role not in (None, "admin")):
+        raise HTTPException(422, "Não pode retirar a si próprio o acesso de administrador")
+    auth.update_user(conn, user_id, actor=admin.username, **body.model_dump())
+    return {"id": user_id}
