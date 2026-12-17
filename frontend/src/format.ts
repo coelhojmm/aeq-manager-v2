@@ -63,3 +63,17 @@ export function roundDec(value: string | null | undefined, places: number): stri
   const out = ip + fp
   return /^[0.]+$/.test(out) ? out : sign + out
 }
+
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+/** "2025-03" → "março 2025". */
+export function monthLabel(period: string): string {
+  const [y, m] = period.split('-').map(Number)
+  return `${MONTHS[m - 1]} ${y}`
+}
+
+/** Ano de referência implícito no rótulo Labquality "AA/n" (ex.: "25/4" → 2025). */
+export function defaultRef(roundLabel: string): number | null {
+  const m = /^(\d{2})\//.exec(roundLabel.trim())
+  return m ? 2000 + Number(m[1]) : null
+}

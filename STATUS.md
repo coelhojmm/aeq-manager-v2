@@ -69,7 +69,18 @@ Actualizado: 2026-12-15
   editáveis-com-histórico, casos e histórico de decisões) e Registos e acções (por classificar,
   casos com classificação/acções/fecho/histórico, ocorrências por ensaio, falha administrativa
   sem resultado; contadores de falhas do método vs administrativas). Perfil leitura sem escrita.
-- Total: 152 testes backend + 12 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Fatia F (branch feat/relatorio-mensal, sobre a E2): migração 0005 round_treatment — "Data
+  tratamento" de cada ensaio (decisão de 16/12: uma data por ensaio, comum a todos os
+  analitos; define o mês do relatório e o período do estudo de desempenho; alterar exige
+  motivo; histórico imutável; sem data = "por tratar", fora dos meses). Ano de referência guardado à parte do ano do
+  tratamento (os últimos ensaios de um ano são tratados no seguinte); podem registar-se datas
+  de ensaios ainda não importados ("por importar"). CLI `data-tratamento` e `datas-tratamento`
+  (carga CSV, config/datas_tratamento/2025.csv), GET/POST /api/datas-tratamento. services/report.py: grão (mês de tratamento, programa, ano de referência);
+  fora do denominador educativos, não submetidas, excluídas por ocorrência, por avaliar e
+  não avaliáveis (decisão de 16/12: fora, contados à parte; a política 'dentro' fica só para análise); fora do critério repartido pela causa do caso;
+  só a analítica é falha do método; falhas administrativas sem resultado à parte.
+  GET /api/relatorio e /api/relatorio.xlsx. Vista "Relatório mensal" + datas de tratamento.
+- Total: 160 testes backend + 14 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.

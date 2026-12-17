@@ -25,11 +25,12 @@ from typing import Annotated, Any
 import psycopg
 from fastapi import Cookie, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.responses import Response as RawResponse
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
-from aeq.services import auth, records
+from aeq.services import auth, records, report
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -509,3 +510,87 @@ def patch_user(conn: Conn, admin: Admin, user_id: int, body: UserUpdate) -> dict
         raise HTTPException(422, "Não pode retirar a si próprio o acesso de administrador")
     auth.update_user(conn, user_id, actor=admin.username, **body.model_dump())
     return {"id": user_id}
+
+
+# ---------------------------------------------------------------------------------------------
+# Relatório mensal
+# ---------------------------------------------------------------------------------------------
+@app.get("/api/relatorio")
+def monthly(
+    conn: Conn,
+    _: Reader,
+    ano: int | None = None,
+    programa: str | None = None,
+    nao_avaliaveis: str = "fora",
+    ano_referencia: int | None = None,
+) -> list[Any]:
+    if nao_avaliaveis not in report.UNASSESSED_POLICIES:
+        raise HTTPException(422, "nao_avaliaveis deve ser fora, nao_conforme ou conforme")
+    rows = report.monthly_report(
+        conn,
+        year=ano,
+        scheme_code=programa,
+        unassessed=nao_avaliaveis,
+        reference_year=ano_referencia,
+    )
+    return [_plain(r.as_dict()) for r in rows]
+
+
+@app.get("/api/relatorio.xlsx")
+def monthly_xlsx(
+    conn: Conn,
+    user: Reader,
+    ano: int | None = None,
+    programa: str | None = None,
+    nao_avaliaveis: str = "fora",
+    ano_referencia: int | None = None,
+) -> RawResponse:
+    if nao_avaliaveis not in report.UNASSESSED_POLICIES:
+        raise HTTPException(422, "nao_avaliaveis deve ser fora, nao_conforme ou conforme")
+    rows = report.monthly_report(
+        conn,
+        year=ano,
+        scheme_code=programa,
+        unassessed=nao_avaliaveis,
+        reference_year=ano_referencia,
+    )
+    data = report.report_xlsx(rows, unassessed=nao_avaliaveis, generated_by=user.username)
+    name = f"relatorio_aeq_{ano or 'todos'}.xlsx"
+    return RawResponse(
+        data,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+class TreatmentIn(BaseModel):
+    scheme_code: str
+    round_label: str
+    treated_on: date
+    reference_year: int | None = None
+    note: str | None = None
+
+
+@app.get("/api/datas-tratamento")
+def get_treatment_dates(conn: Conn, _: Reader) -> list[Any]:
+    return [
+        _plain({**r, "treated_on": r["treated_on"].isoformat() if r["treated_on"] else None})
+        for r in report.treatment_dates(conn)
+    ]
+
+
+@app.post("/api/datas-tratamento", status_code=201)
+def post_treatment_date(conn: Conn, user: Tech, body: TreatmentIn) -> dict[str, str]:
+    try:
+        report.set_treatment_date(
+            conn,
+            scheme_id=_scheme_id(conn, body.scheme_code),
+            round_label=body.round_label,
+            treated_on=body.treated_on,
+            reference_year=body.reference_year,
+            note=body.note,
+            actor=user.username,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"estado": "registado"}
