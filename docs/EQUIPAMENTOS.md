@@ -77,3 +77,11 @@ diferenças antes de aplicar.
 API: `GET /api/equipamentos?estado=em_servico|fora_de_servico|todos`, `GET /api/equipamentos/{id}`,
 `POST /api/equipamentos`, `PATCH /api/equipamentos/{id}`, `POST …/{id}/fim-servico`,
 `POST …/{id}/estado`, `POST …/{id}/eliminar`.
+
+## Equipamento indicado nos relatórios do organizador
+
+O relatório pode trazer um equipamento desactualizado (registo do laboratório no organizador não
+actualizado). O RAW guarda sempre o literal; `config/equipamentos/equipamento_relatorio_alias.csv`
+diz qual o modelo real (ex.: L13 Troponin I «e602» → e801, decisão de 17/12/2026). O módulo
+concreto (CRL-…) vem da tabela analito × módulo, ainda por receber; até lá os resultados não
+têm módulo atribuído.
