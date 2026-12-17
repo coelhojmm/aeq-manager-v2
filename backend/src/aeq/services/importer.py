@@ -274,6 +274,30 @@ def import_labquality_pdf(
     return out
 
 
+# Labquality (secção «Report info», relatórios L13 e L15 de 2025): o Algoritmo A só é usado com
+# n ≥ 12 no grupo; com 2–11 resultados o alvo é a média após exclusão ±3SD da mediana e
+# u = SEM; com n = 1 não há alvo.
+_ALG_A_MIN_N = 12
+
+
+def _spec_for_group(
+    spec: catalog.TargetSpec | None, peer: GroupStats | None
+) -> catalog.TargetSpec | None:
+    if spec is None or spec.assignment != "algoritmo_a_iso13528":
+        return spec
+    n = _int(peer.n_literal) if peer else None
+    if n is None or n >= _ALG_A_MIN_N:
+        return spec
+    if n < 2:
+        return None
+    return catalog.TargetSpec(
+        "media_apos_exclusao_3sd",
+        Decimal(1),
+        f"Relatório Labquality: grupo com n={n} (2–11) → média após exclusão ±3SD da "
+        "mediana, u = SEM (Algoritmo A só com n ≥ 12)",
+    )
+
+
 def _target_meta(spec: catalog.TargetSpec | None, peer: GroupStats | None) -> dict[str, Any]:
     """Metadados do valor-alvo (consenso do grupo do método).
 
@@ -284,6 +308,7 @@ def _target_meta(spec: catalog.TargetSpec | None, peer: GroupStats | None) -> di
     """
     sem = _exact(peer.sem_literal) if peer else None
     sd = _exact(peer.sd_literal) if peer else None  # "<0.1" não é exacto → sem conclusão
+    spec = _spec_for_group(spec, peer)
     u = spec.u_factor * sem if spec and sem is not None else None
     return {
         "target_assignment": spec.assignment if spec else None,

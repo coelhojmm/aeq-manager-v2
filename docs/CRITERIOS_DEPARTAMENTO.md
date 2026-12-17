@@ -72,3 +72,25 @@ resultados com SEM publicado têm u não desprezável.
 | `criterios_desempenho_2026-12-17.csv` | L70 (LQ 2281, Interleucina-6) passa a activo (`Inativo=False`); nova linha L2.1 (LQ 2202, Lp(a)) com o critério do L2 | J. Coelho, 17/12/2026: «o L70 continua ativo»; «usa o mesmo critério no LQ2.1» |
 
 Os serviços usam a versão mais recente; as anteriores ficam para reavaliação e auditoria.
+
+## Analitos sem comparação com «todos os métodos» (motor v3, 17/12/2026)
+
+A regra «peer group com n < 10 → avaliar frente a todos» pressupõe que os métodos medem o mesmo
+(o Plano 4.1 b exige homogeneidade). Não é o caso da troponina I: os métodos de cTnI não estão
+harmonizados e diferem sistematicamente entre si (ver Tate et al., Clin Chem Lab Med
+2008;46:1489–1500, doi:10.1515/CCLM.2008.291). No L13 de 2025 a comparação com «todos»
+produzia BIAS de +263% a +1369% (CV de todos 40–107%), ou seja, 10 «falhas» que refletem a
+diferença entre fabricantes e não o desempenho do laboratório.
+
+`config/comparacao/sem_comparacao_todos.csv` lista os analitos (código Edeia) que nunca se
+comparam com «todos»; com peer < 10 decide só o BIAS publicado frente ao próprio método (n = 1 →
+não avaliável; BIAS > ETa → avaliação técnica). Estado: **proposta, aguarda decisão do
+responsável** (cTnI, 2643).
+
+## Valor-alvo Labquality e tamanho do grupo
+
+Os relatórios L13 e L15 declaram: Algoritmo A (ISO 13528) só com n ≥ 12 no grupo, u = 1,25·SEM;
+com 2–11 resultados o alvo é a média após exclusão ±3SD da mediana, u = SEM; n = 1 sem alvo.
+O importador aplica esta regra desde 17/12/2026. Resultados do L15 importados antes (cerca de
+10 com n entre 2 e 11) mantêm a atribuição anterior (u sobrestimado em 25%); a decisão
+(aceitável/falha) não depende deste metadado.

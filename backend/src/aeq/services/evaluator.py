@@ -12,6 +12,7 @@ versão da tabela de ETa:
 
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -21,6 +22,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from aeq.domain.comparison import (
+    ComparisonChoice,
     ComparisonGroup,
     GroupStats,
     bias_pct,
@@ -34,9 +36,24 @@ from aeq.domain.rules import (
     parse_bias_sdi_rule,
 )
 from aeq.eta_table import EtaTable, load_eta_table
+from aeq.services.catalog import CONFIG_DIR
 from aeq.services.criteria_table import load_criteria_table
 
-ENGINE_VERSION = "criterio-departamento/2"  # 2: resultados censurados (16/12/2026)
+ENGINE_VERSION = "criterio-departamento/3"
+# 2: resultados censurados (16/12/2026)
+# 3: analitos sem comparação com «todos» (config/comparacao/sem_comparacao_todos.csv, 17/12/2026)
+
+NO_ALL_FILE = CONFIG_DIR / "comparacao" / "sem_comparacao_todos.csv"
+
+
+def load_no_all_codes(path: Path = NO_ALL_FILE) -> dict[str, str]:
+    """Analitos (código Edeia) que nunca se comparam com «todos os métodos» → motivo."""
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as f:
+        return {r["codigo_edeia"].strip(): r["motivo"].strip() for r in csv.DictReader(f)}
+
+
 _OUTCOME_CODE = {
     Outcome.ACCEPTABLE: "aceitavel",
     Outcome.METHOD_FAILURE: "falha",
@@ -94,9 +111,11 @@ def evaluate_current(
     criteria_path: Path,
     eta_path: Path,
     actor: str,
+    no_all_path: Path | None = None,
 ) -> EvaluationReport:
     criteria = load_criteria_table(criteria_path)
     criteria_sha = criteria.sha256
+    no_all = load_no_all_codes() if no_all_path is None else load_no_all_codes(no_all_path)
     eta: EtaTable = load_eta_table(eta_path)
     out = EvaluationReport()
     with conn.transaction():
@@ -151,6 +170,12 @@ def evaluate_current(
                 cv_pct=dec(allm.get("cv")),
             )
             comp = choose_comparison(peer, all_g)
+            if comp.group is ComparisonGroup.ALL and str(code) in no_all:
+                comp = ComparisonChoice(
+                    None,
+                    f"peer group com n={peer.n} < 10 e analito sem comparação com todos os "
+                    f"métodos: {no_all[str(code)]}",
+                )
             if comp.group is ComparisonGroup.ALL:
                 b, s = bias_pct(x, all_g.mean), sdi_calc(x, all_g.mean, all_g.sd)
                 b_or = s_or = "calculado"

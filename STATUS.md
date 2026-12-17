@@ -109,7 +109,10 @@ Actualizado: 2026-12-15
   por vezes uma linha agregada inactiva); agora procura (código interno, código do organizador).
 - Migração 0012: códigos internos partilhados entre organizadores só quando declarados (E36).
   Tabela de critérios 2026-12-17 (L70 activo).
-- Total: 217 testes backend + 23 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- L13 (Marcadores cardíacos, LQ 2541) 2025 importado: extractor 1.1.0 (amostra em duas linhas,
+  páginas de continuação do histórico), alvo Labquality dependente de n, motor v3 (analitos sem
+  comparação com «todos»: cTnI, proposta). Testes golden com AEQ_REAL_PDF_DIR_L13.
+- Total: 222 testes backend + 23 frontend (vitest) (13 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
