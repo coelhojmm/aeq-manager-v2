@@ -63,3 +63,12 @@ o relatório não a declara), rastreabilidade (consenso → não rastreável), c
 ("desconhecida": o organizador não a declara) e se u < 0,3·σ (ISO 13528: incerteza do alvo
 desprezável; caso contrário o z deve ser interpretado com cautela / z′). Dados 2025: 23 dos 73
 resultados com SEM publicado têm u não desprezável.
+
+## Versões da tabela de critérios
+
+| Ficheiro | Alteração | Origem |
+|---|---|---|
+| `criterios_desempenho_2026-12-15.csv` | cópia literal da tabela do departamento | J. Coelho, 15/12/2026 |
+| `criterios_desempenho_2026-12-17.csv` | L70 (LQ 2281, Interleucina-6) passa a activo (`Inativo=False`) | J. Coelho, 17/12/2026: «o L70 continua ativo» |
+
+Os serviços usam a versão mais recente; as anteriores ficam para reavaliação e auditoria.

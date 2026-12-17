@@ -124,6 +124,22 @@ def test_codigo_interno_nao_se_partilha_entre_organizadores(
         )
 
 
+def test_codigo_partilhado_declarado_e36(conn: psycopg.Connection[Any]) -> None:
+    """E36 é partilhado por ECAT 502 e PNAEQ 1B (J. Coelho, 17/12/2026); o resto mantém a regra."""
+    ids = _seed(conn)
+    conn.execute(
+        "INSERT INTO scheme (provider_id, org_code, code, name) VALUES (%s, '502', 'E36', 's2')",
+        (ids["ECAT"],),
+    )
+    conn.execute(
+        "INSERT INTO scheme (provider_id, org_code, code, name) VALUES (%s, '1B', 'e36', 's1')",
+        (ids["INSA"],),
+    )
+    assert conn.execute("SELECT count(*) FROM scheme WHERE upper(code) = 'E36'").fetchone() == (2,)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        conn.execute("DELETE FROM scheme_code_shared WHERE code = 'E36'")
+
+
 def test_correspondencia_e_edeia_inactivo(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
     """ECAT 416 = ECAT 1001 e "Screen 1" (ECAT 1B) = PNAEQ 1B (J. Coelho, 16/12/2026)."""
     ids = _seed(conn)

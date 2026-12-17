@@ -76,13 +76,18 @@ que não é BIAS/SDI, ex.: qualitativo), `falta_eta`, `pronto`. A procura na tab
 organizador (activas primeiro); sem isso usa a única linha activa do código interno e anota-o.
 O Excel das lacunas (`/api/catalogo/cobertura.xlsx`) tem resumo por programa com fórmulas.
 
+## Códigos partilhados entre organizadores (migração 0012)
+
+A regra «um código interno não se partilha entre organizadores» mantém-se, salvo códigos
+declarados em `scheme_code_shared` (com motivo; tabela imutável). Único caso: E36 = ECAT 502
+(Screen 2) + PNAEQ 1B (Screen 1), decisão do laboratório de 17/12/2026. Decisões de 17/12:
+LQ-2202 = L2.1 (distinto do L2); o laboratório responde ao LQ-5460 (L79), não ao 5462 (L72).
+
 ## Pendente (aguarda o laboratório)
 
-* códigos internos de PNAEQ 1B e Labquality 2202 (referências do fornecedor confirmadas;
-  falta saber se o código interno é igual à referência ou fica vazio). ECAT 413 e LQ 2610
-  desactivados (não CORE); LQ 5460 tem nota (responde-se no 5462);
-* tabela de critérios: L79 = LQ 5460 activo e L72 = LQ 5462 inactivo (contrário ao que o
-  laboratório faz); L70 (IL-6) inactivo;
+* Lp(a) (Edeia 233) vem nos relatórios do LQ-2200 (L2) de 2025 e está inscrito no L2; o
+  LQ-2202 (L2.1) ficou sem analitos — confirmar onde deve ficar;
+* LQ-5462 (L72): o laboratório não responde (responde ao 5460, L79); decidir se fica activo;
 * inscrição 2027 da UK NEQAS e da RIQAS (19 a confirmar);
 * centros da UK NEQAS deduzidos do website;
 * significado das marcas da lista (1 IMN, 2 RIA, 3 QAL);

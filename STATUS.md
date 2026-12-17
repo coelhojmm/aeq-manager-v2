@@ -107,7 +107,9 @@ Actualizado: 2026-12-15
   interno / sem critério / critério ainda não suportado pelo motor / falta ETa / pronto).
   Correcção: a tabela de critérios era indexada só pelo código interno (vencia a última linha,
   por vezes uma linha agregada inactiva); agora procura (código interno, código do organizador).
-- Total: 216 testes backend + 23 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Migração 0012: códigos internos partilhados entre organizadores só quando declarados (E36).
+  Tabela de critérios 2026-12-17 (L70 activo).
+- Total: 217 testes backend + 23 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
