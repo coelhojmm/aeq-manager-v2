@@ -29,6 +29,14 @@ from decimal import Decimal
 from enum import StrEnum
 
 
+def _fmt(value: Decimal) -> str:
+    """Texto da justificação: valores publicados ficam como impressos; calculados → 2 decimais."""
+    exp = value.as_tuple().exponent
+    if isinstance(exp, int) and exp < -2:
+        return str(value.quantize(Decimal("0.01")))
+    return str(value)
+
+
 class TargetTraceability(StrEnum):
     REFERENCE = "VARSR"  # rastreável a sistema de referência
     CONSENSUS = "ANC/VANRSR"  # consenso / não rastreável
@@ -72,7 +80,7 @@ class BiasSdiRule:
                     return Outcome.NOT_ASSESSABLE, "BIAS% não publicado"
                 return Outcome.PENDING_ETA, "alvo de referência: decide só o BIAS vs ETa"
             return (
-                (Outcome.METHOD_FAILURE, f"|BIAS| {abs(bias_pct)}% > ETa {eta}%")  # type: ignore[arg-type]
+                (Outcome.METHOD_FAILURE, f"|BIAS| {_fmt(abs(bias_pct))}% > ETa {eta}%")  # type: ignore[arg-type]
                 if bias_over
                 else (Outcome.ACCEPTABLE, f"|BIAS| ≤ ETa {eta}%")
             )
@@ -81,11 +89,11 @@ class BiasSdiRule:
         if group_n is None or group_n < self.min_group_n:
             small = f"grupo com n={group_n if group_n is not None else '?'} < {self.min_group_n}"
             if bias_over is False:
-                return Outcome.ACCEPTABLE, f"|BIAS| {abs(bias_pct)}% ≤ ETa {eta}% ({small})"  # type: ignore[arg-type]
+                return Outcome.ACCEPTABLE, f"|BIAS| {_fmt(abs(bias_pct))}% ≤ ETa {eta}% ({small})"  # type: ignore[arg-type]
             if bias_over:
                 return (
                     Outcome.TECHNICAL_REVIEW,
-                    f"|BIAS| {abs(bias_pct)}% > ETa {eta}% e {small}: SDI não é válido",  # type: ignore[arg-type]
+                    f"|BIAS| {_fmt(abs(bias_pct))}% > ETa {eta}% e {small}: SDI não é válido",  # type: ignore[arg-type]
                 )
             if bias_pct is None:
                 return Outcome.NOT_ASSESSABLE, f"BIAS% não publicado ({small})"
@@ -93,18 +101,19 @@ class BiasSdiRule:
 
         # Alvo de consenso: falha exige as duas condições.
         if sdi_over is False:
-            return Outcome.ACCEPTABLE, f"|SDI| {abs(sdi)} ≤ {self.sdi_limit}"  # type: ignore[arg-type]
+            return Outcome.ACCEPTABLE, f"|SDI| {_fmt(abs(sdi))} ≤ {self.sdi_limit}"  # type: ignore[arg-type]
         if bias_over is False:
-            return Outcome.ACCEPTABLE, f"|BIAS| {abs(bias_pct)}% ≤ ETa {eta}%"  # type: ignore[arg-type]
+            return Outcome.ACCEPTABLE, f"|BIAS| {_fmt(abs(bias_pct))}% ≤ ETa {eta}%"  # type: ignore[arg-type]
         if sdi_over and bias_over:
             return (
                 Outcome.METHOD_FAILURE,
-                f"|BIAS| {abs(bias_pct)}% > ETa {eta}% e |SDI| {abs(sdi)} > {self.sdi_limit}",  # type: ignore[arg-type]
+                f"|BIAS| {_fmt(abs(bias_pct))}% > ETa {eta}% e "  # type: ignore[arg-type]
+                f"|SDI| {_fmt(abs(sdi))} > {self.sdi_limit}",  # type: ignore[arg-type]
             )
         if sdi_over and bias_over is None:
             if bias_pct is None:
                 return Outcome.NOT_ASSESSABLE, "|SDI| acima do limite mas BIAS% não publicado"
-            return Outcome.PENDING_ETA, f"|SDI| {abs(sdi)} > {self.sdi_limit}: decide o ETa"  # type: ignore[arg-type]
+            return Outcome.PENDING_ETA, f"|SDI| {_fmt(abs(sdi))} > {self.sdi_limit}: decide o ETa"  # type: ignore[arg-type]
         return Outcome.NOT_ASSESSABLE, "SDI/z não publicado e BIAS não permite concluir"
 
 

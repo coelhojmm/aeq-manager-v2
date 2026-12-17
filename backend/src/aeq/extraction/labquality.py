@@ -5,7 +5,9 @@ Layout suportado (versão ``labquality.lab_report.v1``), uma página por analito
   * linha do analito: "<analito>|<equipamento>";
   * 1 a N blocos de estatística (um por amostra), colunas x/xpt, sd, SEM, CV%, n, com as linhas
     "<grupo do método>" e "All methods";
-  * tabela de histórico: Round, Sample, x/xpt, Result, diff%, z-score.
+  * tabela de histórico: Round, Sample, x/xpt, Result, diff%, z-score. Desde 2025/2 (L13) a
+    coluna Sample pode vir em duas linhas ("Specimen" / "S002"); a 2.ª linha só tem o código
+    da amostra e é lida em conjunto com a 1.ª (versão 1.1.0).
 
 O parser lê palavras com coordenadas (pdfplumber), associa cada valor à coluna cujo cabeçalho
 está alinhado com ele e guarda SEMPRE o texto literal, a página e a caixa (bbox) de origem.
@@ -28,7 +30,7 @@ import pdfplumber
 from pydantic import BaseModel, Field
 
 PARSER_ID = "labquality.lab_report"
-PARSER_VERSION = "1.0.0"
+PARSER_VERSION = "1.1.0"
 CONTRACT_VERSION = "1"
 
 _TITLE_RE = re.compile(
@@ -278,11 +280,23 @@ def _parse_history(
     cols = dict(zip(names, [w.x0 for w in header_line[:6]], strict=True))
     left = cols["round"] - _COL_TOL
     rows: list[HistoryRow] = []
-    for line in lines:
+    for idx, line in enumerate(lines):
         cells = [w for w in line if w.x0 >= left]
         if not cells or not _ROUND_RE.match(cells[0].text) or cells[0].top <= header_line[0].top:
             continue
         sample = next((w.text for w in cells if _SAMPLE_RE.match(w.text)), None)
+        bbox_cells = cells
+        if sample is None:
+            # "Specimen" numa linha e o código (S002) sozinho na linha seguinte
+            nxt = [w for w in lines[idx + 1] if w.x0 >= left] if idx + 1 < len(lines) else []
+            if (
+                len(nxt) == 1
+                and _SAMPLE_RE.match(nxt[0].text)
+                and abs(nxt[0].x0 - cols["sample"]) <= 4 * _COL_TOL
+                and nxt[0].top - cells[0].top <= 3 * _ROW_TOL + 12
+            ):
+                sample = nxt[0].text
+                bbox_cells = cells + nxt
         if sample is None:
             continue
 
@@ -302,7 +316,7 @@ def _parse_history(
                 diff_pct_literal=cell("diff"),
                 z_literal=cell("z"),
                 is_current_round=cells[0].text == current,
-                evidence=Evidence(page=page_no, bbox=_union_bbox(cells)),
+                evidence=Evidence(page=page_no, bbox=_union_bbox(bbox_cells)),
             )
         )
     return rows, header_line[0].top
@@ -367,6 +381,19 @@ def parse_pdf(path: Path) -> LabqualityReport:
             if analyte is None:
                 if any(w.text == "Report" for w in words[:20]):
                     continue  # página informativa final ("Report info")
+                rounds = {ln[0].text for ln in lines if ln and _ROUND_RE.match(ln[0].text)}
+                if rounds:
+                    # continuação do histórico da página anterior (L13 25/4–25/5): só rondas
+                    # antigas são esperadas; a ronda actual aqui nunca é ignorada em silêncio
+                    if current in rounds:
+                        raise UnsupportedLayoutError(
+                            f"Página {page_no}: linhas da ronda actual {current} numa página "
+                            "de continuação — layout não suportado"
+                        )
+                    report.warnings.append(
+                        f"Página {page_no}: continuação do histórico (rondas anteriores) — não lida"
+                    )
+                    continue
                 report.warnings.append(f"Página {page_no}: sem linha de analito — ignorada")
                 continue
             name, instrument, _ = analyte
