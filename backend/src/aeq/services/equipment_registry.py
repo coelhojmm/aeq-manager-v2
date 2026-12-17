@@ -125,7 +125,30 @@ def _b(v: str | None) -> bool | None:
     return None
 
 
-def read_registry_csv(path: Path) -> tuple[list[RegistryItem], list[str]]:
+CORRECTIONS = (
+    Path(__file__).resolve().parents[4] / "config" / "equipamentos" / "correcoes_numero.csv"
+)
+
+
+def load_number_corrections(path: Path = CORRECTIONS) -> dict[tuple[str, str | None], str]:
+    """(número no CSV, n.º de série normalizado) → Nr. LAB correcto.
+
+    Correcções confirmadas pelo responsável, aplicadas na leitura do CSV enquanto a fonte não
+    for corrigida (ex.: 16/12/2026 — e801 18U0-04 está no CSV como 306; o correcto é CRL-307).
+    """
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8") as fh:
+        return {
+            (lab_number("CRL", r["numero_csv"]), serial_key(r["nserie"])): r["nr_lab_correcto"]
+            for r in csv.DictReader(fh, delimiter=";")
+        }
+
+
+def read_registry_csv(
+    path: Path, corrections: dict[tuple[str, str | None], str] | None = None
+) -> tuple[list[RegistryItem], list[str]]:
+    fixes = load_number_corrections() if corrections is None else corrections
     with path.open(encoding="utf-8-sig", newline="") as fh:
         sample = fh.read(4096)
         fh.seek(0)
@@ -154,8 +177,15 @@ def read_registry_csv(path: Path) -> tuple[list[RegistryItem], list[str]]:
         )
         if start and end and end < start:
             raise CatalogError(f"{where}: fim de serviço anterior ao início")
+        nr = lab_number("CRL", num)
+        fixed = fixes.get((nr, serial_key(ns)))
+        if fixed:
+            warnings.append(
+                f"{nr} {model} {ns}: Nr. LAB corrigido para {fixed} (correcção confirmada)"
+            )
+            nr = fixed
         item = RegistryItem(
-            internal_number=lab_number("CRL", num),
+            internal_number=nr,
             serial_number=ns,
             area=_s(r["N Areas"]),
             brand=_s(r["N Fornecedor"]),
@@ -200,7 +230,8 @@ def read_registry_csv(path: Path) -> tuple[list[RegistryItem], list[str]]:
 
 _SELECT = (
     "SELECT id, internal_number, serial_number, area, brand, model, line_name, designation, "
-    "robotics, service_start, service_end, obsolete, active, source FROM aeq.instrument"
+    "robotics, service_start, service_end, obsolete, active, source FROM aeq.instrument "
+    "WHERE deleted_at IS NULL"
 )
 
 

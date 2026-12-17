@@ -30,7 +30,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
-from aeq.services import auth, records, report
+from aeq.services import auth, equipment_admin, records, report
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -41,6 +41,11 @@ app = FastAPI(
 
 @app.exception_handler(records.RecordError)
 async def _record_error(_: Request, exc: records.RecordError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(equipment_admin.EquipmentError)
+async def _equipment_error(_: Request, exc: equipment_admin.EquipmentError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
@@ -162,22 +167,154 @@ def core_catalog_history(code: str, conn: Conn, _: Reader) -> list[Any]:
     )
 
 
+_EQ_COLS = (
+    "i.id, i.internal_number, i.designation, i.location_note, i.lcin_code, i.brand, i.model, "
+    "i.asset_number, i.serial_number, i.notes, i.aeq_relevant, i.active, i.updated_at, i.area, "
+    "i.line_name, i.robotics, i.service_start, i.service_end, i.obsolete, i.source"
+)
+
+
 @app.get("/api/equipamentos")
-def equipment_list(conn: Conn, _: Reader, ativos: bool = True) -> list[Any]:
-    """Equipamentos do CORE com o plano em vigor. ativos=false inclui os substituídos."""
+def equipment_list(
+    conn: Conn,
+    _: Reader,
+    estado: Annotated[str, Query(pattern="^(em_servico|fora_de_servico|todos)$")] = "em_servico",
+) -> list[Any]:
+    """Equipamentos do CORE com o plano em vigor.
+
+    estado: em_servico (activo e sem fim de serviço), fora_de_servico (substituídos,
+    obsoletos ou desactivados) ou todos. Os eliminados nunca aparecem.
+    """
+    where = {
+        "em_servico": "AND i.active AND i.service_end IS NULL ",
+        "fora_de_servico": "AND NOT (i.active AND i.service_end IS NULL) ",
+        "todos": "",
+    }[estado]
     return _rows(
         conn,
-        "SELECT i.internal_number, i.designation, i.location_note, i.lcin_code, i.brand, "
-        "i.model, i.asset_number, i.serial_number, i.notes, i.aeq_relevant, i.active, "
-        "i.updated_at, i.area, i.line_name, i.service_start, i.service_end, i.obsolete, "
-        "i.source, "
+        f"SELECT {_EQ_COLS}, "
+        "(SELECT count(*) FROM instrument o WHERE o.internal_number = i.internal_number "
+        " AND o.deleted_at IS NULL) AS same_number, "
+        "(SELECT count(*) FROM result_key rk WHERE rk.instrument_id = i.id) AS result_count, "
         "coalesce(json_agg(json_build_object('activity', p.activity, 'frequency', "
         "p.frequency, 'times', p.times, 'executor', p.executor, 'text', p.source_text) "
         "ORDER BY p.activity, p.frequency) FILTER (WHERE p.id IS NOT NULL), '[]') AS plan "
         "FROM instrument i LEFT JOIN v_instrument_plan_current p ON p.instrument_id = i.id "
-        + ("WHERE i.active AND i.service_end IS NULL " if ativos else "")
-        + "GROUP BY i.id ORDER BY i.internal_number, i.service_start NULLS FIRST",
+        f"WHERE i.deleted_at IS NULL {where}"
+        "GROUP BY i.id ORDER BY i.internal_number, i.service_start NULLS FIRST",
     )
+
+
+@app.get("/api/equipamentos/{iid}")
+def equipment_detail(conn: Conn, _: Reader, iid: int) -> dict[str, Any]:
+    """Equipamento + plano + histórico + outros equipamentos com o mesmo Nr. LAB."""
+    row: dict[str, Any] = _one(
+        conn,
+        f"SELECT {_EQ_COLS}, i.created_at, "
+        "(SELECT count(*) FROM result_key rk WHERE rk.instrument_id = i.id) AS result_count "
+        "FROM instrument i WHERE i.id = %s AND i.deleted_at IS NULL",
+        (iid,),
+        "Equipamento",
+    )
+    row["plano"] = _rows(
+        conn,
+        "SELECT activity, frequency, times, executor, source_text FROM "
+        "v_instrument_plan_current WHERE instrument_id = %s ORDER BY activity, frequency",
+        (iid,),
+    )
+    row["historico"] = _rows(
+        conn,
+        "SELECT h.field, h.old_value, h.new_value, h.changed_at, "
+        "coalesce(h.changed_by, l.loaded_by) AS changed_by, h.reason, l.file_name "
+        "FROM instrument_history h LEFT JOIN catalog_load l ON l.id = h.load_id "
+        "WHERE h.instrument_id = %s ORDER BY h.id DESC",
+        (iid,),
+    )
+    row["mesmo_numero"] = _rows(
+        conn,
+        "SELECT id, model, serial_number, service_start, service_end, active FROM instrument "
+        "WHERE internal_number = %s AND deleted_at IS NULL "
+        "ORDER BY service_start NULLS FIRST, id",
+        (row["internal_number"],),
+    )
+    return row
+
+
+class EquipmentIn(BaseModel):
+    """Campos do equipamento (só os enviados são alterados) + motivo obrigatório."""
+
+    reason: str
+    internal_number: str | None = None
+    designation: str | None = None
+    area: str | None = None
+    line_name: str | None = None
+    brand: str | None = None
+    model: str | None = None
+    serial_number: str | None = None
+    asset_number: str | None = None
+    lcin_code: str | None = None
+    location_note: str | None = None
+    notes: str | None = None
+    robotics: bool | None = None
+    service_start: date | None = None
+    service_end: date | None = None
+    obsolete: bool | None = None
+    aeq_relevant: bool | None = None
+
+
+class ReasonIn(BaseModel):
+    reason: str
+
+
+class EndServiceIn(BaseModel):
+    service_end: date
+    reason: str
+
+
+class ActiveIn(BaseModel):
+    active: bool
+    reason: str
+
+
+def _eq_fields(body: EquipmentIn) -> dict[str, Any]:
+    return body.model_dump(exclude_unset=True, exclude={"reason"})
+
+
+@app.post("/api/equipamentos", status_code=201)
+def post_equipment(conn: Conn, admin: Admin, body: EquipmentIn) -> dict[str, int]:
+    iid = equipment_admin.create_instrument(
+        conn, _eq_fields(body), actor=admin.username, reason=body.reason
+    )
+    return {"id": iid}
+
+
+@app.patch("/api/equipamentos/{iid}")
+def patch_equipment(conn: Conn, admin: Admin, iid: int, body: EquipmentIn) -> dict[str, Any]:
+    diffs = equipment_admin.update_instrument(
+        conn, iid, _eq_fields(body), actor=admin.username, reason=body.reason
+    )
+    return {"id": iid, "alterados": [d.field for d in diffs]}
+
+
+@app.post("/api/equipamentos/{iid}/fim-servico")
+def post_end_service(conn: Conn, admin: Admin, iid: int, body: EndServiceIn) -> dict[str, int]:
+    equipment_admin.end_service(
+        conn, iid, body.service_end, actor=admin.username, reason=body.reason
+    )
+    return {"id": iid}
+
+
+@app.post("/api/equipamentos/{iid}/estado")
+def post_active(conn: Conn, admin: Admin, iid: int, body: ActiveIn) -> dict[str, int]:
+    equipment_admin.set_active(conn, iid, body.active, actor=admin.username, reason=body.reason)
+    return {"id": iid}
+
+
+@app.post("/api/equipamentos/{iid}/eliminar")
+def post_delete(conn: Conn, admin: Admin, iid: int, body: ReasonIn) -> dict[str, int]:
+    """Eliminação lógica — só registos criados por engano e sem resultados ligados."""
+    equipment_admin.delete_instrument(conn, iid, actor=admin.username, reason=body.reason)
+    return {"id": iid}
 
 
 @app.get("/api/catalogo/cargas")

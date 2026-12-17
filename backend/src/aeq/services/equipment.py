@@ -117,7 +117,7 @@ def serial_key(serial: str | None) -> str | None:
     return k or None
 
 
-# Campos que o Plano gere num equipamento que veio da aplicação de equipamentos (CSV).
+# Campos que o Plano gere num equipamento vindo do CSV ou criado na aplicação.
 PLANO_OWNED = ("location_note", "lcin_code", "asset_number", "notes")
 
 
@@ -284,6 +284,7 @@ def _current(conn: psycopg.Connection[Any]) -> dict[str, _Row]:
     for r in conn.execute(
         "SELECT id, internal_number, designation, location_note, lcin_code, brand, model, "
         "asset_number, serial_number, notes, active, source, service_end FROM aeq.instrument "
+        "WHERE deleted_at IS NULL "
         "ORDER BY internal_number, service_end IS NULL, service_start NULLS FIRST, id"
     ).fetchall():
         # Vale o equipamento sem fim de serviço; se não houver, o último que terminou (o
@@ -313,13 +314,15 @@ def plan_equipment_load(conn: psycopg.Connection[Any], listing: EquipmentListing
         if row is None:
             plan.new.append(e)
             continue
-        fields = PLANO_OWNED if row.source == "csv" else FIELDS
+        fields = PLANO_OWNED if row.source != "plano" else FIELDS
         if row.service_end is not None:
             plan.warnings.append(
                 f"{e.internal_number}: no Plano, mas fora de serviço desde {row.service_end} "
                 "na aplicação de equipamentos — confirmar"
             )
-        if row.source == "csv" and serial_key(row.eq.serial_number) != serial_key(e.serial_number):
+        if row.source != "plano" and serial_key(row.eq.serial_number) != serial_key(
+            e.serial_number
+        ):
             plan.warnings.append(
                 f"{e.internal_number}: n.º de série no Plano ({e.serial_number}) ≠ aplicação "
                 f"de equipamentos ({row.eq.serial_number}) — vale o da aplicação; corrigir"
@@ -389,9 +392,9 @@ def apply_equipment_load(
                 history(conn, iid, load_id, "active", "false", "true")
             if any(f == "plano" for f, _, _ in diffs):
                 write_plan(iid, e)
-            fields = PLANO_OWNED if plan.sources[nr] == "csv" else FIELDS
+            fields = PLANO_OWNED if plan.sources[nr] != "plano" else FIELDS
             sets = ", ".join(f"{f}=%s" for f in fields)
-            extra = ", serial_key=%s" if plan.sources[nr] != "csv" else ""
+            extra = ", serial_key=%s" if plan.sources[nr] == "plano" else ""
             params: list[Any] = [getattr(e, f) for f in fields]
             if extra:
                 params.append(serial_key(e.serial_number))

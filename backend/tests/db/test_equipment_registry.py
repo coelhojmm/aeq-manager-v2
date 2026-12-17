@@ -96,3 +96,18 @@ def test_equipamento_que_sai_do_csv_fica_inactivo(
     _load(conn, _csv(tmp_path, ROWS[:2], "v2.csv"))
     act = conn.execute("SELECT active FROM instrument WHERE internal_number='CRL-602'")
     assert act.fetchone() == (False,)
+
+
+def test_correccao_de_numero_confirmada(tmp_path: Path) -> None:
+    rows = ["Imunologia,Roche,e801,306,Cobas 8000-3,Imuno,18U0-04,1,2024-04-11,False,"]
+    items, warnings = read_registry_csv(
+        _csv(tmp_path, rows), corrections={("CRL-306", "18U004"): "CRL-307"}
+    )
+    assert items[0].internal_number == "CRL-307"
+    assert any("corrigido para CRL-307" in w for w in warnings)
+
+
+def test_ficheiro_de_correccoes_do_projecto() -> None:
+    from aeq.services.equipment_registry import load_number_corrections
+
+    assert load_number_corrections()[("CRL-306", "18U004")] == "CRL-307"
