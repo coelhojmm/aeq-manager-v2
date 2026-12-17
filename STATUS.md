@@ -80,6 +80,11 @@ Actualizado: 2026-12-15
   não avaliáveis (decisão de 16/12: fora, contados à parte; a política 'dentro' fica só para análise); fora do critério repartido pela causa do caso;
   só a analítica é falha do método; falhas administrativas sem resultado à parte.
   GET /api/relatorio e /api/relatorio.xlsx. Vista "Relatório mensal" + datas de tratamento.
+- Catálogo CORE (branch feat/catalogo-core, sobre a F): migração 0006 core_analysis
+  (código Edeia em texto, sigla, nome, amostra, método, grupos de trabalho, activo,
+  criado/actualizado), catalog_load (ficheiro, SHA-256, quem, contagens) e
+  core_analysis_history (imutável). CLI `catalogo-core` (simula; --aplicar grava), API de
+  leitura /api/catalogo/*. Ver docs/CATALOGO_CORE.md.
 - Total: 160 testes backend + 14 frontend (vitest) (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas

@@ -190,6 +190,50 @@ def cmd_datas_tratamento_csv(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_catalogo_core(args: argparse.Namespace) -> int:
+    """Carrega a listagem de análises do CORE exportada do Edeia (Excel).
+
+    Sem --aplicar, só mostra as diferenças face ao catálogo actual (nada é gravado).
+    """
+    from aeq.services.core_catalog import (
+        CatalogError,
+        apply_core_load,
+        file_sha256,
+        plan_core_load,
+        plan_summary,
+        read_edeia_listing,
+        unmatched_analytes,
+    )
+
+    path = Path(args.ficheiro)
+    try:
+        listing = read_edeia_listing(path)
+    except CatalogError as exc:
+        print(f"Listagem recusada: {exc}")
+        return 1
+    with psycopg.connect(_db_url()) as conn:
+        plan = plan_core_load(conn, listing)
+        print("\n".join(plan_summary(plan, limit=args.mostrar)))
+        if not args.aplicar:
+            print("Simulação: nada gravado. Repita com --aplicar para carregar.")
+            return 0
+        if plan.empty:
+            print("Sem diferenças: nada a carregar.")
+            return 0
+        load_id = apply_core_load(
+            conn,
+            plan,
+            file_name=path.name,
+            sha256=file_sha256(path),
+            actor=args.actor,
+            note=args.nota,
+        )
+        print(f"Carga {load_id} aplicada.")
+        for code, name in unmatched_analytes(conn):
+            print(f"  ! analito {code} ({name}) usado na avaliação sem análise activa no CORE")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -222,9 +266,16 @@ def main(argv: list[str] | None = None) -> int:
     dc = sub.add_parser("datas-tratamento", help="Carregar datas de tratamento de um CSV")
     dc.add_argument("csv")
     dc.add_argument("--actor", required=True)
+    cc = sub.add_parser("catalogo-core", help="Carregar a listagem de análises do CORE (Edeia)")
+    cc.add_argument("ficheiro", help="Excel exportado do Edeia (1.ª folha)")
+    cc.add_argument("--aplicar", action="store_true", help="Gravar (sem isto: só simula)")
+    cc.add_argument("--actor", required=True)
+    cc.add_argument("--nota")
+    cc.add_argument("--mostrar", type=int, default=15, help="Linhas de detalhe por tipo")
     args = parser.parse_args(argv)
     commands = {
         "datas-tratamento": cmd_datas_tratamento_csv,
+        "catalogo-core": cmd_catalogo_core,
         "data-tratamento": cmd_data_tratamento,
         "importar": cmd_importar,
         "avaliar": cmd_avaliar,

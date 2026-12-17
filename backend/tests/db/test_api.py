@@ -187,3 +187,22 @@ def test_relatorio_mensal_json_e_excel(client: TestClient) -> None:
     x = client.get("/api/relatorio.xlsx", params={"ano": 2025}, headers=H)
     assert x.status_code == 200 and x.content[:2] == b"PK"
     assert "attachment" in x.headers["content-disposition"]
+
+
+def test_catalogo_core_leitura(client: TestClient, conn: psycopg.Connection[Any]) -> None:
+    load = conn.execute(
+        "INSERT INTO catalog_load (kind, file_name, file_sha256, loaded_by, n_rows, n_new, "
+        "n_changed, n_deactivated, n_reactivated) VALUES ('core_analysis', 'x.xlsx', %s, 'JC', "
+        "1, 1, 0, 0, 0) RETURNING id",
+        ("0" * 64,),
+    ).fetchone()
+    assert load is not None
+    conn.execute(
+        "INSERT INTO core_analysis (edeia_code, sigla, name, created_load_id, updated_load_id) "
+        "VALUES ('128H', 'Teste', 'Análise com sufixo', %s, %s)",
+        (load[0], load[0]),
+    )
+    r = client.get("/api/catalogo/analises", params={"q": "sufixo"}, headers=H)
+    assert r.status_code == 200
+    assert [a["edeia_code"] for a in r.json()] == ["128H"]
+    assert client.get("/api/catalogo/cargas", headers=H).json()[0]["file_name"] == "x.xlsx"
