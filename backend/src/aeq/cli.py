@@ -19,6 +19,7 @@ import psycopg
 
 from aeq.services.evaluator import evaluate_current
 from aeq.services.importer import import_labquality_pdf
+from aeq.services.records import pending_classification
 
 CONFIG = Path(__file__).resolve().parents[3] / "config"
 
@@ -78,6 +79,20 @@ def cmd_avaliar(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pendentes(args: argparse.Namespace) -> int:
+    """Lista resultados em falha / avaliação técnica ainda sem caso aberto."""
+    with psycopg.connect(_db_url(), autocommit=True) as conn:
+        conn.execute("SET search_path TO aeq")
+        rows = pending_classification(conn)
+    for p in rows:
+        print(
+            f"{p.scheme_code} {p.round_label} {p.sample_label} análise {p.analyte_code}: "
+            f"{p.outcome} — {p.justification}"
+        )
+    print(f"{len(rows)} resultado(s) por classificar")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aeq")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -90,8 +105,10 @@ def main(argv: list[str] | None = None) -> int:
     ava.add_argument("--actor", required=True)
     ava.add_argument("--criterios", help="Tabela de critérios (por omissão: a mais recente)")
     ava.add_argument("--eta", help="Tabela de ETa (por omissão: a mais recente em config/eta)")
+    sub.add_parser("pendentes", help="Resultados em falha/avaliação técnica sem caso aberto")
     args = parser.parse_args(argv)
-    return cmd_importar(args) if args.cmd == "importar" else cmd_avaliar(args)
+    commands = {"importar": cmd_importar, "avaliar": cmd_avaliar, "pendentes": cmd_pendentes}
+    return commands[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -37,7 +37,15 @@ Actualizado: 2026-12-15
   reference_table_version, imutáveis), `aeq/services/evaluator.py`, CLI `avaliar`. Cada decisão
   guarda versões (SHA-256) das tabelas, grupo de comparação, origem das métricas e justificação;
   reavaliar com tabelas novas cria novas decisões. 2025: 130 aceitáveis, 1 não avaliável.
-- Total: 131 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
+- Fatia C (branch feat/registos-accoes, sobre a B): migração 0003 — comentários por resultado
+  (append-only, edição = novo comentário que substitui), ocorrências de ensaio imutáveis
+  (transporte, amostras danificadas, erro do organizador; efeito só registo / excluir ronda /
+  excluir analitos), casos ligados a resultados OU a um ensaio sem resultado (não submissão),
+  histórico de casos escrito por gatilho, casos fechados congelados. Serviço
+  services/records.py com regras de fecho (PROPOSTA): categoria; causa provável salvo
+  "indeterminada"; analítica exige impacto nos doentes e ≥ 1 acção correctiva concluída.
+  CLI `pendentes`.
+- Total: 136 testes (6 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
 - 2026-12-14 — Nova implementação limpa (ADR-001), aprovada por José Coelho.
