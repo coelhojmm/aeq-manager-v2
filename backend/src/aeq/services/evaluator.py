@@ -29,10 +29,15 @@ from aeq.domain.comparison import (
     choose_comparison,
 )
 from aeq.domain.comparison import sdi as sdi_calc
-from aeq.domain.rules import Outcome, TargetTraceability, parse_bias_sdi_rule
+from aeq.domain.rules import (
+    Outcome,
+    TargetTraceability,
+    evaluate_censored,
+    parse_bias_sdi_rule,
+)
 from aeq.eta_table import EtaTable, load_eta_table
 
-ENGINE_VERSION = "criterio-departamento/1"
+ENGINE_VERSION = "criterio-departamento/2"  # 2: resultados censurados (16/12/2026)
 _OUTCOME_CODE = {
     Outcome.ACCEPTABLE: "aceitavel",
     Outcome.METHOD_FAILURE: "falha",
@@ -106,7 +111,7 @@ def evaluate_current(
         rows = conn.execute(
             "SELECT r.result_version_id, s.code, r.analyte_code, r.value_kind, r.operator, "
             "r.value_numeric, r.target_numeric, r.n_participants, rr.sd_literal, "
-            "rr.metrics_literal, d.id, d.criteria_table_id, d.eta_table_id "
+            "rr.metrics_literal, d.id, d.criteria_table_id, d.eta_table_id, d.engine_version "
             "FROM v_result_current r JOIN scheme s ON s.id = r.scheme_id "
             "JOIN raw_result rr ON rr.id = r.raw_result_id "
             "LEFT JOIN decision d ON d.result_version_id = r.result_version_id AND d.is_current "
@@ -126,8 +131,14 @@ def evaluate_current(
             cur_id,
             cur_crit,
             cur_eta,
+            cur_engine,
         ) in rows:
-            if cur_id is not None and cur_crit == crit_id and cur_eta == eta_id:
+            if (
+                cur_id is not None
+                and cur_crit == crit_id
+                and cur_eta == eta_id
+                and cur_engine == ENGINE_VERSION
+            ):
                 out.unchanged += 1
                 continue
             crow = criteria.get(scheme_code)
@@ -152,11 +163,24 @@ def evaluate_current(
                 b, s = dec((metrics or {}).get("D%")), dec((metrics or {}).get("z"))
                 b_or = s_or = "publicado"
                 group_n = peer.n
+            censored = kind == "quantitativo" and op in ("<", "≤", ">", "≥")
             if rule is None:
                 outcome, why = (
                     Outcome.NOT_ASSESSABLE,
                     "programa sem critério BIAS/SDI interpretável",
                 )
+            elif censored:
+                # Nunca usar o D%/z publicado nem o limite como se fosse o valor.
+                r2 = replace(rule, eta_pct=choice.eta_pct if choice else None)
+                g_mean, g_sd = (
+                    (all_g.mean, all_g.sd)
+                    if comp.group is ComparisonGroup.ALL
+                    else (target, peer.sd)
+                )
+                outcome, why, b, s = evaluate_censored(
+                    r2, op, x_num, g_mean, g_sd, TargetTraceability.CONSENSUS, group_n
+                )
+                b_or = s_or = "calculado"  # melhor caso do intervalo (ver justificação)
             else:
                 r2 = replace(rule, eta_pct=choice.eta_pct if choice else None)
                 outcome, why = r2.evaluate(b, s, TargetTraceability.CONSENSUS, group_n)

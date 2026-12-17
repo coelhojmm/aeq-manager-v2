@@ -106,6 +106,15 @@ def _number(literal: str | None) -> tuple[Decimal | None, int | None]:
     return None, None
 
 
+def _exact(literal: str | None) -> Decimal | None:
+    """Número exacto (operador '='); None para censurado, qualitativo, ausente ou ilegível."""
+    try:
+        v = parse_reported_value(literal)
+    except ValueParseError:
+        return None
+    return v.number if v.is_exact_number else None
+
+
 def _int(literal: str | None) -> int | None:
     text = (literal or "").strip()
     return int(text) if text.isdigit() else None
@@ -127,6 +136,7 @@ def import_labquality_pdf(
 
     parsed = report or parse_pdf(pdf)
     scheme_map = catalog.load_scheme_map()
+    target_specs = catalog.load_scheme_targets()
     analyte_map = catalog.load_analyte_map()
     scheme_code = scheme_map.get(parsed.scheme_literal)
     if scheme_code is None:
@@ -237,6 +247,7 @@ def import_labquality_pdf(
                     actor,
                     pdf.name,
                     sha,
+                    target_specs.get(scheme_code),
                 )
 
         conn.execute(
@@ -263,6 +274,27 @@ def import_labquality_pdf(
     return out
 
 
+def _target_meta(spec: catalog.TargetSpec | None, peer: GroupStats | None) -> dict[str, Any]:
+    """Metadados do valor-alvo (consenso do grupo do método).
+
+    u(alvo) = fator × SEM publicado (fator e fonte em config/labquality_scheme_map.csv).
+    Incerteza desprezável (ISO 13528) se u < 0,3·σpt, com σpt = SD publicado do grupo.
+    Rastreabilidade: um alvo de consenso não é rastreável a um sistema de referência.
+    Comutabilidade: o relatório não a declara → 'desconhecida'. Nada é inventado.
+    """
+    sem = _exact(peer.sem_literal) if peer else None
+    sd = _exact(peer.sd_literal) if peer else None  # "<0.1" não é exacto → sem conclusão
+    u = spec.u_factor * sem if spec and sem is not None else None
+    return {
+        "target_assignment": spec.assignment if spec else None,
+        "target_u": u,
+        "target_u_basis": spec.basis if spec and u is not None else None,
+        "target_traceability": "nao_rastreavel",
+        "commutability": "desconhecida",
+        "target_u_negligible": (u < Decimal("0.3") * sd) if u is not None and sd else None,
+    }
+
+
 def _project(
     conn: psycopg.Connection[Any],
     out: ImportReport,
@@ -275,6 +307,7 @@ def _project(
     actor: str,
     doc_name: str,
     sha: str,
+    spec: catalog.TargetSpec | None = None,
 ) -> None:
     try:
         value = parse_reported_value(h.result_literal)
@@ -299,6 +332,7 @@ def _project(
         "target_type": "consenso_pares",
         "comparison_group": peer.label if peer else None,
         "n_participants": _int(peer.n_literal) if peer else None,
+        **_target_meta(spec, peer),
     }
     key = conn.execute(
         "INSERT INTO result_key (scheme_id, round_label, sample_label, analyte_code) "
@@ -312,7 +346,9 @@ def _project(
     cur = conn.execute(
         "SELECT id, version_no, status, value_kind, operator, value_numeric, value_decimals, "
         "qualitative, unit, target_numeric, target_decimals, target_type, comparison_group, "
-        "n_participants FROM result_version WHERE result_key_id = %s AND is_current FOR UPDATE",
+        "n_participants, target_assignment, target_u, target_u_basis, target_traceability, "
+        "commutability, target_u_negligible "
+        "FROM result_version WHERE result_key_id = %s AND is_current FOR UPDATE",
         (key_id,),
     ).fetchone()
     cols = (
@@ -328,6 +364,12 @@ def _project(
         "target_type",
         "comparison_group",
         "n_participants",
+        "target_assignment",
+        "target_u",
+        "target_u_basis",
+        "target_traceability",
+        "commutability",
+        "target_u_negligible",
     )
     if cur is not None and dict(zip(cols, cur[2:], strict=True)) == fields:
         out.unchanged += 1

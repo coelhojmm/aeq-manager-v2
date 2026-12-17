@@ -30,3 +30,9 @@ test('niceMax', () => {
   expect(niceMax(130)).toBe(200)
   expect(niceMax(0)).toBe(1)
 })
+
+test('resultado censurado não é desenhado como ponto', () => {
+  const rows = [row({ operator: '<', value_numeric: '0.50', bias_pct: '-90', sdi: '-47' })]
+  expect(scatterPoints(rows)).toEqual([])
+  expect(trianglePoints(rows)).toEqual([])
+})

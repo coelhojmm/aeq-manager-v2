@@ -6,6 +6,8 @@ from aeq.domain.rules import (
     BiasSdiRule,
     Outcome,
     TargetTraceability,
+    censored_interval,
+    evaluate_censored,
     parse_bias_sdi_rule,
 )
 
@@ -102,3 +104,45 @@ def test_consenso_grupo_pequeno_sem_eta_fica_pendente() -> None:
 def test_referencia_ignora_n_do_grupo() -> None:
     rule = BiasSdiRule(sdi_limit=D("3.0"), eta_pct=D("10"))
     assert rule.evaluate(D("12"), D("0.1"), REF, 2)[0] is Outcome.METHOD_FAILURE
+
+
+# --- Resultados censurados ------------------------------------------------------------------
+
+_R = BiasSdiRule(sdi_limit=D("3"), eta_pct=D("20"))
+_C = TargetTraceability.CONSENSUS
+
+
+def test_censored_interval() -> None:
+    assert censored_interval("<", D("0.5")) == (D(0), D("0.5"))
+    lo, hi = censored_interval("≥", D(5))
+    assert lo == 5 and hi > 10**9
+
+
+def test_censurado_muito_abaixo_do_alvo_e_falha_em_todo_o_intervalo() -> None:
+    # "<0,5" com alvo 20 e SD 1: no melhor caso BIAS −97,5% e SDI −19,5 → falha
+    out, why, b, s = evaluate_censored(_R, "<", D("0.5"), D(20), D(1), _C, 30)
+    assert out is Outcome.METHOD_FAILURE
+    assert b is not None and b < 0 and s is not None and s < 0  # sinal preservado
+    assert "censurado" in why
+
+
+def test_censurado_compativel_com_o_alvo_nao_e_avaliavel() -> None:
+    out, _, b, _ = evaluate_censored(_R, "<", D(25), D(20), D(1), _C, 30)
+    assert out is Outcome.NOT_ASSESSABLE and b is None
+
+
+def test_censurado_perto_do_alvo_depende_do_valor_real() -> None:
+    # "<19" com alvo 20: melhor caso BIAS −5% (aceitável), pior −100% (falha) → não conclui
+    out, why, _, _ = evaluate_censored(_R, "<", D(19), D(20), D(1), _C, 30)
+    assert out is Outcome.NOT_ASSESSABLE
+    assert "depende do valor real" in why
+
+
+def test_censurado_superior_acima_do_alvo() -> None:
+    out, _, _, _ = evaluate_censored(_R, ">", D(100), D(20), D(2), _C, 30)
+    assert out is Outcome.METHOD_FAILURE
+
+
+def test_censurado_sem_alvo() -> None:
+    out, _, _, _ = evaluate_censored(_R, "<", D(1), None, None, _C, 30)
+    assert out is Outcome.NOT_ASSESSABLE

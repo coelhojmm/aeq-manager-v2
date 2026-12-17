@@ -5,7 +5,7 @@ import type { Me, ResultRow } from '../api'
 import { EtaTriangle } from '../charts/EtaTriangle'
 import { etaOf } from '../charts/geometry'
 import { Trend, type TrendPoint } from '../charts/Trend'
-import { dec, OUTCOME, roundDec, sortRounds } from '../format'
+import { dec, OUTCOME, roundDec, sortRounds, shownValue } from '../format'
 import { ResultPanel } from './ResultPanel'
 
 interface Props { rows: ResultRow[]; analyte: number | null; onAnalyte: (code: number) => void; me: Me; onChanged: () => void }
@@ -69,7 +69,7 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
               {ar.map(r => (
                 <tr key={r.result_key_id} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
                   <td>{r.round_label}</td><td>{r.sample_label}</td>
-                  <td className="r num">{dec(r.value_numeric)}</td><td className="r num">{dec(r.target_numeric)}</td>
+                  <td className="r num">{shownValue(r)}</td><td className="r num">{dec(r.target_numeric)}</td>
                   <td>{r.decision_group ?? '—'}</td>
                   <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span></td>
                   <td className="muted">{r.comment_count ? `${r.comment_count} coment.` : ''}{r.case_count ? ` · ${r.case_count} caso(s)` : ''}</td>

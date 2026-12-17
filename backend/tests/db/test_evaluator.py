@@ -82,3 +82,27 @@ def test_decisao_e_imutavel(conn: psycopg.Connection[Any], tmp_path: Path) -> No
         conn.execute("UPDATE decision SET outcome = 'falha'")
     with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
         conn.execute("DELETE FROM decision")
+
+
+def test_resultado_censurado_ignora_metricas_publicadas(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    """'<0.50' com alvo 5.20: nunca se usa o limite como valor nem o D%/z publicado."""
+    page = _page("S-Chol", [("S001", "5.20", "<0.50")])
+    page.history[0] = page.history[0].model_copy(
+        update={"diff_pct_literal": "1.0%", "z_literal": "0.10"}
+    )
+    import_labquality_pdf(
+        conn,
+        _file(tmp_path, "c.pdf", b"c"),
+        storage_dir=tmp_path,
+        actor="t",
+        report=_report([page]),
+    )
+    evaluate_current(conn, criteria_path=CRIT, eta_path=ETA, actor="t")
+    row = conn.execute(
+        "SELECT outcome, bias_origin, bias_pct < 0, justification FROM v_decision_current"
+    ).fetchone()
+    assert row is not None
+    assert row[0] == "falha" and row[2] is True
+    assert row[1].startswith("calculado") and "censurado" in row[3]

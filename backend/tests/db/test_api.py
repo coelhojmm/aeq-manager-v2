@@ -121,6 +121,8 @@ def test_fluxo_comentario_caso_accao(client: TestClient) -> None:
     res = client.get(f"/api/resultados/{rk}", headers=H).json()
     assert res["comentarios"][0]["author"] == "JC" and res["casos"][0]["status"] == "fechado"
     assert res["decisoes"][0]["eta_file"] == ETA.name
+    assert res["alvo"]["target_assignment"] == "media_apos_exclusao_3sd"
+    assert res["alvo"]["commutability"] == "desconhecida"
 
 
 def test_falha_administrativa_por_ensaio(client: TestClient) -> None:

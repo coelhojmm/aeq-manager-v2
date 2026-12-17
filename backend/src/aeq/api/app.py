@@ -249,6 +249,15 @@ def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
         "WHERE rv.result_key_id = %s ORDER BY rv.version_no",
         (result_key_id,),
     )
+    row["alvo"] = _one(
+        conn,
+        "SELECT rv.target_type, rv.target_assignment, rv.target_u, rv.target_u_basis, "
+        "rv.target_traceability, rv.commutability, rv.target_u_negligible, "
+        "rv.comparison_group, rv.n_participants "
+        "FROM result_version rv WHERE rv.result_key_id = %s AND rv.is_current",
+        (result_key_id,),
+        "Resultado",
+    )
     row["decisoes"] = _rows(
         conn,
         "SELECT d.id, rv.version_no, d.outcome, d.justification, d.eta_pct, d.sdi_limit, "

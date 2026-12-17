@@ -45,3 +45,21 @@ apenas a regra implementada e onde está no código.
 - Secção 5: fluxo de análise de causa da falha (erro grosseiro → repetição da amostra →
   persiste/não persiste → investigação, acções correctivas, comparação com RCV%).
   É a base do módulo de investigação de falhas e da taxonomia (`aeq/domain/taxonomy.py`).
+
+## Resultados censurados (16/12/2026, motor "criterio-departamento/2")
+
+Um resultado "<a", "≤a", ">a" ou "≥a" não é um número. Nunca se usa o limite como valor nem o
+D%/z que o organizador tenha calculado. A regra é avaliada nos extremos do intervalo de valores
+compatíveis (concentração ≥ 0; ">a" sem limite superior): se a conclusão é a mesma em todo o
+intervalo, é essa (ex.: "<0,5" com alvo 5,2 é falha em qualquer caso); se depende do valor real,
+ou se o intervalo contém o alvo, o resultado é "não avaliável". Regista-se o BIAS/SDI do melhor
+caso (o mais próximo do alvo), com o sinal.
+
+## Metadados do valor-alvo (migração 0008)
+
+Por resultado: método de atribuição (config/labquality_scheme_map.csv), incerteza
+u(alvo) = fator × SEM publicado (L15: 1,25·SEM, Algoritmo A ISO 13528; L2: SEM — interpretação,
+o relatório não a declara), rastreabilidade (consenso → não rastreável), comutabilidade
+("desconhecida": o organizador não a declara) e se u < 0,3·σ (ISO 13528: incerteza do alvo
+desprezável; caso contrário o z deve ser interpretado com cautela / z′). Dados 2025: 23 dos 73
+resultados com SEM publicado têm u não desprezável.

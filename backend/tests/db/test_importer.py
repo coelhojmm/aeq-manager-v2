@@ -151,3 +151,43 @@ def test_mapeamento_divergente_nao_escreve_nada(
             report=_report([_page("S-Chol", [("S001", "5.20", "5.30")])]),
         )
     assert _count(conn, "document") == 0 and _count(conn, "raw_result") == 0
+
+
+def test_metadados_do_valor_alvo(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    """L2: média após exclusão ±3SD, u = SEM; u < 0,3·SD → incerteza desprezável."""
+    page = _page("S-Chol", [("S001", "5.20", "5.30")])
+    for b in page.blocks:
+        assert b.peer is not None
+        b.peer = b.peer.model_copy(update={"sem_literal": "0.02", "sd_literal": "0.10"})
+    import_labquality_pdf(
+        conn,
+        _file(tmp_path, "m.pdf", b"M"),
+        storage_dir=tmp_path,
+        actor="t",
+        report=_report([page]),
+    )
+    row = conn.execute(
+        "SELECT target_assignment, target_u, target_traceability, commutability, "
+        "target_u_negligible FROM result_version WHERE is_current"
+    ).fetchone()
+    assert row is not None
+    assert row[0] == "media_apos_exclusao_3sd" and str(row[1]) == "0.02"
+    assert row[2:] == ("nao_rastreavel", "desconhecida", True)
+
+
+def test_sd_censurado_nao_conclui_sobre_incerteza(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    page = _page("S-Chol", [("S001", "5.20", "5.30")])
+    for b in page.blocks:
+        assert b.peer is not None
+        b.peer = b.peer.model_copy(update={"sem_literal": "0.02", "sd_literal": "<0.1"})
+    import_labquality_pdf(
+        conn,
+        _file(tmp_path, "n.pdf", b"N"),
+        storage_dir=tmp_path,
+        actor="t",
+        report=_report([page]),
+    )
+    row = conn.execute("SELECT target_u_negligible FROM result_version WHERE is_current")
+    assert row.fetchone() == (None,)
