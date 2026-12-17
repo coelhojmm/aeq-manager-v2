@@ -99,3 +99,4 @@ LABQUALITY,4110,L77,,Contagem Celular em Sangue Total,4 ensaios/ano,2025,BIAS e 
 LABQUALITY,2730,L78,,Velocidade de Sedimentação,5 ensaios/ano,2025,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
 LABQUALITY,5460,L79,,"Parasitas no sangue, Coloração de Giemsa",4 ensaios/ano,2025,Indicadores qualitativos e BIAS + ID / SDI aplicáveis,Critérios qualitativos: Maior ou igual a 90% do Consenso,False
 RIQAS,RQ9190,R7,,CARDÍAC PLUS,12 ensaios/ano,2026,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False
+LABQUALITY,2202,L2.1,,Lipoproteína a,4 ensaios/ano,2026,BIAS e ID / SDI,"VARSR: BIAS > ETa; ANC e/ou VANRSR: BIAS > ETa e ID / SDI > 3,0 (p < 0,01).",False

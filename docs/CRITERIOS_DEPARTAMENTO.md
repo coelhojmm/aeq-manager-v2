@@ -69,6 +69,6 @@ resultados com SEM publicado têm u não desprezável.
 | Ficheiro | Alteração | Origem |
 |---|---|---|
 | `criterios_desempenho_2026-12-15.csv` | cópia literal da tabela do departamento | J. Coelho, 15/12/2026 |
-| `criterios_desempenho_2026-12-17.csv` | L70 (LQ 2281, Interleucina-6) passa a activo (`Inativo=False`) | J. Coelho, 17/12/2026: «o L70 continua ativo» |
+| `criterios_desempenho_2026-12-17.csv` | L70 (LQ 2281, Interleucina-6) passa a activo (`Inativo=False`); nova linha L2.1 (LQ 2202, Lp(a)) com o critério do L2 | J. Coelho, 17/12/2026: «o L70 continua ativo»; «usa o mesmo critério no LQ2.1» |
 
 Os serviços usam a versão mais recente; as anteriores ficam para reavaliação e auditoria.
