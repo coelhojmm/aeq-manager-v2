@@ -85,9 +85,10 @@ LQ-2202 = L2.1 (distinto do L2); o laboratório responde ao LQ-5460 (L79), não 
 
 ## Pendente (aguarda o laboratório)
 
-* Lp(a) (Edeia 233) vem nos relatórios do LQ-2200 (L2) de 2025 e está inscrito no L2; o
-  LQ-2202 (L2.1) ficou sem analitos — confirmar onde deve ficar;
-* LQ-5462 (L72): o laboratório não responde (responde ao 5460, L79); decidir se fica activo;
+* Lp(a) (Edeia 233) inscrita só no LQ-2202 (L2.1), decisão de 17/12; a tabela de critérios
+  ainda não tem linha L2.1. Os resultados de 2025 vieram no relatório do LQ-2200 e ficam no L2;
+  falta definir a regra de importação quando o relatório 2200 trouxer Lp(a);
+* LQ-5462 (L72) desactivado a 17/12 (o laboratório responde ao LQ-5460, L79);
 * inscrição 2027 da UK NEQAS e da RIQAS (19 a confirmar);
 * centros da UK NEQAS deduzidos do website;
 * significado das marcas da lista (1 IMN, 2 RIA, 3 QAL);
