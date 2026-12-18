@@ -191,6 +191,33 @@ def test_relatorio_mensal_json_e_excel(client: TestClient) -> None:
     assert "attachment" in x.headers["content-disposition"]
 
 
+def test_relatorio_periodo_e_comprovativo(client: TestClient) -> None:
+    client.post(
+        "/api/datas-tratamento",
+        json={"scheme_code": "L2", "round_label": "25/1", "treated_on": "2025-05-12"},
+        headers=H,
+    )
+    q = {"desde": "2025-01-01", "ate": "2025-12-31"}
+    rep = client.get("/api/relatorio-periodo", params=q, headers=H).json()
+    s = rep["resumo"]
+    assert s["resultados_avaliados"] == 2 and s["falhas"] == 1 and s["pct_falhas"] == "50.0"
+    assert rep["titulo"].startswith("Relatório") and rep["primeira_pagina"][0] == ["Área", "CORE"]
+    code = rep["resultados"][0]["codigo_edeia"]
+    comp = client.get("/api/relatorio-periodo", params={**q, "analito": code}, headers=H).json()
+    assert comp["titulo"].startswith("Comprovativo")
+    [a] = client.get("/api/analitos-com-resultados", headers=H).json()
+    assert a["code"] == code and a["programas"] == ["L2"]
+    pdf = client.get("/api/relatorio-periodo.pdf", params={**q, "analito": code}, headers=H)
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    assert "comprovativo_aeq_2025-01-01_2025-12-31.pdf" in pdf.headers["content-disposition"]
+    x = client.get("/api/relatorio-periodo.xlsx", params=q, headers=H)
+    assert x.status_code == 200 and x.content[:2] == b"PK"
+    bad = client.get(
+        "/api/relatorio-periodo", params={"desde": "2025-12-31", "ate": "2025-01-01"}, headers=H
+    )
+    assert bad.status_code == 422
+
+
 def test_catalogo_core_leitura(client: TestClient, conn: psycopg.Connection[Any]) -> None:
     load = conn.execute(
         "INSERT INTO catalog_load (kind, file_name, file_sha256, loaded_by, n_rows, n_new, "

@@ -147,6 +147,40 @@ export const reports = {
     `/api/relatorio.xlsx?${reportQuery(ano, politica, anoRef)}`,
 }
 
+// Relatório por período / comprovativo por analito (primeira página normalizada).
+export interface PeriodQuery { desde: string; ate: string; programas: string[]; analitos: number[]; responsavel: string }
+export interface PeriodSummary {
+  area: string; responsavel: string; elaborado_em: string; desde: string; ate: string
+  programas: string[]; analitos_filtro: string[]
+  resultados_avaliados: number; analitos_avaliados: number; aceitaveis: number; falhas: number
+  avaliacao_tecnica: number; analitos_com_falha: number; pct_falhas: Decimal | null
+  falhas_por_causa: { analiticas: number; administrativas: number; externas: number; indeterminadas: number; por_classificar: number }
+  falhas_administrativas_sem_resultado: number
+  nao_avaliaveis: number; por_avaliar: number; educativos: number; nao_submetidos: number; excluidos_ocorrencia: number
+  ensaios_sem_data_tratamento: string[]; versao: string
+}
+export interface PeriodReport {
+  titulo: string; nota: string; primeira_pagina: [string, string][]; resumo: PeriodSummary
+  resultados: { result_key_id: number; analito: string; programa: string; ronda: string; amostra: string; equipamento: string | null; decisao: string }[]
+  documentos: { programa: string; nome: string; sha256: string }[]
+}
+export interface AnalyteOption { code: number; name: string; programas: string[] }
+
+export function periodQuery(q: PeriodQuery): string {
+  const p = new URLSearchParams({ desde: q.desde, ate: q.ate })
+  q.programas.forEach(c => p.append('programa', c))
+  q.analitos.forEach(c => p.append('analito', String(c)))
+  if (q.responsavel.trim()) p.set('responsavel', q.responsavel.trim())
+  return p.toString()
+}
+
+export const periodReports = {
+  get: (q: PeriodQuery) => call<PeriodReport>('GET', `/api/relatorio-periodo?${periodQuery(q)}`),
+  pdfUrl: (q: PeriodQuery) => `/api/relatorio-periodo.pdf?${periodQuery(q)}`,
+  xlsxUrl: (q: PeriodQuery) => `/api/relatorio-periodo.xlsx?${periodQuery(q)}`,
+  analytes: () => call<AnalyteOption[]>('GET', '/api/analitos-com-resultados'),
+}
+
 export interface TreatmentDate { scheme_code: string; round_label: string; results: number; treated_on: string | null; reference_year: number | null; set_by: string | null; note: string | null; changes: number }
 export const treatments = {
   list: () => call<TreatmentDate[]>('GET', '/api/datas-tratamento'),
