@@ -2,7 +2,11 @@
 // Usado para o SDI (faixas ±2 e ±3) e para o BIAS% (faixa ±ETa).
 import { useState } from 'react'
 
-export interface TrendPoint { key: string; label: string; value: number | null; cls: string; tip: string }
+export interface TrendPoint {
+  key: string; label: string; value: number | null; cls: string; tip: string
+  /** Série (ex.: equipamento): com séries, a linha só une pontos da mesma série. */
+  series?: string; color?: string
+}
 export interface Band { from: number; to: number; fill: string }
 
 interface Props {
@@ -21,9 +25,14 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
   const tickStep = m > 20 ? 10 : m > 8 ? 5 : m > 4 ? 2 : 1
   const ticks: number[] = []
   for (let v = -Math.floor(m / tickStep) * tickStep; v <= m; v += tickStep) ticks.push(v)
-  const line = points
-    .map((p, i) => (p.value === null ? null : `${sx(i)},${sy(p.value)}`))
-    .filter(Boolean).join(' ')
+  const seriesNames = [...new Set(points.map(p => p.series ?? ''))]
+  const lines = seriesNames.map(name => ({
+    name,
+    color: points.find(p => (p.series ?? '') === name)?.color ?? '#9dc8f7',
+    pts: points
+      .map((p, i) => (p.value === null || (p.series ?? '') !== name ? null : `${sx(i)},${sy(p.value)}`))
+      .filter(Boolean).join(' '),
+  }))
   // Rótulos do eixo x só na primeira amostra de cada ronda (evita sobreposição).
   const roundStart = points.map((p, i) => i === 0 || points[i - 1].label.split(' ')[0] !== p.label.split(' ')[0])
 
@@ -42,7 +51,9 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
         {limits.map(v => (
           <line key={`l${v}`} x1={L} x2={R} y1={sy(v)} y2={sy(v)} stroke="#9b1c1c" strokeWidth={1.5} strokeDasharray="4 3" />
         ))}
-        <polyline points={line} fill="none" stroke="#9dc8f7" strokeWidth={2} />
+        {lines.map(l => (
+          <polyline key={l.name} points={l.pts} fill="none" stroke={l.color} strokeOpacity={l.name ? 0.45 : 1} strokeWidth={2} />
+        ))}
         {points.map((p, i) => (
           <g key={p.key}>
             {roundStart[i] && (
@@ -52,7 +63,7 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
               <>
                 <circle cx={sx(i)} cy={sy(p.value)} r={10} fill="transparent"
                   onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)} />
-                <circle cx={sx(i)} cy={sy(p.value)} r={5} className={p.cls} stroke="#fff" strokeWidth={1.5} pointerEvents="none" />
+                <circle cx={sx(i)} cy={sy(p.value)} r={5} className={p.color ? undefined : p.cls} fill={p.color} stroke="#fff" strokeWidth={1.5} pointerEvents="none" />
               </>
             )}
           </g>
