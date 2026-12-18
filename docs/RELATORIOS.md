@@ -21,13 +21,15 @@ administrativas sem resultado, n.º de analitos com falha, % de falhas, data e r
 - **% de falhas = falhas ÷ resultados avaliados**; não avaliáveis fora do denominador (José, 18/12).
 - Fora do denominador, contados à parte, um motivo por resultado (mesma ordem do relatório
   mensal): educativos, não submetidos, excluídos por ocorrência, por avaliar, não avaliáveis/sem ETa.
-- **Interpretações a confirmar:**
-  - «Falha» = decisão «Falha» pelo critério do departamento, independentemente da causa; a causa
-    (analítica confirmada, administrativa, externa, indeterminada, por classificar) é repartição.
-  - «Requer avaliação técnica» (grupo < 10 e |BIAS| > ETa) conta como avaliado e NÃO como falha;
-    aparece em linha própria.
-  - Num comprovativo por analito não se contam as falhas administrativas sem resultado (não
-    pertencem a nenhum analito).
+- **Falhas do método** (José, 18/12): só as falhas técnicas. Decisões «Falha» com causa
+  **administrativa** ou **externa** «não são imputáveis ao método»: contam como avaliadas, mas não
+  como falha, e aparecem em linhas próprias. Falhas com causa ainda por classificar contam como
+  falha do método (assinaladas) até o caso as classificar. (Externa incluída por coerência com
+  «só falhas técnicas» — a confirmar.)
+- **«Requer avaliação técnica»** (grupo < 10 e |BIAS| > ETa) = **pendente** (José, 18/12): fora do
+  denominador, contada à parte.
+- Num comprovativo por analito não se contam as falhas administrativas sem resultado (não
+  pertencem a nenhum analito).
 
 ## Rastreabilidade (PDF e Excel)
 Cada resultado traz programa, ronda, data de tratamento, amostra, equipamento, valor, alvo, BIAS,

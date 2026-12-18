@@ -9,7 +9,7 @@ const rep = {
   resumo: {
     area: 'CORE', responsavel: 'José Coelho', elaborado_em: '2026-12-18', desde: '2025-01-01', ate: '2025-12-31',
     programas: [], analitos_filtro: ['beta-hCG total (185)'], resultados_avaliados: 6, analitos_avaliados: 1, aceitaveis: 5,
-    falhas: 1, avaliacao_tecnica: 0, analitos_com_falha: 1, pct_falhas: '16.7',
+    falhas: 1, falhas_nao_imputaveis: 0, avaliacao_tecnica: 0, analitos_com_falha: 1, pct_falhas: '16.7',
     falhas_por_causa: { analiticas: 0, administrativas: 0, externas: 0, indeterminadas: 0, por_classificar: 1 },
     falhas_administrativas_sem_resultado: 0, nao_avaliaveis: 0, por_avaliar: 0, educativos: 0, nao_submetidos: 0,
     excluidos_ocorrencia: 0, ensaios_sem_data_tratamento: ['L77 25/3'], versao: 'relatorio-periodo/1',

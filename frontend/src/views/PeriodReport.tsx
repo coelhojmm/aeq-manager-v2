@@ -128,9 +128,9 @@ export function PeriodReport() {
           <h2>{rep.titulo} — primeira página</h2>
           <div className="row" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
             <Tile label="Resultados avaliados" value={String(s.resultados_avaliados)} sub={`${s.analitos_avaliados} analito(s)`} />
-            <Tile label="Falhas" value={String(s.falhas)} sub={`${s.falhas_por_causa.analiticas} analítica(s) confirmada(s)`} />
+            <Tile label="Falhas do método" value={String(s.falhas)} sub={`+ ${s.falhas_nao_imputaveis} não imputável(eis) ao método`} />
             <Tile label="Analitos com falha" value={String(s.analitos_com_falha)} sub={`de ${s.analitos_avaliados}`} />
-            <Tile label="Percentagem de falhas" value={s.pct_falhas === null ? '—' : dec(s.pct_falhas, '%')} sub="falhas ÷ resultados avaliados" />
+            <Tile label="Percentagem de falhas" value={s.pct_falhas === null ? '—' : dec(s.pct_falhas, '%')} sub="falhas do método ÷ resultados avaliados" />
           </div>
           {s.ensaios_sem_data_tratamento.length > 0 && (
             <div className="b warn" role="note" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>

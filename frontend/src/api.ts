@@ -152,7 +152,7 @@ export interface PeriodQuery { desde: string; ate: string; programas: string[]; 
 export interface PeriodSummary {
   area: string; responsavel: string; elaborado_em: string; desde: string; ate: string
   programas: string[]; analitos_filtro: string[]
-  resultados_avaliados: number; analitos_avaliados: number; aceitaveis: number; falhas: number
+  resultados_avaliados: number; analitos_avaliados: number; aceitaveis: number; falhas: number; falhas_nao_imputaveis: number
   avaliacao_tecnica: number; analitos_com_falha: number; pct_falhas: Decimal | null
   falhas_por_causa: { analiticas: number; administrativas: number; externas: number; indeterminadas: number; por_classificar: number }
   falhas_administrativas_sem_resultado: number

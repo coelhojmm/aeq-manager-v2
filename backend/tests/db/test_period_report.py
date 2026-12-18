@@ -56,6 +56,12 @@ def test_causa_do_caso_reparte_falhas_e_admin_sem_resultado(
     s = period_report(conn, **ANO)["resumo"]
     assert s["falhas"] == 1 and s["falhas_por_causa"]["analiticas"] == 1
     assert s["falhas_administrativas_sem_resultado"] == 1
+    # José, 18/12: falhas administrativas «não são imputáveis ao método» → não contam.
+    records.update_case(conn, cid, actor="JC", category="administrativa/processual")
+    s = period_report(conn, **ANO)["resumo"]
+    assert s["falhas"] == 0 and s["falhas_nao_imputaveis"] == 1
+    assert s["analitos_com_falha"] == 0 and str(s["pct_falhas"]) == "0.0"
+    assert s["resultados_avaliados"] == 3  # continua avaliado, sem falha do método
 
 
 def test_periodo_pela_data_de_tratamento_e_ensaios_sem_data(

@@ -16,12 +16,11 @@ Primeira página (pedido de José Coelho, 18/12/2026):
 Definições (José Coelho, 18/12/2026):
   * conta sobretudo o número de RESULTADOS; mostra-se também o de analitos distintos;
   * % de falhas = falhas ÷ resultados avaliados; não avaliáveis FORA do denominador.
-Interpretações minhas (documentadas em docs/RELATORIOS.md, a confirmar):
-  * «falha» = decisão «Falha» pelo critério do departamento; a categoria da causa (caso
-    ligado) reparte as falhas em analíticas confirmadas / administrativas / externas /
-    indeterminadas / por classificar;
-  * «requer avaliação técnica» (grupo < 10 e |BIAS| > ETa) conta como avaliado, NÃO como
-    falha, e aparece em linha própria.
+  * «falhas do método» = resultados com decisão «Falha» pelo critério EXCEPTO os de causa
+    administrativa ou externa («não são imputáveis ao método»), que se contam à parte; as
+    de causa por classificar contam (assinaladas) até o caso as classificar;
+  * «requer avaliação técnica» (grupo < 10 e |BIAS| > ETa) = PENDENTE: fora do denominador,
+    contada à parte.
 
 Percentagens em Decimal, arredondadas a 1 casa (meio para cima) só na apresentação.
 """
@@ -90,8 +89,9 @@ class Summary:
     resultados_avaliados: int = 0
     analitos_avaliados: int = 0
     aceitaveis: int = 0
-    falhas: int = 0
-    avaliacao_tecnica: int = 0
+    falhas: int = 0  # falhas do método (sem administrativas nem externas)
+    falhas_nao_imputaveis: int = 0  # decisão «Falha» com causa administrativa ou externa
+    avaliacao_tecnica: int = 0  # pendentes: fora do denominador
     analitos_com_falha: int = 0
     pct_falhas: Decimal | None = None
     falhas_por_causa: FailureBreakdown = field(default_factory=FailureBreakdown)
@@ -228,21 +228,26 @@ def period_report(
         elif outcome in ("nao_avaliavel", "pendente_eta"):
             summary.nao_avaliaveis += 1
             counted = "não avaliável"
+        elif outcome == "avaliacao_tecnica":
+            summary.avaliacao_tecnica += 1
+            counted = "pendente (avaliação técnica)"
         else:
             counted = "avaliado"
             summary.resultados_avaliados += 1
             evaluated_analytes.add(analyte_code)
             if outcome == "aceitavel":
                 summary.aceitaveis += 1
-            elif outcome == "avaliacao_tecnica":
-                summary.avaliacao_tecnica += 1
-            else:  # falha
-                summary.falhas += 1
-                failed_analytes.add(analyte_code)
+            else:  # falha pelo critério
                 bucket = CASE_BUCKET.get(category or "", "por_classificar")
                 setattr(
                     summary.falhas_por_causa, bucket, getattr(summary.falhas_por_causa, bucket) + 1
                 )
+                if bucket in ("administrativas", "externas"):
+                    summary.falhas_nao_imputaveis += 1
+                    counted = "falha não imputável ao método"
+                else:
+                    summary.falhas += 1
+                    failed_analytes.add(analyte_code)
         documents.setdefault(doc_sha, {"nome": doc_name, "sha256": doc_sha, "programa": code})
         out_rows.append(
             {

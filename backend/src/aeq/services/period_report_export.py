@@ -84,18 +84,19 @@ def summary_lines(rep: dict[str, Any]) -> list[tuple[str, str]]:
         ("Período", f"desde {_date(s['desde'])} a {_date(s['ate'])}"),
         ("N.º total de resultados avaliados", str(s["resultados_avaliados"])),
         ("N.º total de analitos avaliados", str(s["analitos_avaliados"])),
-        ("N.º total de falhas", str(s["falhas"])),
-        ("   analíticas (causa confirmada)", str(fc["analiticas"])),
-        ("   administrativas", str(fc["administrativas"])),
-        ("   externas / indeterminadas", f"{fc['externas']} / {fc['indeterminadas']}"),
-        ("   causa por classificar", str(fc["por_classificar"])),
+        ("N.º total de falhas do método", str(s["falhas"])),
+        ("   com causa analítica confirmada", str(fc["analiticas"])),
+        ("   com causa indeterminada", str(fc["indeterminadas"])),
+        ("   causa ainda por classificar", str(fc["por_classificar"])),
+        ("N.º total de analitos com falha", str(s["analitos_com_falha"])),
+        ("Percentagem total de falhas", "-" if pct is None else f"{_num(pct)} %"),
+        ("Falhas administrativas (não imputáveis ao método)", str(fc["administrativas"])),
+        ("Falhas externas ao laboratório (não imputáveis ao método)", str(fc["externas"])),
         (
             "Falhas administrativas sem resultado (ex.: envio)",
             str(s["falhas_administrativas_sem_resultado"]),
         ),
-        ("N.º total de analitos com falha", str(s["analitos_com_falha"])),
-        ("Percentagem total de falhas", "-" if pct is None else f"{_num(pct)} %"),
-        ("Requerem avaliação técnica (não contam como falha)", str(s["avaliacao_tecnica"])),
+        ("Pendentes: requerem avaliação técnica", str(s["avaliacao_tecnica"])),
         ("Elaborado em / por", f"{_date(s['elaborado_em'])} - {s['responsavel']}"),
     ]
 
@@ -108,11 +109,13 @@ def exclusion_note(rep: dict[str, Any]) -> str:
         f"{s['educativos']} educativos",
         f"{s['nao_submetidos']} não submetidos",
         f"{s['excluidos_ocorrencia']} excluídos por ocorrência",
+        f"{s['avaliacao_tecnica']} pendentes de avaliação técnica",
     ]
     return (
         "Fora do denominador (contados à parte): " + "; ".join(parts) + ". "
-        "% de falhas = falhas ÷ resultados avaliados. Período pela data de tratamento "
-        "de cada ensaio."
+        "% de falhas = falhas do método ÷ resultados avaliados; as falhas administrativas e "
+        "externas ficam nos avaliados mas não contam como falha do método. "
+        "Período pela data de tratamento de cada ensaio."
     )
 
 
@@ -198,7 +201,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     lines = summary_lines(rep)
     key_rows = {
         "N.º total de resultados avaliados",
-        "N.º total de falhas",
+        "N.º total de falhas do método",
         "N.º total de analitos com falha",
         "Percentagem total de falhas",
     }
@@ -359,7 +362,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
         c.font = font
         c.alignment = Alignment(horizontal="right")
         if k in (
-            "N.º total de falhas",
+            "N.º total de falhas do método",
             "Percentagem total de falhas",
             "N.º total de resultados avaliados",
             "N.º total de analitos com falha",

@@ -47,9 +47,21 @@ docker compose exec api python -m aeq.cli avaliar --actor "José Coelho"
 
 ## Actualizar para uma versão nova
 
-Descarregar o ZIP novo, copiar para lá a pasta `dados/` e o ficheiro `.env` da versão anterior
-(o `.env` tem a palavra-passe da base; sem ele a base existente não abre) e correr `./arrancar.sh`.
-As migrações da base são aplicadas automaticamente no arranque.
+**Use sempre a mesma pasta.** O Docker associa a base de dados ao nome da pasta; uma pasta com
+outro nome arrancaria com uma base nova (vazia ou com a cópia inicial), e as alterações feitas
+entretanto (ex.: a sua conta) não apareceriam — ficam guardadas, mas noutra base.
+
+1. Pare a aplicação: `./parar.sh`.
+2. Descarregue o ZIP novo do GitHub e descompacte-o (fica, por exemplo, em `Transferências`).
+3. No Terminal, copie o conteúdo da pasta nova **para dentro** da pasta actual (o `.env` e a
+   pasta `dados/` mantêm-se, porque não vêm no ZIP). Escreva `cp -R `, arraste a pasta nova para
+   o Terminal, **acrescente `/.` no fim**, escreva um espaço, arraste a pasta actual e carregue
+   em Enter. Fica assim:
+
+       cp -R ~/Downloads/aeq-manager-v2-main/. ~/Documents/aeq-manager-v2
+
+4. Na pasta actual, corra `./arrancar.sh`. As imagens são reconstruídas e as migrações da base
+   aplicadas automaticamente; os dados mantêm-se.
 
 ## Cópia de segurança
 
