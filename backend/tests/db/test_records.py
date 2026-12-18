@@ -18,11 +18,13 @@ from aeq.services.records import (
     add_action,
     add_result_comment,
     close_case,
+    closure_problems,
     complete_action,
     open_case,
     pending_classification,
     record_round_event,
     update_case,
+    verify_action,
 )
 
 CONFIG = Path(__file__).resolve().parents[3] / "config"
@@ -168,3 +170,39 @@ def test_caso_analitico_regras_de_fecho_e_pendentes(
         conn.execute("UPDATE case_action SET effective=false WHERE id=%s", (aid,))
     with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
         conn.execute("DELETE FROM investigation_case WHERE id=%s", (cid,))
+
+
+def test_estado_coerente_com_as_accoes_e_lista_de_fecho(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    """18/12/2026: «Acção definida» exige acção registada (e passa a sê-lo ao registar uma);
+    «Verificação de eficácia» exige acção concluída; a eficácia regista-se depois da conclusão;
+    closure_problems() diz o que falta para fechar."""
+    rk = _failing_result(conn, tmp_path)
+    cid = open_case(conn, author="JC", description="Falha", result_key_ids=[rk])
+    with pytest.raises(RecordError, match="Acção definida"):
+        update_case(conn, cid, actor="JC", status="accao_definida")
+    with pytest.raises(RecordError, match="concluída"):
+        update_case(conn, cid, actor="JC", status="verificacao_eficacia")
+    assert closure_problems(conn, cid) == ["categoria por definir"]
+
+    update_case(conn, cid, actor="JC", category=ANALYTICAL, root_cause="Deriva")
+    assert set(closure_problems(conn, cid)) == {
+        "avaliação de impacto nos doentes por registar",
+        "nenhuma acção correctiva concluída",
+    }
+    aid = add_action(conn, cid, actor="JC", kind="correctiva", description="Recalibrar", owner="JC")
+    status = conn.execute("SELECT status FROM investigation_case WHERE id=%s", (cid,)).fetchone()
+    assert status == ("accao_definida",)
+    # Reenviar o mesmo estado (a interface envia sempre o estado) não é recusado.
+    update_case(conn, cid, actor="JC", status="accao_definida", patient_impact="Sem impacto")
+
+    with pytest.raises(RecordError, match="ainda não foi concluída"):
+        verify_action(conn, aid, actor="JC", effective=True)
+    complete_action(conn, aid, actor="JC", effective=None)
+    update_case(conn, cid, actor="JC", status="verificacao_eficacia")
+    assert closure_problems(conn, cid) == []
+    verify_action(conn, aid, actor="JC", effective=True)
+    with pytest.raises(RecordError, match="já tem"):
+        verify_action(conn, aid, actor="JC", effective=False)
+    close_case(conn, cid, actor="JC")

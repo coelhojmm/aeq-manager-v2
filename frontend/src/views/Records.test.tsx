@@ -37,3 +37,34 @@ test('técnico pode abrir caso e registar; falhas administrativas contadas à pa
   const methodKpi = screen.getByText('Falhas do método (analíticas)').parentElement!
   expect(methodKpi).toHaveTextContent('0')
 })
+
+test('caso: acção por concluir, lista do que falta para fechar e estados indisponíveis', async () => {
+  const detail = {
+    id: 3, status: 'accao_definida', category: 'analítica/metodológica', subcategory: null, root_cause: 'Deriva',
+    patient_impact: 'Sem impacto', opened_at: '2026-12-15T10:00:00Z', opened_by: 'jc', description: 'TnT',
+    resultados: [], historico: [],
+    accoes: [{ id: 9, kind: 'correctiva', description: 'Recalibrar', owner: 'JC', due_date: null, done_at: null, effective: null }],
+    pendentes_fecho: ['nenhuma acção correctiva concluída'],
+  }
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+    const url = String(input)
+    const body = url === '/api/casos/3' ? detail
+      : url.startsWith('/api/casos') ? [{ ...detail, n_accoes: 1 }] : []
+    return new Response(JSON.stringify(body), { status: 200 })
+  })
+  render(<Records me={{ utilizador: 't', nome: 'T', perfil: 'tecnico' }} scheme="L13" rows={[]} onChanged={() => {}} />)
+  ;(await screen.findByText('TnT')).click()
+  expect(await screen.findByRole('button', { name: 'Marcar como concluída' })).toBeInTheDocument()
+  expect(screen.getByText('Por concluir')).toBeInTheDocument()
+  expect(screen.getByText('nenhuma acção correctiva concluída')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Fechar caso' })).toBeDisabled()
+  expect(screen.getByRole('option', { name: /Verificação de eficácia \(conclua uma acção\)/ })).toBeDisabled()
+})
+
+test('statusAllowed', async () => {
+  const { statusAllowed } = await import('../taxonomy')
+  expect(statusAllowed('accao_definida', [])).toBe(false)
+  expect(statusAllowed('accao_definida', [{ done_at: null }])).toBe(true)
+  expect(statusAllowed('verificacao_eficacia', [{ done_at: null }])).toBe(false)
+  expect(statusAllowed('verificacao_eficacia', [{ done_at: '2026-12-18' }])).toBe(true)
+})

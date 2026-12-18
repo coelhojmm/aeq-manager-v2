@@ -17,3 +17,11 @@ export const EVENT_EFFECT: Record<string, string> = {
   so_registo: 'Só registo', excluir_ronda: 'Excluir a ronda do relatório', excluir_analitos: 'Excluir analitos do relatório',
 }
 export const ACTION_KIND: Record<string, string> = { imediata: 'Imediata', correctiva: 'Correctiva', preventiva: 'Preventiva', verificacao: 'Verificação' }
+
+/** «Acção definida» exige ≥ 1 acção registada; «Verificação de eficácia» exige ≥ 1 concluída
+ *  (regra da API, 18/12/2026). */
+export function statusAllowed(status: string, accoes: { done_at?: string | null }[]): boolean {
+  if (status === 'accao_definida') return accoes.length > 0
+  if (status === 'verificacao_eficacia') return accoes.some(a => !!a.done_at)
+  return true
+}

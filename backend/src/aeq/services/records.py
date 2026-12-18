@@ -212,6 +212,25 @@ def _open_status(conn: psycopg.Connection[Any], case_id: int) -> str:
     return str(status)
 
 
+def _check_status_preconditions(conn: psycopg.Connection[Any], case_id: int, status: str) -> None:
+    """O estado tem de corresponder ao que está registado (pedido de 18/12/2026): «Acção
+    definida» exige pelo menos uma acção registada; «Verificação de eficácia» exige pelo menos
+    uma acção concluída. Só se verifica quando o estado MUDA (casos antigos incoerentes podem
+    continuar a ser classificados; a interface assinala-os)."""
+    n_actions, n_done = conn.execute(
+        "SELECT count(*), count(done_at) FROM case_action WHERE case_id=%s", (case_id,)
+    ).fetchone() or (0, 0)
+    if status == "accao_definida" and not n_actions:
+        raise RecordError(
+            f"Caso {case_id}: «Acção definida» exige pelo menos uma acção registada "
+            "(registe a acção; o estado passa automaticamente)"
+        )
+    if status == "verificacao_eficacia" and not n_done:
+        raise RecordError(
+            f"Caso {case_id}: «Verificação de eficácia» exige pelo menos uma acção concluída"
+        )
+
+
 def update_case(
     conn: psycopg.Connection[Any],
     case_id: int,
@@ -226,9 +245,11 @@ def update_case(
     due_date: date | None = None,
 ) -> None:
     """Actualiza os campos indicados (None = manter). O histórico é escrito pela base."""
-    _open_status(conn, case_id)
+    current = _open_status(conn, case_id)
     if status is not None and status not in CASE_STATUSES:
         raise RecordError(f"Estado inválido: {status} (para fechar use close_case)")
+    if status is not None and status != current:
+        _check_status_preconditions(conn, case_id, status)
     fields = {
         "status": status,
         "category": _category(category),
@@ -263,7 +284,7 @@ def add_action(
     owner: str,
     due_date: date | None = None,
 ) -> int:
-    _open_status(conn, case_id)
+    current = _open_status(conn, case_id)
     if kind not in ACTION_KINDS:
         raise RecordError(f"Tipo de acção inválido: {kind}")
     aid = int(
@@ -275,6 +296,20 @@ def add_action(
         )
     )
     _audit(conn, actor, "definir_accao", "case_action", aid, case_id=case_id, kind=kind)
+    if current in ("aberto", "em_investigacao"):
+        # Registar uma acção faz avançar o caso para «Acção definida» (o histórico fica na base).
+        conn.execute(
+            "UPDATE investigation_case SET status='accao_definida' WHERE id=%s", (case_id,)
+        )
+        _audit(
+            conn,
+            actor,
+            "actualizar_caso",
+            "investigation_case",
+            case_id,
+            status="accao_definida",
+            motivo="automático: acção registada",
+        )
     return aid
 
 
@@ -297,14 +332,15 @@ def complete_action(
     )
 
 
-def close_case(conn: psycopg.Connection[Any], case_id: int, *, actor: str) -> None:
-    """Fecha o caso se cumprir as regras de fecho (ver docstring do módulo)."""
-    _open_status(conn, case_id)
+def closure_problems(conn: psycopg.Connection[Any], case_id: int) -> list[str]:
+    """O que falta para o caso poder ser fechado (lista vazia = pode fechar). A interface mostra
+    esta lista antes de o utilizador tentar fechar (pedido de 18/12/2026)."""
     row = conn.execute(
         "SELECT category, root_cause, patient_impact FROM investigation_case WHERE id=%s",
         (case_id,),
     ).fetchone()
-    assert row is not None
+    if row is None:
+        raise RecordError(f"Caso {case_id} não existe")
     category, root_cause, impact = row
     problems: list[str] = []
     if category is None:
@@ -322,12 +358,47 @@ def close_case(conn: psycopg.Connection[Any], case_id: int, *, actor: str) -> No
         )
         if not done:
             problems.append("nenhuma acção correctiva concluída")
+    return problems
+
+
+def verify_action(
+    conn: psycopg.Connection[Any], action_id: int, *, actor: str, effective: bool
+) -> None:
+    """Regista a verificação de eficácia de uma acção JÁ concluída (a eficácia avalia-se
+    depois da conclusão, p. ex. na ronda seguinte). Só uma vez; o registo fica auditado."""
+    row = conn.execute(
+        "SELECT case_id, done_at, effective FROM case_action WHERE id=%s", (action_id,)
+    ).fetchone()
+    if row is None:
+        raise RecordError(f"Acção {action_id} não existe")
+    _open_status(conn, int(row[0]))
+    if row[1] is None:
+        raise RecordError(f"Acção {action_id} ainda não foi concluída")
+    if row[2] is not None:
+        raise RecordError(f"Acção {action_id} já tem a eficácia registada")
+    conn.execute("UPDATE case_action SET effective=%s WHERE id=%s", (effective, action_id))
+    _audit(
+        conn,
+        actor,
+        "verificar_eficacia",
+        "case_action",
+        action_id,
+        case_id=row[0],
+        effective=effective,
+    )
+
+
+def close_case(conn: psycopg.Connection[Any], case_id: int, *, actor: str) -> None:
+    """Fecha o caso se cumprir as regras de fecho (ver docstring do módulo)."""
+    _open_status(conn, case_id)
+    problems = closure_problems(conn, case_id)
     if problems:
         raise RecordError(f"Caso {case_id} não pode ser fechado: " + "; ".join(problems))
     conn.execute(
         "UPDATE investigation_case SET status='fechado', closed_at=now(), closed_by=%s WHERE id=%s",
         (actor, case_id),
     )
+    category = _one(conn, "SELECT category FROM investigation_case WHERE id=%s", (case_id,))
     _audit(conn, actor, "fechar_caso", "investigation_case", case_id, category=category)
 
 
