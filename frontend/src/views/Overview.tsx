@@ -2,7 +2,9 @@ import type { ResultRow } from '../api'
 import { DecisionScatter } from '../charts/DecisionScatter'
 import { OUTCOME } from '../format'
 
-export function Overview({ rows, rounds, onPick }: { rows: ResultRow[]; rounds: string[]; onPick: (r: ResultRow) => void }) {
+const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
+
+export function Overview({ rows, rounds, onPick, onTreat }: { rows: ResultRow[]; rounds: string[]; onPick: (r: ResultRow) => void; onTreat?: (id: number) => void }) {
   const count = (o: string) => rows.filter(r => r.outcome === o).length
   const evaluable = rows.length - count('nao_avaliavel') - count('pendente_eta')
   const vsAll = rows.filter(r => r.decision_group === 'todos').length
@@ -42,7 +44,7 @@ export function Overview({ rows, rounds, onPick }: { rows: ResultRow[]; rounds: 
                   {attention.map(r => (
                     <tr key={r.result_key_id}>
                       <td>{r.analyte_name}</td><td>{r.round_label}</td><td>{r.sample_label}</td>
-                      <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span></td>
+                      <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span>{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}</td>
                       <td className="muted">{r.justification}</td>
                     </tr>
                   ))}

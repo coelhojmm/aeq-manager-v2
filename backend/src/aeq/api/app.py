@@ -30,7 +30,15 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
-from aeq.services import auth, coverage, eqa_catalog_admin, equipment_admin, records, report
+from aeq.services import (
+    auth,
+    coverage,
+    eqa_catalog_admin,
+    equipment_admin,
+    hypotheses,
+    records,
+    report,
+)
 from aeq.services import period_report as preport
 from aeq.services import period_report_export as preport_export
 from aeq.services.evaluator import decision_target
@@ -613,6 +621,23 @@ def results(
     return [_with_decision_target(r) for r in rows]
 
 
+@app.get("/api/resultados/{result_key_id}/hipoteses")
+def result_hypotheses(conn: Conn, _: Reader, result_key_id: int) -> list[dict[str, Any]]:
+    """Hipóteses de causa sugeridas por regras (services/hypotheses.py). Só apoio: nunca
+    alteram a decisão nem o caso."""
+    head = _one(
+        conn,
+        "SELECT scheme_id FROM v_decision_current WHERE result_key_id = %s",
+        (result_key_id,),
+        "Resultado",
+    )
+    rows = [
+        _with_decision_target(r)
+        for r in _rows(conn, f"{RESULT_SELECT} WHERE d.scheme_id = %s", (head["scheme_id"],))
+    ]
+    return hypotheses.as_dicts(hypotheses.suggest(rows, result_key_id))
+
+
 @app.get("/api/resultados/{result_key_id}")
 def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
     """Resultado vigente + histórico de versões e decisões + comentários + casos ligados."""
@@ -734,6 +759,12 @@ def case_detail(conn: Conn, _: Reader, case_id: int) -> dict[str, Any]:
         (case_id,),
     )
     row["resultados"] = [_with_decision_target(r) for r in row["resultados"]]
+    row["notas"] = _rows(
+        conn,
+        "SELECT id, text, event_date, author, created_at FROM case_note "
+        "WHERE case_id = %s ORDER BY coalesce(event_date, created_at::date), id",
+        (case_id,),
+    )
     row["pendentes_fecho"] = (
         [] if row["status"] == "fechado" else records.closure_problems(conn, case_id)
     )
@@ -859,6 +890,19 @@ def post_action(conn: Conn, user: Tech, case_id: int, body: ActionIn) -> dict[st
 def post_action_done(conn: Conn, user: Tech, action_id: int, body: ActionDone) -> dict[str, int]:
     records.complete_action(conn, action_id, actor=user.username, effective=body.effective)
     return {"id": action_id}
+
+
+class NoteIn(BaseModel):
+    text: str = Field(min_length=3)
+    event_date: date | None = None
+
+
+@app.post("/api/casos/{case_id}/notas", status_code=201)
+def post_case_note(conn: Conn, user: Tech, case_id: int, body: NoteIn) -> dict[str, int]:
+    nid = records.add_case_note(
+        conn, case_id, author=user.username, text=body.text, event_date=body.event_date
+    )
+    return {"id": nid}
 
 
 class ActionVerify(BaseModel):

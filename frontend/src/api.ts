@@ -92,7 +92,12 @@ export interface CaseDetail extends CaseSummary {
   /** O que falta para poder fechar (vazio = pode fechar). */
   pendentes_fecho?: string[]
   historico: { at: string; operation: string; snapshot: Record<string, unknown> }[]
+  notas?: CaseNote[]
 }
+/** Nota do registo de evolução do caso (só de acrescento). */
+export interface CaseNote { id: number; text: string; event_date: string | null; author: string; created_at: string }
+/** Hipótese de causa sugerida por regra (servidor: services/hypotheses.py). */
+export interface Hypothesis { regra: number; tipo: string; titulo: string; hipotese: string; evidencia: string[] }
 export interface TargetMeta {
   target_type: string | null; target_assignment: string | null; target_u: Decimal | null; target_u_basis: string | null
   target_traceability: string | null; commutability: string | null; target_u_negligible: boolean | null
@@ -119,6 +124,8 @@ export const records = {
     call<{ id: number }>('POST', `/api/casos/${id}/accoes`, body),
   doneAction: (id: number, effective: boolean | null) => call<{ id: number }>('POST', `/api/accoes/${id}/concluir`, { effective }),
   verifyAction: (id: number, effective: boolean) => call<{ id: number }>('POST', `/api/accoes/${id}/eficacia`, { effective }),
+  addNote: (id: number, body: { text: string; event_date?: string }) => call<{ id: number }>('POST', `/api/casos/${id}/notas`, body),
+  hypotheses: (resultKeyId: number) => call<Hypothesis[]>('GET', `/api/resultados/${resultKeyId}/hipoteses`),
   closeCase: (id: number) => call<{ id: number }>('POST', `/api/casos/${id}/fechar`),
   roundEvents: (programa?: string) =>
     call<RoundEvent[]>('GET', '/api/ocorrencias' + (programa ? `?programa=${encodeURIComponent(programa)}` : '')),

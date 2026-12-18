@@ -16,6 +16,7 @@ from aeq.services.importer import import_labquality_pdf
 from aeq.services.records import (
     RecordError,
     add_action,
+    add_case_note,
     add_result_comment,
     close_case,
     closure_problems,
@@ -206,3 +207,19 @@ def test_estado_coerente_com_as_accoes_e_lista_de_fecho(
     with pytest.raises(RecordError, match="já tem"):
         verify_action(conn, aid, actor="JC", effective=False)
     close_case(conn, cid, actor="JC")
+
+
+def test_notas_de_evolucao_do_caso(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    from datetime import date
+
+    rk = _failing_result(conn, tmp_path)
+    cid = open_case(conn, author="JC", description="Falha", result_key_ids=[rk])
+    nid = add_case_note(
+        conn, cid, author="JC", text="Contacto com o fabricante", event_date=date(2025, 6, 2)
+    )
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+        conn.execute("UPDATE case_note SET text='x' WHERE id=%s", (nid,))
+    update_case(conn, cid, actor="JC", category="indeterminada")
+    close_case(conn, cid, actor="JC")
+    with pytest.raises(RecordError, match="fechado"):
+        add_case_note(conn, cid, author="JC", text="Depois do fecho")

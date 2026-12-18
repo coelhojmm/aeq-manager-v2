@@ -5,6 +5,7 @@ import { sortRounds } from './format'
 import { Login } from './views/Login'
 import { Analyte } from './views/Analyte'
 import { Equipment } from './views/Equipment'
+import { FailureWorkspace } from './views/FailureWorkspace'
 import { Monthly } from './views/Monthly'
 import { Overview } from './views/Overview'
 import { PeriodReport } from './views/PeriodReport'
@@ -34,6 +35,8 @@ export default function App() {
   const [rows, setRows] = useState<ResultRow[]>([])
   const [view, setView] = useState<View>('overview')
   const [error, setError] = useState<string | null>(null)
+  // Resultado aberto no ecrã da falha (null = vistas normais).
+  const [failure, setFailure] = useState<number | null>(null)
   const [version, setVersion] = useState(0) // incrementa após uma escrita → recarrega
   const changed = useCallback(() => setVersion(v => v + 1), [])
 
@@ -96,23 +99,24 @@ export default function App() {
 
       <nav aria-label="Vistas" style={{ display: 'flex', gap: 4, borderBottom: '1px solid #d5d8de' }}>
         {VIEWS.map(v => (
-          <button key={v.id} className={`nav ${view === v.id ? 'on' : ''}`} onClick={() => setView(v.id)}>{v.label}</button>
+          <button key={v.id} className={`nav ${view === v.id ? 'on' : ''}`} onClick={() => { setFailure(null); setView(v.id) }}>{v.label}</button>
         ))}
       </nav>
 
       {error && <div className="err" role="alert">{error}</div>}
 
-      {view === 'overview' && (
+      {failure !== null && <FailureWorkspace key={failure} id={failure} me={me} onClose={() => setFailure(null)} onChanged={changed} />}
+      {failure === null && view === 'overview' && (
         <Overview rows={visible} rounds={round ? [round] : rounds}
-          onPick={r => { setAnalyte(r.analyte_code); setView('analyte') }} />
+          onPick={r => { setAnalyte(r.analyte_code); setView('analyte') }} onTreat={setFailure} />
       )}
-      {view === 'results' && <Results rows={visible} />}
-      {view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} />}
-      {view === 'monthly' && <Monthly me={me} />}
-      {view === 'reports' && <PeriodReport />}
-      {view === 'equipment' && <Equipment me={me} />}
-      {view === 'programs' && <Programs me={me} />}
-      {view === 'records' && <Records me={me} scheme={scheme} rows={rows} onChanged={changed} />}
+      {failure === null && view === 'results' && <Results rows={visible} onTreat={setFailure} />}
+      {failure === null && view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} onTreat={setFailure} />}
+      {failure === null && view === 'monthly' && <Monthly me={me} />}
+      {failure === null && view === 'reports' && <PeriodReport />}
+      {failure === null && view === 'equipment' && <Equipment me={me} />}
+      {failure === null && view === 'programs' && <Programs me={me} />}
+      {failure === null && view === 'records' && <Records me={me} scheme={scheme} rows={rows} onChanged={changed} onTreat={setFailure} />}
     </div>
   )
 }
