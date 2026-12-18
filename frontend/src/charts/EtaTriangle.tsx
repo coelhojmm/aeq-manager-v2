@@ -3,7 +3,7 @@
 // "triângulo" de aceitação: um ponto fora dele tem |BIAS| > ETa.
 import { useState } from 'react'
 import type { ResultRow } from '../api'
-import { dec, shownValue } from '../format'
+import { dec, decisionTarget, shownValue } from '../format'
 import { niceMax, trianglePoints, type TrianglePoint } from './geometry'
 
 const W = 600, H = 340, L = 60, R = 584, T = 14, B = 294
@@ -63,7 +63,7 @@ export function EtaTriangle({ rows, eta, rounds, unit }: { rows: ResultRow[]; et
       </svg>
       <div className="muted" aria-live="polite" style={{ minHeight: 18 }}>
         {hover
-          ? `${hover.row.round_label} ${hover.row.sample_label}: resultado ${shownValue(hover.row)}, alvo ${dec(hover.row.target_numeric)}, BIAS ${dec(hover.row.bias_pct, '%')}`
+          ? `${hover.row.round_label} ${hover.row.sample_label}: resultado ${shownValue(hover.row)}, alvo ${dec(decisionTarget(hover.row))} (${hover.row.decision_group ?? '—'}), BIAS ${dec(hover.row.bias_pct, '%')}`
           : eta === null ? 'Sem ETa definido para este analito: o triângulo não é desenhado.' : 'Zona verde: |BIAS| ≤ ETa. Passe o rato sobre um ponto para ver o detalhe.'}
       </div>
     </div>

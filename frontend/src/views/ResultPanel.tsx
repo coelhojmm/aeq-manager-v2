@@ -2,7 +2,7 @@
 // autor e data; editar = novo comentário que substitui) e casos ligados.
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, records, type Me, type ResultDetail } from '../api'
-import { dec, OUTCOME, shownValue } from '../format'
+import { dec, decisionTarget, OUTCOME, shownValue } from '../format'
 
 const ASSIGN: Record<string, string> = {
   algoritmo_a_iso13528: 'consenso robusto (Algoritmo A, ISO 13528)',
@@ -53,7 +53,7 @@ export function ResultPanel({ id, me, onChanged }: { id: number; me: Me; onChang
       <div><span className={`b ${OUTCOME[d.outcome].cls}`}>{OUTCOME[d.outcome].label}</span></div>
       <div className="muted">{d.justification}</div>
       <div className="muted">
-        Resultado {shownValue(d)} {d.unit} · alvo {dec(d.target_numeric)} · frente a {d.decision_group ?? 'nenhum grupo válido'} ({d.comparison_reason})
+        Resultado {shownValue(d)} {d.unit} · alvo do grupo usado {dec(decisionTarget(d))} · frente a {d.decision_group ?? 'nenhum grupo válido'} ({d.comparison_reason})
       </div>
       <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Valor-alvo</h3>
       <dl className="muted" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', margin: 0 }}>

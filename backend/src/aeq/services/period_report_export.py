@@ -256,7 +256,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         "Equip.",
         "Resultado",
         "Unid.",
-        "Alvo",
+        "Alvo*",
         "BIAS %",
         "ETa %",
         "SDI",
@@ -301,6 +301,17 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
             rstyle.append(("BACKGROUND", (13, i), (13, i), colors.HexColor("#fbe3e3")))
     rt.setStyle(TableStyle(rstyle))
     story.append(rt if rep["resultados"] else Paragraph("Sem resultados no âmbito.", body))
+    story.append(
+        Paragraph(
+            _safe(
+                "* Alvo = valor de referência do grupo usado na decisão (coluna «Frente a»): "
+                "«peer» = valor-alvo atribuído pelo organizador ao grupo do método; «todos» = "
+                "média de todos os métodos publicada pelo organizador (peer com n < 10). O BIAS% "
+                "é calculado contra este valor."
+            ),
+            small,
+        )
+    )
 
     # Documentos de origem
     story += [Spacer(1, 5 * mm), Paragraph("Documentos de origem (relatórios do organizador)", h2)]
@@ -398,7 +409,8 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
         ("Resultado", "resultado"),
         ("Qualitativo", "qualitativo"),
         ("Unidade", "unidade"),
-        ("Alvo", "alvo"),
+        ("Alvo (grupo da decisão)", "alvo"),
+        ("Alvo do organizador (peer)", "alvo_organizador"),
         ("BIAS %", "bias_pct"),
         ("ETa %", "eta_pct"),
         ("SDI", "sdi"),
@@ -413,7 +425,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
     for j, (h, _) in enumerate(cols, start=1):
         c = wr.cell(1, j, h)
         c.font, c.fill = bold, fill
-    numeric = {"resultado", "alvo", "bias_pct", "eta_pct", "sdi"}
+    numeric = {"resultado", "alvo", "alvo_organizador", "bias_pct", "eta_pct", "sdi"}
     for i, r in enumerate(rep["resultados"], start=2):
         for j, (_, k) in enumerate(cols, start=1):
             cell_value: Any = r[k]

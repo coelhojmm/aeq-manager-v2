@@ -22,6 +22,8 @@ export interface ResultRow {
   value_numeric: Decimal | null
   unit: string | null
   target_numeric: Decimal | null
+  /** Alvo do grupo usado na decisão (peer ou média de todos os métodos). */
+  decision_target?: Decimal | null
   outcome: Outcome
   justification: string
   decision_group: 'peer' | 'todos' | null

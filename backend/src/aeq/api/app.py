@@ -33,6 +33,7 @@ from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
 from aeq.services import auth, coverage, eqa_catalog_admin, equipment_admin, records, report
 from aeq.services import period_report as preport
 from aeq.services import period_report_export as preport_export
+from aeq.services.evaluator import decision_target
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -571,6 +572,15 @@ def summary(conn: Conn, _: Reader, programa: str | None = None) -> dict[str, Any
     }
 
 
+def _with_decision_target(row: dict[str, Any]) -> dict[str, Any]:
+    """Acrescenta o alvo do grupo usado na decisão (peer → alvo do organizador; todos → média)."""
+    v = decision_target(
+        row.get("decision_group"), row.get("target_numeric"), row.get("metrics_literal")
+    )
+    row["decision_target"] = None if v is None else str(v)
+    return row
+
+
 @app.get("/api/resultados")
 def results(
     conn: Conn,
@@ -594,18 +604,21 @@ def results(
         filters.append("d.outcome = ANY(%s)")
         params.append(decisao)
     where = ("WHERE " + " AND ".join(filters)) if filters else ""
-    return _rows(
+    rows = _rows(
         conn,
         f"{RESULT_SELECT} {where} ORDER BY s.code, d.round_label, a.name, d.sample_label, "
         "i.internal_number NULLS FIRST",
         params,
     )
+    return [_with_decision_target(r) for r in rows]
 
 
 @app.get("/api/resultados/{result_key_id}")
 def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
     """Resultado vigente + histórico de versões e decisões + comentários + casos ligados."""
-    row = _one(conn, f"{RESULT_SELECT} WHERE d.result_key_id = %s", (result_key_id,), "Resultado")
+    row = _with_decision_target(
+        _one(conn, f"{RESULT_SELECT} WHERE d.result_key_id = %s", (result_key_id,), "Resultado")
+    )
     row["versoes"] = _rows(
         conn,
         "SELECT rv.id, rv.version_no, rv.value_numeric, rv.target_numeric, rv.is_current, "

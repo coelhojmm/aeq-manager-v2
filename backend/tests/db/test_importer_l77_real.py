@@ -72,3 +72,46 @@ def test_rdw_so_frente_ao_peer(conn: psycopg.Connection[Any], tmp_path: Path) ->
     assert rows and all(g is None for g, *_ in rows)
     assert all(SO_PEER_FLAG in f and "[só frente ao peer group]" in j for _, f, j, _ in rows)
     assert {str(e) for *_, e in rows} == {"3.8"}
+
+
+def test_alvo_mostrado_e_o_do_grupo_da_decisao(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    """Peer n<10 → decisão frente a «todos»: o relatório mostra a média de todos os métodos (e não
+    o alvo do peer) ao lado do BIAS% (correcção de 18/12/2026; L77 25/3 S001 CRL-511)."""
+    from datetime import date
+
+    from aeq.services.evaluator import evaluate_current
+    from aeq.services.period_report import period_report
+    from aeq.services.report import set_treatment_date
+
+    for nr, serial in (("CRL-511", "13034"), ("CRL-512", "13036"), ("CRL-513", "13038")):
+        conn.execute(
+            "INSERT INTO instrument (internal_number, model, serial_number, serial_key) "
+            "VALUES (%s, 'XR-10', %s, %s)",
+            (nr, serial, serial),
+        )
+    for p in sorted(Path(PDF_DIR or ".").glob("*.pdf")):
+        import_labquality_pdf(conn, p, storage_dir=tmp_path, actor="teste")
+    config = Path(__file__).resolve().parents[3] / "config"
+    evaluate_current(
+        conn,
+        criteria_path=config / "criterios_desempenho_2026-12-17.csv",
+        eta_path=config / "eta" / "eta_limites_2026-12-17_v2.csv",
+        actor="teste",
+    )
+    row = conn.execute("SELECT id FROM scheme WHERE code='L77'").fetchone()
+    assert row is not None
+    set_treatment_date(
+        conn, scheme_id=int(row[0]), round_label="25/3", treated_on=date(2025, 4, 15), actor="t"
+    )
+    rep = period_report(
+        conn, date_from=date(2025, 1, 1), date_to=date(2025, 12, 31), analyte_codes=[4]
+    )
+    todos = [r for r in rep["resultados"] if r["frente_a"] == "todos"]
+    assert todos, "esperava resultados de leucócitos decididos frente a «todos»"
+    for r in todos:
+        assert r["alvo"] != r["alvo_organizador"]
+        # BIAS% coerente com o alvo mostrado (arredondamento a 0,1 %).
+        calc = (r["resultado"] - r["alvo"]) / r["alvo"] * 100
+        assert abs(calc - r["bias_pct"]) < 0.1

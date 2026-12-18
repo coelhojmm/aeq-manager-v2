@@ -37,6 +37,7 @@ from typing import Any
 import psycopg
 
 from aeq.services.catalog import CONFIG_DIR
+from aeq.services.evaluator import decision_target
 
 REPORT_VERSION = "relatorio-periodo/1"
 HEADER_FILE = CONFIG_DIR / "relatorios" / "cabecalho.json"
@@ -138,6 +139,7 @@ def period_report(
         SELECT r.result_key_id, s.code, s.name, pv.code, r.round_label, t.treated_on,
                r.sample_label, r.analyte_code, a.name, i.internal_number, i.model,
                r.status, r.operator, r.value_numeric, r.qualitative, r.unit, r.target_numeric,
+               rr.metrics_literal,
                d.outcome, d.justification, d.comparison_group, d.bias_pct, d.eta_pct, d.sdi,
                EXISTS (SELECT 1 FROM round_event e
                         WHERE e.scheme_id = r.scheme_id AND e.round_label = r.round_label
@@ -200,6 +202,7 @@ def period_report(
         qualitative,
         unit,
         target,
+        metrics,
         outcome,
         justification,
         group,
@@ -266,7 +269,8 @@ def period_report(
                 "resultado": value,
                 "qualitativo": qualitative,
                 "unidade": unit,
-                "alvo": target,
+                "alvo": decision_target(group, target, metrics),
+                "alvo_organizador": target,
                 "bias_pct": bias,
                 "eta_pct": eta,
                 "sdi": sdi,

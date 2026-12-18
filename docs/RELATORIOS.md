@@ -35,3 +35,14 @@ administrativas sem resultado, n.º de analitos com falha, % de falhas, data e r
 Cada resultado traz programa, ronda, data de tratamento, amostra, equipamento, valor, alvo, BIAS,
 ETa, SDI, grupo de comparação, decisão e justificação; no fim, a lista dos relatórios do
 organizador com SHA-256. Rodapé com versão do relatório, data/hora e utilizador.
+
+**Alvo mostrado (correcção de 18/12/2026).** A coluna «Alvo» é o valor de referência do grupo
+USADO na decisão (coluna «Frente a»), o mesmo contra o qual o BIAS% foi calculado:
+- `peer` → valor-alvo atribuído pelo organizador ao grupo do método;
+- `todos` (peer com n < 10) → média de todos os métodos publicada pelo organizador.
+
+O Excel traz também a coluna «Alvo do organizador (peer)» para rastreabilidade. O mesmo valor
+é usado na tabela Resultados, na vista Analito e no gráfico triângulo do ETa. Antes desta
+correcção mostrava-se sempre o alvo do peer, mesmo quando a decisão era frente a «todos»
+(ex.: L77 25/3 S001 CRL-511 leucócitos: 10,4 com alvo 13,8 ao lado de BIAS −35,8%; o alvo
+correcto é 16,2).

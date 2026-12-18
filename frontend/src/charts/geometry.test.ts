@@ -36,3 +36,12 @@ test('resultado censurado não é desenhado como ponto', () => {
   expect(scatterPoints(rows)).toEqual([])
   expect(trianglePoints(rows)).toEqual([])
 })
+
+test('triângulo usa o alvo do grupo da decisão («todos» → média de todos os métodos)', () => {
+  // L77 25/3 S001 CRL-511: peer n<10, decisão frente a «todos» (média 16,2), alvo peer 13,8.
+  const pts = trianglePoints([
+    row({ value_numeric: '10.4', target_numeric: '13.8', decision_target: '16.2', decision_group: 'todos' }),
+  ])
+  expect(pts[0].x).toBeCloseTo(16.2)
+  expect(pts[0].y).toBeCloseTo(-5.8)
+})
