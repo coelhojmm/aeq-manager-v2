@@ -31,6 +31,8 @@ from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
 from aeq.services import auth, coverage, eqa_catalog_admin, equipment_admin, records, report
+from aeq.services import period_report as preport
+from aeq.services import period_report_export as preport_export
 
 app = FastAPI(
     title="AEQ Manager 2.0",
@@ -995,6 +997,104 @@ def monthly_xlsx(
         data,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# Relatório por período / comprovativo por analito (primeira página normalizada, 18/12/2026)
+# ---------------------------------------------------------------------------------------------
+def _period_report(
+    conn: psycopg.Connection[Any],
+    desde: date,
+    ate: date,
+    programa: list[str] | None,
+    analito: list[int] | None,
+    responsavel: str | None,
+) -> dict[str, Any]:
+    try:
+        return preport.period_report(
+            conn,
+            date_from=desde,
+            date_to=ate,
+            scheme_codes=programa,
+            analyte_codes=analito,
+            responsible=responsavel,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _report_filename(rep: dict[str, Any], ext: str) -> str:
+    s = rep["resumo"]
+    kind = "comprovativo_aeq" if s["analitos_filtro"] else "relatorio_aeq"
+    return f"{kind}_{s['desde']}_{s['ate']}.{ext}"
+
+
+@app.get("/api/analitos-com-resultados")
+def analytes_with_results(conn: Conn, _: Reader) -> list[Any]:
+    """Analitos com resultados importados (selector do comprovativo por analito)."""
+    return _rows(
+        conn,
+        "SELECT a.code, a.name, array_agg(DISTINCT s.code ORDER BY s.code) AS programas "
+        "FROM result_key rk JOIN analyte a ON a.code = rk.analyte_code "
+        "JOIN scheme s ON s.id = rk.scheme_id GROUP BY a.code, a.name ORDER BY a.name",
+    )
+
+
+@app.get("/api/relatorio-periodo")
+def period_report_json(
+    conn: Conn,
+    _: Reader,
+    desde: date,
+    ate: date,
+    programa: Annotated[list[str] | None, Query()] = None,
+    analito: Annotated[list[int] | None, Query()] = None,
+    responsavel: str | None = None,
+) -> Any:
+    rep = _period_report(conn, desde, ate, programa, analito, responsavel)
+    return _plain(
+        {
+            **rep,
+            "primeira_pagina": preport_export.summary_lines(rep),
+            "titulo": preport_export.title_of(rep),
+            "nota": preport_export.exclusion_note(rep),
+        }
+    )
+
+
+@app.get("/api/relatorio-periodo.pdf")
+def period_report_pdf(
+    conn: Conn,
+    user: Reader,
+    desde: date,
+    ate: date,
+    programa: Annotated[list[str] | None, Query()] = None,
+    analito: Annotated[list[int] | None, Query()] = None,
+    responsavel: str | None = None,
+) -> RawResponse:
+    rep = _period_report(conn, desde, ate, programa, analito, responsavel)
+    return RawResponse(
+        preport_export.to_pdf(rep, generated_by=user.username),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{_report_filename(rep, "pdf")}"'},
+    )
+
+
+@app.get("/api/relatorio-periodo.xlsx")
+def period_report_xlsx(
+    conn: Conn,
+    user: Reader,
+    desde: date,
+    ate: date,
+    programa: Annotated[list[str] | None, Query()] = None,
+    analito: Annotated[list[int] | None, Query()] = None,
+    responsavel: str | None = None,
+) -> RawResponse:
+    rep = _period_report(conn, desde, ate, programa, analito, responsavel)
+    return RawResponse(
+        preport_export.to_xlsx(rep, generated_by=user.username),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{_report_filename(rep, "xlsx")}"'},
     )
 
 
