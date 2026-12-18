@@ -15,5 +15,5 @@ exige preencher `nota` com o motivo. No dia-a-dia, as datas registam-se no ecrã
 `2025.csv`: datas indicadas pelo responsável científico em 16/12/2026; a ordem das linhas
 segue a ordem das rondas (1 a 4).
 
-`2025_L13_L77.csv`: datas indicadas pelo responsável científico em 18/12/2026 (L13 rondas 1–4;
-L77 rondas 3, 6, 9 e 11). A ronda 25/5 do L13 ficou sem data (por confirmar).
+`2025_L13_L77.csv`: datas indicadas pelo responsável científico em 18/12/2026 (L13 rondas 1–5;
+L77 rondas 3, 6, 9 e 11).
