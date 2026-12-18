@@ -31,19 +31,24 @@ Pedido (18/12): destacados na 1.ª página:
 - Data e responsável pela elaboração (provisoriamente: José Coelho)
 - Já existe: relatório mensal (ecrã + Excel) com contagens por mês de tratamento.
 - Falta: cabeçalho comum, relatório anual/por período, exportação PDF.
-- A confirmar na implementação: «analitos avaliados» conta analitos distintos ou resultados?
-  A percentagem de falhas é falhas ÷ resultados avaliados (não avaliáveis fora, como já decidido)?
+- Definições (José Coelho, 18/12/2026): conta sobretudo o **n.º de resultados**; mostrar também
+  o n.º de analitos distintos. **% de falhas = falhas ÷ resultados avaliados**, com os não
+  avaliáveis de fora («é mais honesto»).
 
 ## 4. Desempenho global e pior desempenho (Pareto) — planeado
 Pedido (18/12): visão global com os analitos e equipamentos de pior desempenho («quase Pareto»).
 - Proposta inicial: Pareto de falhas por analito e por equipamento; ranking por |BIAS|/ETa médio
   e por tendência (BIAS sempre do mesmo lado); a afinar com o responsável.
 
-## 5. Métrica sigma em AEQ — aguarda dados
+## 5. Sigma AEQ por falhas do método — especificado, depois dos pontos 1–4
 Pedido (18/12): sigma para o desempenho global e por subárea (Hematologia, Química…) quando o N
-o permitir. O responsável vai enviar mais dados sobre a forma de cálculo.
-- Nota: a forma habitual é σ = (ETa − |BIAS|) / CV, com o BIAS da AEQ e o CV do controlo
-  interno — falta definir a fonte do CV. Não implementar antes da definição.
+o permitir. Especificação enviada pelo responsável a 18/12: `docs/SIGMA_AEQ_ESPECIFICACAO.md`.
+- Método: contagem de falhas, p = F/N → DPMO → σ = 1,5 − Φ⁻¹(p) (escala de curto prazo de
+  Westgard); IC 95% de Wilson; sem média de sigmas (agregar ΣF/ΣN). **Não** usa (ETa − |BIAS|)/CV.
+- N = respostas avaliáveis com decisão concluída sobre o método; F = falhas do método
+  confirmadas. Consequência a resolver na implementação: na aplicação, «Falha» é a decisão do
+  critério ANTES da classificação da causa; falhas sem caso concluído ficam «pendentes» e fora
+  de N até à decisão.
 
 ## Outros pendentes já conhecidos
 - Gravar a avaliação entre equipamentos (< 2/3 ETa) e levá-la aos relatórios (hoje só no ecrã).
