@@ -1,5 +1,5 @@
 // Tabela de resultados: mostra SEMPRE contra quem se compara (peer ou "todos") e porquê.
-import type { ResultRow } from '../api'
+import type { GroupLiteral, ResultRow } from '../api'
 import { dec, OUTCOME, roundDec, shownValue } from '../format'
 
 // Valores calculados pela aplicação mostram-se arredondados (exacto no título da célula).
@@ -14,6 +14,24 @@ function GroupChip({ row }: { row: ResultRow }) {
   const soPeer = row.comparison_flags.find(f => f.startsWith('Só frente ao peer group'))
   if (soPeer) return <span className="chip peeronly" title={`${soPeer}. ${row.comparison_reason}`}>só peer</span>
   return <span className="chip none">sem grupo válido</span>
+}
+
+/**
+ * Estatísticas de um grupo de comparação numa só célula: média em cima, SD (CV%) e n por baixo.
+ * O grupo usado na decisão fica a negrito; o outro a cinzento. Valores tal como publicados.
+ */
+function GroupCell({ g, used, cv = false, flag = null }: {
+  g: GroupLiteral | null | undefined; used: boolean; cv?: boolean; flag?: string | null
+}) {
+  if (!g || (!g.x && !g.n)) return <td className="r num dim">—</td>
+  const parts = [g.sd ? `SD ${dec(g.sd)}` : null, cv && g.cv ? `CV ${dec(g.cv)}%` : null, g.n ? `n ${g.n}` : null]
+    .filter(Boolean).join(' · ')
+  return (
+    <td className={`r num grp ${used ? 'used' : 'dim'}`}>
+      <div>{dec(g.x ?? null)}{flag && <span title={flag}> ⚠</span>}</div>
+      <div className="sub">{parts}</div>
+    </td>
+  )
 }
 
 export function Results({ rows }: { rows: ResultRow[] }) {
@@ -33,7 +51,8 @@ export function Results({ rows }: { rows: ResultRow[] }) {
               <th>Analito</th><th>Ronda</th><th>Amostra</th>
               {withInstrument && <th>Equipamento</th>}
               <th className="r">Resultado</th><th className="r">Alvo</th>
-              <th className="r">n peer</th><th className="r">n todos</th><th className="r">CV% todos</th>
+              <th className="r" title="Média do peer group; por baixo, desvio-padrão e n">Peer group<div className="sub">média · SD · n</div></th>
+              <th className="r" title="Média de todos os métodos (All methods); por baixo, desvio-padrão, CV% e n">Todos os métodos<div className="sub">média · SD · CV% · n</div></th>
               <th>Frente a</th>
               <th className="r">BIAS%</th><th className="r">ETa%</th><th className="r">SDI</th>
               <th>Decisão</th>
@@ -53,11 +72,9 @@ export function Results({ rows }: { rows: ResultRow[] }) {
                   )}
                   <td className="r num">{shownValue(r)} <span className="dim">{r.unit ?? ''}</span></td>
                   <td className="r num">{dec(r.target_numeric)}</td>
-                  <td className={`r num ${usePeer ? 'used' : 'dim'}`}>{peer?.n ?? '—'}</td>
-                  <td className={`r num ${useAll ? 'used' : 'dim'}`}>{all?.n ?? '—'}</td>
-                  <td className="r num">
-                    {dec(all?.cv ?? null)}{r.comparison_flags.length > 0 && <span title={r.comparison_flags.join('; ')}> ⚠</span>}
-                  </td>
+                  <GroupCell g={peer} used={usePeer} />
+                  <GroupCell g={all} used={useAll} cv
+                    flag={r.comparison_flags.length > 0 ? r.comparison_flags.join('; ') : null} />
                   <td><GroupChip row={r} /></td>
                   <td className="r num" title={r.bias_origin ? `BIAS ${r.bias_origin}: ${r.bias_pct}` : undefined}>
                     {shown(r.bias_pct, r.bias_origin, 1)}{r.bias_origin === 'calculado' && <sup className="dim"> calc.</sup>}

@@ -50,3 +50,7 @@ body { margin:0; background:var(--bg); }
 .tl > span.cur { background:#1b64be; } .tl > span.old { background:#5b616b; }
 .form2 { display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
 .btn.danger { background:#9b1c1c; }
+/* Células com duas linhas (média em cima; SD/CV/n por baixo). */
+.sub { font-size:11px; font-weight:400; color:#8a9099; white-space:nowrap; margin-top:2px; }
+th .sub { text-transform:none; letter-spacing:0; }
+td.grp.dim > div:first-child { color:#8a9099; }
