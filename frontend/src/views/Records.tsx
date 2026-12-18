@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, records, type CaseDetail, type CaseSummary, type Me, type Pending, type ResultRow, type RoundEvent } from '../api'
 import { OUTCOME, sortRounds } from '../format'
-import { ACTION_KIND, CATEGORIES, EVENT_EFFECT, EVENT_KIND, STATUS_LABEL } from '../taxonomy'
+import { ACTION_KIND, CATEGORIES, EVENT_EFFECT, EVENT_KIND, STATUS_LABEL, statusAllowed } from '../taxonomy'
 
 const when = (s: string) => new Date(s).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
@@ -69,7 +69,7 @@ export function Records({ me, scheme, rows, onChanged }: Props) {
             <table className="t"><thead><tr><th>#</th><th>Descrição</th><th>Categoria</th><th>Estado</th></tr></thead>
               <tbody>{cases.map(c => (
                 <tr key={c.id} onClick={() => setOpen(c.id)} style={{ cursor: 'pointer', background: open === c.id ? '#eef5fd' : undefined }}>
-                  <td>{c.id}</td><td>{c.description}</td><td>{c.category ?? <span className="dim">por classificar</span>}</td><td>{STATUS_LABEL[c.status] ?? c.status}</td></tr>
+                  <td>{c.id}</td><td>{c.description}</td><td>{c.category ?? <span className="dim">por classificar</span>}</td><td>{STATUS_LABEL[c.status] ?? c.status}{c.status === 'accao_definida' && c.n_accoes === 0 && <span className="b fail" style={{ marginLeft: 6 }} title="Estado incoerente: nenhuma acção registada">sem acções</span>}</td></tr>
               ))}</tbody></table>
           )}
         </section>
@@ -126,7 +126,7 @@ function CasePanel({ id, canWrite, onChanged }: { id: number; canWrite: boolean;
         </Field>
         <Field label="Estado">
           <select className="in" disabled={!editable} value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
-            {Object.entries(STATUS_LABEL).filter(([k]) => k !== 'fechado' || closed).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(STATUS_LABEL).filter(([k]) => k !== 'fechado' || closed).map(([k, v]) => <option key={k} value={k} disabled={k !== c.status && !statusAllowed(k, c.accoes)}>{v}{k !== c.status && !statusAllowed(k, c.accoes) ? (k === 'accao_definida' ? ' (registe uma acção)' : ' (conclua uma acção)') : ''}</option>)}
           </select>
         </Field>
         <Field label="Causa provável"><textarea className="in" rows={2} disabled={!editable} value={form.root_cause} onChange={e => setForm({ ...form, root_cause: e.target.value })} /></Field>
@@ -136,12 +136,31 @@ function CasePanel({ id, canWrite, onChanged }: { id: number; canWrite: boolean;
 
       <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Acções</h3>
       {c.accoes.length === 0 && <div className="muted">Sem acções.</div>}
-      {c.accoes.map(a => (
-        <div key={a.id} className="muted">
-          {ACTION_KIND[a.kind]} · {a.description} · {a.owner}{a.done_at ? ` · concluída ${when(a.done_at)}${a.effective === null ? '' : a.effective ? ' (eficaz)' : ' (não eficaz)'}` : ''}
-          {editable && !a.done_at && <> <button className="btn sec" style={{ minHeight: 24, padding: '0 8px' }} onClick={() => run(() => records.doneAction(a.id, true))}>Concluída e eficaz</button></>}
-        </div>
-      ))}
+      {c.status === 'accao_definida' && c.accoes.length === 0 && <div role="alert" className="err">Estado «Acção definida» sem nenhuma acção registada: registe a acção ou corrija o estado.</div>}
+      {c.accoes.length > 0 && (
+        <table className="t" aria-label="Acções do caso">
+          <thead><tr><th>Tipo</th><th>Descrição</th><th>Responsável</th><th>Estado</th><th>Eficácia</th></tr></thead>
+          <tbody>{c.accoes.map(a => (
+            <tr key={a.id}>
+              <td>{ACTION_KIND[a.kind]}</td><td>{a.description}</td><td>{a.owner}</td>
+              <td>{a.done_at
+                ? <span className="b ok">Concluída {when(a.done_at)}</span>
+                : <>
+                    <span className="b warn">Por concluir</span>
+                    {editable && <> <button className="btn sec" style={{ minHeight: 28 }} onClick={() => run(() => records.doneAction(a.id, null))}>Marcar como concluída</button></>}
+                  </>}</td>
+              <td>{a.effective === true ? <span className="b ok">Eficaz</span>
+                : a.effective === false ? <span className="b fail">Não eficaz</span>
+                : !a.done_at ? <span className="dim">—</span>
+                : <>
+                    <span className="dim">por verificar</span>
+                    {editable && <> <button className="btn sec" style={{ minHeight: 28 }} onClick={() => run(() => records.verifyAction(a.id, true))}>Eficaz</button>
+                      {' '}<button className="btn sec" style={{ minHeight: 28 }} onClick={() => run(() => records.verifyAction(a.id, false))}>Não eficaz</button></>}
+                  </>}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
       {editable && (
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => records.addAction(id, action)) }} style={{ display: 'grid', gridTemplateColumns: '160px 1fr 180px auto', gap: 8, alignItems: 'end' }}>
           <Field label="Tipo"><select className="in" value={action.kind} onChange={e => setAction({ ...action, kind: e.target.value })}>{Object.entries(ACTION_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
@@ -150,7 +169,16 @@ function CasePanel({ id, canWrite, onChanged }: { id: number; canWrite: boolean;
           <button className="btn sec" type="submit">Adicionar acção</button>
         </form>
       )}
-      {editable && <div><button className="btn" onClick={() => run(() => records.closeCase(id))}>Fechar caso</button></div>}
+      {editable && (
+        <div className="card" style={{ background: '#f7f8fa' }} aria-label="Requisitos para fechar o caso">
+          {(c.pendentes_fecho ?? []).length === 0
+            ? <div>Todos os requisitos de fecho estão cumpridos.</div>
+            : <><div><b>Para fechar o caso falta:</b></div>
+                <ul style={{ margin: '4px 0 8px 18px', padding: 0 }}>{(c.pendentes_fecho ?? []).map(x => <li key={x}>{x}</li>)}</ul>
+                <div className="muted">Uma acção correctiva só conta depois de «Marcar como concluída». A eficácia verifica-se depois e não é necessária para fechar.</div></>}
+          <div style={{ marginTop: 8 }}><button className="btn" disabled={(c.pendentes_fecho ?? []).length > 0} onClick={() => run(() => records.closeCase(id))}>Fechar caso</button></div>
+        </div>
+      )}
       {error && <div className="err" role="alert">{error}</div>}
       <details>
         <summary className="muted" style={{ cursor: 'pointer' }}>Histórico do caso ({c.historico.length} registos)</summary>

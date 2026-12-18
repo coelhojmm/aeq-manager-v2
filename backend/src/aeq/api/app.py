@@ -708,7 +708,8 @@ def cases(conn: Conn, _: Reader, estado: str | None = None) -> list[Any]:
         conn,
         "SELECT ic.*, s.code AS scheme_code, "
         "(SELECT array_agg(result_key_id ORDER BY result_key_id) FROM case_result cr "
-        " WHERE cr.case_id = ic.id) AS result_key_ids "
+        " WHERE cr.case_id = ic.id) AS result_key_ids, "
+        "(SELECT count(*) FROM case_action ca WHERE ca.case_id = ic.id) AS n_accoes "
         f"FROM investigation_case ic LEFT JOIN scheme s ON s.id = ic.scheme_id {where} "
         "ORDER BY ic.id",
         params,
@@ -731,6 +732,10 @@ def case_detail(conn: Conn, _: Reader, case_id: int) -> dict[str, Any]:
         conn,
         "SELECT at, operation, snapshot FROM case_history WHERE case_id = %s ORDER BY id",
         (case_id,),
+    )
+    row["resultados"] = [_with_decision_target(r) for r in row["resultados"]]
+    row["pendentes_fecho"] = (
+        [] if row["status"] == "fechado" else records.closure_problems(conn, case_id)
     )
     return dict(row)
 
@@ -853,6 +858,18 @@ def post_action(conn: Conn, user: Tech, case_id: int, body: ActionIn) -> dict[st
 @app.post("/api/accoes/{action_id}/concluir")
 def post_action_done(conn: Conn, user: Tech, action_id: int, body: ActionDone) -> dict[str, int]:
     records.complete_action(conn, action_id, actor=user.username, effective=body.effective)
+    return {"id": action_id}
+
+
+class ActionVerify(BaseModel):
+    effective: bool
+
+
+@app.post("/api/accoes/{action_id}/eficacia")
+def post_action_verify(
+    conn: Conn, user: Tech, action_id: int, body: ActionVerify
+) -> dict[str, int]:
+    records.verify_action(conn, action_id, actor=user.username, effective=body.effective)
     return {"id": action_id}
 
 

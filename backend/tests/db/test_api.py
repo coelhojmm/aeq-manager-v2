@@ -109,15 +109,23 @@ def test_fluxo_comentario_caso_accao(client: TestClient) -> None:
         json={"kind": "correctiva", "description": "Recalibrar", "owner": "JC"},
         headers=H,
     ).json()["id"]
+    pend = client.get(f"/api/casos/{case}", headers=H).json()
+    assert pend["status"] == "accao_definida"  # registar a acção faz avançar o estado
+    assert pend["pendentes_fecho"] == ["nenhuma acção correctiva concluída"]
     assert (
-        client.post(f"/api/accoes/{aid}/concluir", json={"effective": True}, headers=H).status_code
+        client.post(f"/api/accoes/{aid}/concluir", json={"effective": None}, headers=H).status_code
+        == 200
+    )
+    assert client.get(f"/api/casos/{case}", headers=H).json()["pendentes_fecho"] == []
+    assert (
+        client.post(f"/api/accoes/{aid}/eficacia", json={"effective": True}, headers=H).status_code
         == 200
     )
     assert client.post(f"/api/casos/{case}/fechar", headers=H).status_code == 200
 
     detail = client.get(f"/api/casos/{case}", headers=H).json()
     assert detail["status"] == "fechado" and detail["closed_by"] == "JC"
-    assert [h["operation"] for h in detail["historico"]] == ["INSERT", "UPDATE", "UPDATE"]
+    assert [h["operation"] for h in detail["historico"]] == ["INSERT", "UPDATE", "UPDATE", "UPDATE"]
     res = client.get(f"/api/resultados/{rk}", headers=H).json()
     assert res["comentarios"][0]["author"] == "JC" and res["casos"][0]["status"] == "fechado"
     assert res["decisoes"][0]["eta_file"] == ETA.name

@@ -84,11 +84,13 @@ export interface CaseSummary {
   id: number; status: string; category: string | null; subcategory: string | null; opened_at: string
   opened_by?: string; description?: string | null; scheme_code?: string | null; round_label?: string | null
   root_cause?: string | null; patient_impact?: string | null; owner?: string | null
-  closed_at?: string | null; closed_by?: string | null; result_key_ids?: number[] | null
+  closed_at?: string | null; closed_by?: string | null; result_key_ids?: number[] | null; n_accoes?: number
 }
 export interface Action { id: number; kind: string; description: string; owner: string; due_date: string | null; done_at: string | null; effective: boolean | null }
 export interface CaseDetail extends CaseSummary {
   resultados: ResultRow[]; accoes: Action[]
+  /** O que falta para poder fechar (vazio = pode fechar). */
+  pendentes_fecho?: string[]
   historico: { at: string; operation: string; snapshot: Record<string, unknown> }[]
 }
 export interface TargetMeta {
@@ -116,6 +118,7 @@ export const records = {
   addAction: (id: number, body: { kind: string; description: string; owner: string; due_date?: string }) =>
     call<{ id: number }>('POST', `/api/casos/${id}/accoes`, body),
   doneAction: (id: number, effective: boolean | null) => call<{ id: number }>('POST', `/api/accoes/${id}/concluir`, { effective }),
+  verifyAction: (id: number, effective: boolean) => call<{ id: number }>('POST', `/api/accoes/${id}/eficacia`, { effective }),
   closeCase: (id: number) => call<{ id: number }>('POST', `/api/casos/${id}/fechar`),
   roundEvents: (programa?: string) =>
     call<RoundEvent[]>('GET', '/api/ocorrencias' + (programa ? `?programa=${encodeURIComponent(programa)}` : '')),
