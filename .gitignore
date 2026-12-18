@@ -8,3 +8,5 @@ __pycache__/
 .env
 data/
 *.pdf
+dados/*
+!dados/LEIA-ME.md
