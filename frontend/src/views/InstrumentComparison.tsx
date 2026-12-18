@@ -1,11 +1,10 @@
 // Cartão «Comparação entre equipamentos»: para cada amostra AEQ medida em vários equipamentos,
 // mostra o desvio de cada equipamento face à média dos equipamentos (gráfico) e a tabela de
-// valores, média e amplitude. O critério de aceitação entre equipamentos ainda não está
-// definido pelo laboratório: a comparação com o ETa aparece marcada como PROVISÓRIA.
+// valores, média e amplitude, e verifica o critério do laboratório: amplitude < 2/3 do ETa%.
 import { useState } from 'react'
 import type { ResultRow } from '../api'
 import { dec } from '../format'
-import { compareInstruments, INSTRUMENT_COLORS, type SampleComparison } from '../charts/instruments'
+import { compareInstruments, INSTRUMENT_COLORS, interInstrumentLimit, type SampleComparison } from '../charts/instruments'
 
 const fmt = (v: number, places = 1) =>
   v.toLocaleString('pt-PT', { minimumFractionDigits: places, maximumFractionDigits: places }).replace('-', '−')
@@ -16,6 +15,7 @@ const W = 1200, H = 280, L = 56, R = 1184, T = 16, B = 224
 
 export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
   const data = compareInstruments(rows, eta)
+  const limit = interInstrumentLimit(eta)
   const [hover, setHover] = useState<string | null>(null)
   const color = (i: string) => INSTRUMENT_COLORS[instruments.indexOf(i) % INSTRUMENT_COLORS.length]
   if (data.length === 0) return <div className="muted">Não há amostras com resultado numérico em mais de um equipamento.</div>
@@ -33,7 +33,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
   // Casas decimais como o organizador/equipamento reporta; a média leva mais uma.
   const places = Math.max(0, ...data.flatMap(d => d.values.map(v => (v.row.value_numeric?.split('.')[1] ?? '').length)))
   const hovered = data.find(d => d.key === hover)
-  const above = data.filter(d => d.above_eta).length
+  const above = data.filter(d => d.above_limit).length
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -64,7 +64,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
               <rect x={sx(i) - step / 2} width={step} y={T} height={B - T} fill={hover === d.key ? '#f3f6fa' : 'transparent'} />
               {first && i > 0 && <line x1={sx(i) - step / 2} x2={sx(i) - step / 2} y1={T} y2={B} stroke="#d5d8de" strokeDasharray="2 3" />}
               <line x1={sx(i)} x2={sx(i)} y1={sy(Math.max(...devs))} y2={sy(Math.min(...devs))}
-                stroke={d.above_eta ? '#9a9fa7' : '#d5d8de'} strokeWidth={d.above_eta ? 4 : 3} strokeLinecap="round" />
+                stroke={d.above_limit ? '#9a9fa7' : '#d5d8de'} strokeWidth={d.above_limit ? 4 : 3} strokeLinecap="round" />
               {d.values.map(v => (
                 <circle key={v.instrument} cx={sx(i)} cy={sy(v.dev_pct)} r={5} fill={color(v.instrument)} stroke="#fff" strokeWidth={2} pointerEvents="none" />
               ))}
@@ -84,7 +84,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
             {instruments.map(i => <th key={i} className="r">{i}</th>)}
             <th className="r">Média{unit ? ` (${unit})` : ''}</th>
             <th className="r">Maior desvio %</th><th className="r">Amplitude %</th>
-            <th>Amplitude vs ETa <span className="chip none">provisório</span></th>
+            <th>{limit === null ? 'Critério' : `Critério: < ${fmt(limit, 2)}%`}</th>
           </tr>
         </thead>
         <tbody>
@@ -97,18 +97,17 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
               })}
               <td className="r num">{fmt(d.mean, places + 1)}</td>
               <td className="r num">{fmt(d.max_dev_pct)}</td>
-              <td className="r num" style={{ fontWeight: d.above_eta ? 600 : undefined }}>{fmt(d.range_pct)}</td>
-              <td>{d.above_eta === null ? <span className="muted">sem ETa</span>
-                : d.above_eta ? <span className="b warn">Acima do ETa</span>
-                  : <span className="muted">dentro</span>}</td>
+              <td className="r num" style={{ fontWeight: d.above_limit ? 600 : undefined }}>{fmt(d.range_pct)}</td>
+              <td>{d.above_limit === null ? <span className="muted">sem ETa</span>
+                : d.above_limit ? <span className="b fail">Não cumpre</span>
+                  : <span className="b ok">Cumpre</span>}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="muted">
         {eta === null ? 'Sem ETa definido para este analito.'
-          : `${above} de ${data.length} amostra(s) com amplitude entre equipamentos acima do ETa (${fmt(eta)}%). `}
-        O critério de aceitação entre equipamentos ainda não está definido pelo laboratório; «amplitude ≤ ETa» é só uma referência provisória.
+          : `Critério do laboratório: amplitude entre equipamentos < 2/3 do ETa (${fmt(eta)}% × 2/3 = ${fmt(limit ?? 0, 2)}%). ${above} de ${data.length} amostra(s) não cumprem.`}
       </div>
     </div>
   )

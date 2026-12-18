@@ -6,11 +6,20 @@
 //   média      = média aritmética dos equipamentos
 //   desvio_i % = (x_i − média) / média × 100
 //   amplitude% = (máx − mín) / média × 100
-// Critério de aceitação entre equipamentos: AINDA NÃO DEFINIDO pelo laboratório (Plano 4.1c).
-// Mostramos, de forma assinalada como provisória, «amplitude ≤ ETa» — o mesmo usado na
-// folha de verificação do L77.
+// Critério de aceitação entre equipamentos (Plano 4.1c), DECIDIDO por José Coelho a 18/12/2026:
+// «a diferença entre equipamentos deve ser < 2/3 do ETa%». Interpretação: diferença = amplitude
+// (máx − mín) em % da média dos equipamentos; com 2 equipamentos é a própria diferença, com 3 ou
+// mais é a maior diferença entre pares. Cumpre se amplitude% < 2/3 × ETa%.
 import type { ResultRow } from '../api'
 import { sortRounds } from '../format'
+
+/** Fracção do ETa admitida como diferença entre equipamentos (decisão do laboratório). */
+export const INTER_INSTRUMENT_ETA_FRACTION = 2 / 3
+
+/** Limite da diferença entre equipamentos (%), ou null sem ETa. */
+export function interInstrumentLimit(eta: number | null): number | null {
+  return eta === null ? null : eta * INTER_INSTRUMENT_ETA_FRACTION
+}
 
 /** Cores categóricas fixas por equipamento (paleta de referência validada, slots 1–3). */
 export const INSTRUMENT_COLORS = ['#257de0', '#f47230', '#00b894', '#6a4ce2']
@@ -31,13 +40,14 @@ export interface SampleComparison {
   mean: number
   range_pct: number
   max_dev_pct: number
-  /** null = sem ETa ou menos de 2 equipamentos; true = amplitude acima do ETa (provisório). */
-  above_eta: boolean | null
+  /** null = sem ETa; true = amplitude ≥ 2/3 do ETa (não cumpre o critério entre equipamentos). */
+  above_limit: boolean | null
 }
 
 /** Agrupa por ronda × amostra e calcula média, desvios e amplitude entre equipamentos. */
 export function compareInstruments(rows: ResultRow[], eta: number | null): SampleComparison[] {
   const rounds = sortRounds(rows.map(r => r.round_label))
+  const limit = interInstrumentLimit(eta)
   const groups = new Map<string, ResultRow[]>()
   for (const r of rows) {
     if (!r.instrument || r.value_numeric === null || (r.operator && r.operator !== '=')) continue
@@ -58,7 +68,7 @@ export function compareInstruments(rows: ResultRow[], eta: number | null): Sampl
     const max_dev_pct = Math.max(...values.map(v => Math.abs(v.dev_pct)))
     out.push({
       key, round_label: g[0].round_label, sample_label: g[0].sample_label, values, mean,
-      range_pct, max_dev_pct, above_eta: eta === null ? null : range_pct > eta,
+      range_pct, max_dev_pct, above_limit: limit === null ? null : range_pct >= limit,
     })
   }
   return out.sort((a, b) => rounds.indexOf(a.round_label) - rounds.indexOf(b.round_label)

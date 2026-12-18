@@ -39,8 +39,8 @@ apenas a regra implementada e onde está no código.
   verifica esta condição; a Labquality usa o grupo do método (peer group), onde ela não se aplica.
 
 ## Ainda não implementado (previsto)
-- Secção 4.1 c): harmonização entre equipamentos (BIAS entre sistemas ≤ 2 SDpm, ≤ 2/3 ETa ou
-  fracção do CVi). Requer resultados do mesmo analito em mais de um equipamento.
+- Secção 4.1 c): harmonização entre equipamentos — critério escolhido (< 2/3 ETa) já calculado
+  na interface; falta gravar a avaliação e levá-la ao relatório (ver secção própria abaixo).
 - Secção 4.2: critérios qualitativos (concordância com o peer group ou com ≥ 80% dos participantes).
 - Secção 5: fluxo de análise de causa da falha (erro grosseiro → repetição da amostra →
   persiste/não persiste → investigação, acções correctivas, comparação com RCV%).
@@ -97,3 +97,16 @@ com 2–11 resultados o alvo é a média após exclusão ±3SD da mediana, u = S
 O importador aplica esta regra desde 17/12/2026. Resultados do L15 importados antes (cerca de
 10 com n entre 2 e 11) mantêm a atribuição anterior (u sobrestimado em 25%); a decisão
 (aceitável/falha) não depende deste metadado.
+
+## Comparação entre equipamentos (secção 4.1c; decisão de 2026-12-18)
+
+Quando a mesma amostra AEQ é medida em vários equipamentos (ex.: L77, analisadores CRL-511/512/513):
+
+- **Critério (José Coelho, 18/12/2026):** a diferença entre equipamentos deve ser **< 2/3 do ETa%**.
+- **Interpretação aplicada:** diferença = amplitude (máx − mín) em % da média dos equipamentos nessa
+  amostra. Com 2 equipamentos é a própria diferença; com 3 ou mais é a maior diferença entre pares.
+  Cumpre se amplitude% < 2/3 × ETa% (limite estrito). ETa = o mais exigente do analito.
+- Independente do valor-alvo do organizador: avalia a harmonização interna, não a exactidão.
+- Só valores numéricos sem operador (<, >); amostras com um só equipamento ficam de fora.
+- **Estado:** calculado na vista Analito (frontend, `charts/instruments.ts`); ainda NÃO é gravado
+  na base de dados nem entra no relatório mensal.
