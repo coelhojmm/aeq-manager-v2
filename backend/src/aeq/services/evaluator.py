@@ -90,6 +90,20 @@ def dec(literal: object) -> Decimal | None:
         return None
 
 
+def decision_target(
+    group: str | None, target_numeric: object, metrics_literal: dict[str, Any] | None
+) -> Decimal | None:
+    """Valor de referência do grupo USADO na decisão (o que deve aparecer como «alvo»).
+
+    «todos» → média de todos os métodos publicada; peer (ou nenhum grupo válido) → valor-alvo
+    atribuído pelo organizador ao peer group. Mostrar o alvo do peer ao lado de um BIAS
+    calculado frente a «todos» induz em erro (L77 leucócitos, 18/12/2026).
+    """
+    if group == "todos":
+        return dec(((metrics_literal or {}).get("all") or {}).get("x"))
+    return dec(target_numeric)
+
+
 def _int(literal: object) -> int | None:
     text = str(literal or "").strip()
     return int(text) if text.isdigit() else None

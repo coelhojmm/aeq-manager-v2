@@ -6,7 +6,7 @@ import { EtaTriangle } from '../charts/EtaTriangle'
 import { etaOf } from '../charts/geometry'
 import { INSTRUMENT_COLORS, instrumentsOf } from '../charts/instruments'
 import { Trend, type TrendPoint } from '../charts/Trend'
-import { dec, OUTCOME, roundDec, sortRounds, shownValue } from '../format'
+import { dec, decisionTarget, OUTCOME, roundDec, sortRounds, shownValue } from '../format'
 import { InstrumentComparison } from './InstrumentComparison'
 import { ResultPanel } from './ResultPanel'
 
@@ -95,13 +95,13 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
         <section className="card">
           <h2>Resultados do analito</h2>
           <table className="t">
-            <thead><tr><th>Ronda</th><th>Amostra</th>{instruments.length > 0 && <th>Equipamento</th>}<th className="r">Resultado</th><th className="r">Alvo</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
+            <thead><tr><th>Ronda</th><th>Amostra</th>{instruments.length > 0 && <th>Equipamento</th>}<th className="r">Resultado</th><th className="r" title="Alvo do grupo usado na decisão: peer (alvo do organizador) ou «todos» (média de todos os métodos)">Alvo</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
             <tbody>
               {ar.map(r => (
                 <tr key={r.result_key_id} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
                   <td>{r.round_label}</td><td>{r.sample_label}</td>
                   {instruments.length > 0 && <td title={r.instrument_model ?? undefined}>{r.instrument ?? '—'}</td>}
-                  <td className="r num">{shownValue(r)}</td><td className="r num">{dec(r.target_numeric)}</td>
+                  <td className="r num">{shownValue(r)}</td><td className="r num">{dec(decisionTarget(r))}</td>
                   <td>{r.decision_group ?? '—'}</td>
                   <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span></td>
                   <td className="muted">{r.comment_count ? `${r.comment_count} coment.` : ''}{r.case_count ? ` · ${r.case_count} caso(s)` : ''}</td>

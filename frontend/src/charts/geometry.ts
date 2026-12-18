@@ -1,6 +1,6 @@
 // Geometria do gráfico de decisão (só desenho; a decisão vem do backend).
 import type { ResultRow } from '../api'
-import { absNum } from '../format'
+import { absNum, decisionTarget } from '../format'
 
 export interface ScatterPoint { row: ResultRow; x: number; y: number }
 
@@ -21,9 +21,10 @@ export interface TrianglePoint { row: ResultRow; x: number; y: number }
 export function trianglePoints(rows: ResultRow[]): TrianglePoint[] {
   const out: TrianglePoint[] = []
   for (const row of rows) {
-    if (row.value_numeric === null || row.target_numeric === null) continue
+    const target = decisionTarget(row)
+    if (row.value_numeric === null || target === null) continue
     if (row.operator && row.operator !== '=') continue // censurado: não é um ponto
-    const v = Number(row.value_numeric), t = Number(row.target_numeric)
+    const v = Number(row.value_numeric), t = Number(target)
     if (!Number.isFinite(v) || !Number.isFinite(t)) continue
     out.push({ row, x: t, y: v - t })
   }

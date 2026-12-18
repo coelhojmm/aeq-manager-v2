@@ -1,6 +1,6 @@
 // Tabela de resultados: mostra SEMPRE contra quem se compara (peer ou "todos") e porquê.
 import type { GroupLiteral, ResultRow } from '../api'
-import { dec, OUTCOME, roundDec, shownValue } from '../format'
+import { dec, decisionTarget, OUTCOME, roundDec, shownValue } from '../format'
 
 // Valores calculados pela aplicação mostram-se arredondados (exacto no título da célula).
 function shown(value: string | null, origin: string | null, places: number): string {
@@ -50,7 +50,7 @@ export function Results({ rows }: { rows: ResultRow[] }) {
             <tr>
               <th>Analito</th><th>Ronda</th><th>Amostra</th>
               {withInstrument && <th>Equipamento</th>}
-              <th className="r">Resultado</th><th className="r">Alvo</th>
+              <th className="r">Resultado</th><th className="r" title="Alvo do grupo usado na decisão: peer (alvo do organizador) ou «todos» (média de todos os métodos)">Alvo</th>
               <th className="r" title="Média do peer group; por baixo, desvio-padrão e n">Peer group<div className="sub">média · SD · n</div></th>
               <th className="r" title="Média de todos os métodos (All methods); por baixo, desvio-padrão, CV% e n">Todos os métodos<div className="sub">média · SD · CV% · n</div></th>
               <th>Frente a</th>
@@ -71,7 +71,7 @@ export function Results({ rows }: { rows: ResultRow[] }) {
                     <td title={r.instrument_model ?? undefined}>{r.instrument ?? '—'}</td>
                   )}
                   <td className="r num">{shownValue(r)} <span className="dim">{r.unit ?? ''}</span></td>
-                  <td className="r num">{dec(r.target_numeric)}</td>
+                  <td className="r num">{dec(decisionTarget(r))}</td>
                   <GroupCell g={peer} used={usePeer} />
                   <GroupCell g={all} used={useAll} cv
                     flag={r.comparison_flags.length > 0 ? r.comparison_flags.join('; ') : null} />

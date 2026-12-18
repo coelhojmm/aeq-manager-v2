@@ -9,6 +9,13 @@ export function dec(value: string | null | undefined, suffix = ''): string {
 }
 
 /** Resultado como foi reportado: um valor censurado mostra o operador ("<0,5"). */
+/** Alvo do grupo USADO na decisão (peer → alvo do organizador; «todos» → média de todos os
+ *  métodos). O BIAS% mostrado é calculado contra este valor. Sem o campo (API antiga), usa o
+ *  alvo do organizador. */
+export function decisionTarget(r: { decision_target?: string | null; target_numeric: string | null }): string | null {
+  return r.decision_target !== undefined ? r.decision_target : r.target_numeric
+}
+
 export function shownValue(r: { operator?: string | null; value_numeric: string | null }): string {
   const op = r.operator && r.operator !== '=' ? r.operator : ''
   return op + dec(r.value_numeric)
