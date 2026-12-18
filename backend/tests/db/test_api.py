@@ -109,7 +109,18 @@ def test_fluxo_comentario_caso_accao(client: TestClient) -> None:
         json={"kind": "correctiva", "description": "Recalibrar", "owner": "JC"},
         headers=H,
     ).json()["id"]
+    assert (
+        client.post(
+            f"/api/casos/{case}/notas",
+            json={"text": "Contacto com o fabricante", "event_date": "2025-06-02"},
+            headers=H,
+        ).status_code
+        == 201
+    )
+    hip = client.get(f"/api/resultados/{rk}/hipoteses", headers=H)
+    assert hip.status_code == 200 and isinstance(hip.json(), list)
     pend = client.get(f"/api/casos/{case}", headers=H).json()
+    assert [n["text"] for n in pend["notas"]] == ["Contacto com o fabricante"]
     assert pend["status"] == "accao_definida"  # registar a acção faz avançar o estado
     assert pend["pendentes_fecho"] == ["nenhuma acção correctiva concluída"]
     assert (

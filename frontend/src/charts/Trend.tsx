@@ -6,6 +6,8 @@ export interface TrendPoint {
   key: string; label: string; value: number | null; cls: string; tip: string
   /** Série (ex.: equipamento): com séries, a linha só une pontos da mesma série. */
   series?: string; color?: string
+  /** Ponto em análise (ecrã da falha): desenhado com um anel. */
+  highlight?: boolean
 }
 export interface Band { from: number; to: number; fill: string }
 
@@ -64,6 +66,7 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
                 <circle cx={sx(i)} cy={sy(p.value)} r={10} fill="transparent"
                   onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)} />
                 <circle cx={sx(i)} cy={sy(p.value)} r={5} className={p.color ? undefined : p.cls} fill={p.color} stroke="#fff" strokeWidth={1.5} pointerEvents="none" />
+                {p.highlight && <circle cx={sx(i)} cy={sy(p.value)} r={9} fill="none" stroke="#1f2329" strokeWidth={2} pointerEvents="none" aria-label="resultado em análise" />}
               </>
             )}
           </g>

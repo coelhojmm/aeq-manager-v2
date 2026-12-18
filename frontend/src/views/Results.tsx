@@ -34,7 +34,9 @@ function GroupCell({ g, used, cv = false, flag = null }: {
   )
 }
 
-export function Results({ rows }: { rows: ResultRow[] }) {
+const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
+
+export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: number) => void }) {
   // Vários resultados por amostra (um por equipamento): a coluna só aparece quando é útil.
   const withInstrument = rows.some(r => r.instrument)
   return (
@@ -83,7 +85,7 @@ export function Results({ rows }: { rows: ResultRow[] }) {
                   <td className="r num" title={r.sdi_origin ? `SDI ${r.sdi_origin}: ${r.sdi}` : undefined}>
                     {shown(r.sdi, r.sdi_origin, 2)}{r.sdi_origin === 'calculado' && <sup className="dim"> calc.</sup>}
                   </td>
-                  <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span></td>
+                  <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}</td>
                 </tr>
               )
             })}

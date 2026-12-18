@@ -10,9 +10,11 @@ import { dec, decisionTarget, OUTCOME, roundDec, sortRounds, shownValue } from '
 import { InstrumentComparison } from './InstrumentComparison'
 import { ResultPanel } from './ResultPanel'
 
-interface Props { rows: ResultRow[]; analyte: number | null; onAnalyte: (code: number) => void; me: Me; onChanged: () => void }
+const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
 
-export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
+interface Props { rows: ResultRow[]; analyte: number | null; onAnalyte: (code: number) => void; me: Me; onChanged: () => void; onTreat?: (id: number) => void }
+
+export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Props) {
   const analytes = useMemo(() => {
     const m = new Map<number, string>()
     rows.forEach(r => m.set(r.analyte_code, r.analyte_name))
@@ -103,7 +105,7 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged }: Props) {
                   {instruments.length > 0 && <td title={r.instrument_model ?? undefined}>{r.instrument ?? '—'}</td>}
                   <td className="r num">{shownValue(r)}</td><td className="r num">{dec(decisionTarget(r))}</td>
                   <td>{r.decision_group ?? '—'}</td>
-                  <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span></td>
+                  <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span>{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={e => { e.stopPropagation(); onTreat(r.result_key_id) }}>Tratar falha</button></>}</td>
                   <td className="muted">{r.comment_count ? `${r.comment_count} coment.` : ''}{r.case_count ? ` · ${r.case_count} caso(s)` : ''}</td>
                 </tr>
               ))}

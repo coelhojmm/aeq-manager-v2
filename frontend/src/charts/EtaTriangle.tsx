@@ -8,7 +8,7 @@ import { niceMax, trianglePoints, type TrianglePoint } from './geometry'
 
 const W = 600, H = 340, L = 60, R = 584, T = 14, B = 294
 
-export function EtaTriangle({ rows, eta, rounds, unit }: { rows: ResultRow[]; eta: number | null; rounds: string[]; unit: string }) {
+export function EtaTriangle({ rows, eta, rounds, unit, highlightId }: { rows: ResultRow[]; eta: number | null; rounds: string[]; unit: string; highlightId?: number }) {
   const [hover, setHover] = useState<TrianglePoint | null>(null)
   const pts = trianglePoints(rows)
   if (pts.length === 0) return <div className="muted">Sem resultados com alvo para desenhar.</div>
@@ -56,6 +56,7 @@ export function EtaTriangle({ rows, eta, rounds, unit }: { rows: ResultRow[]; et
           <g key={p.row.result_key_id}>
             <circle cx={sx(p.x)} cy={sy(p.y)} r={10} fill="transparent" onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)} />
             <circle cx={sx(p.x)} cy={sy(p.y)} r={5} className={cls(p.row)} stroke="#fff" strokeWidth={1.5} pointerEvents="none" />
+            {p.row.result_key_id === highlightId && <circle cx={sx(p.x)} cy={sy(p.y)} r={9} fill="none" stroke="#1f2329" strokeWidth={2} pointerEvents="none" />}
           </g>
         ))}
         <text x={(L + R) / 2} y={H - 8} textAnchor="middle" fontSize="12" fill="#4a4f57">Valor-alvo ({unit})</text>

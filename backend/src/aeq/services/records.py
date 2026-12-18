@@ -361,6 +361,30 @@ def closure_problems(conn: psycopg.Connection[Any], case_id: int) -> list[str]:
     return problems
 
 
+def add_case_note(
+    conn: psycopg.Connection[Any],
+    case_id: int,
+    *,
+    author: str,
+    text: str,
+    event_date: date | None = None,
+) -> int:
+    """Acrescenta uma nota ao registo de evolução do caso (só de acrescento; caso aberto)."""
+    _open_status(conn, case_id)
+    if len(text.strip()) < 3:
+        raise RecordError("Nota vazia")
+    nid = int(
+        _one(
+            conn,
+            "INSERT INTO case_note (case_id, text, event_date, author) "
+            "VALUES (%s,%s,%s,%s) RETURNING id",
+            (case_id, text.strip(), event_date, author),
+        )
+    )
+    _audit(conn, author, "nota_caso", "case_note", nid, case_id=case_id)
+    return nid
+
+
 def verify_action(
     conn: psycopg.Connection[Any], action_id: int, *, actor: str, effective: bool
 ) -> None:
