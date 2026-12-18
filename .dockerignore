@@ -1,0 +1,16 @@
+# Nada disto entra nas imagens Docker (dados, segredos, caches, dependências locais).
+.git
+.env
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.hypothesis
+data
+dados
+*.pdf
+*.dump
+frontend/node_modules
+frontend/dist
+prototypes
