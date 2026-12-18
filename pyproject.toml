@@ -41,6 +41,8 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 src = ["backend/src", "backend/tests"]
+# Especificação enviada pelo responsável: guardada tal como recebida (não reformatar o código de exemplo).
+extend-exclude = ["docs/SIGMA_AEQ_ESPECIFICACAO.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
