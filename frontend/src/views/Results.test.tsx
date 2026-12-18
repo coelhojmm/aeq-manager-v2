@@ -43,3 +43,15 @@ test('assinala «só peer» quando o analito nunca se compara com todos', () => 
   expect(screen.getByText('só peer')).toBeInTheDocument()
   expect(screen.queryByText('sem grupo válido')).not.toBeInTheDocument()
 })
+
+test('média em cima e SD · n por baixo, para peer e todos', () => {
+  render(<Results rows={[row({ decision_group: 'todos', metrics_literal: {
+    peer: { n: '7', x: '4.12', sd: '0.21' }, all: { n: '310', x: '4.05', sd: '0.18', cv: '4.4' } } })]} />)
+  const r = screen.getAllByRole('row')[1]
+  expect(within(r).getByText('4,12')).toBeInTheDocument()
+  expect(within(r).getByText('SD 0,21 · n 7')).toBeInTheDocument()
+  expect(within(r).getByText('4,05')).toBeInTheDocument()
+  expect(within(r).getByText('SD 0,18 · CV 4,4% · n 310')).toBeInTheDocument()
+  expect(within(r).getByText('4,05').closest('td')).toHaveClass('used')
+  expect(within(r).getByText('4,12').closest('td')).toHaveClass('dim')
+})
