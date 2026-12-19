@@ -362,3 +362,26 @@ def test_decisao_final_api(
         assert fd["reviewer"] == "JC" and fd["decisao_vigente"] is True
     finally:
         app.dependency_overrides.clear()
+
+
+def test_desempenho_pareto(client: TestClient) -> None:
+    """Pareto: mesma contagem do relatório por período, taxa com N e IC de Wilson."""
+    client.post(
+        "/api/datas-tratamento",
+        json={"scheme_code": "L2", "round_label": "25/1", "treated_on": "2025-05-12"},
+        headers=H,
+    )
+    q = {"desde": "2025-01-01", "ate": "2025-12-31"}
+    perf = client.get("/api/desempenho", params=q, headers=H).json()
+    assert perf["total"]["n"] == 2 and perf["total"]["falhas"] == 1
+    assert perf["total"]["taxa_pct"] == "50.0" and perf["anos"] == [2025]
+    (g,) = perf["grupos"]
+    assert g["n"] == 2 and g["falhas"] == 1 and g["acumulado_pct"] == "100.0"
+    assert g["ic95_pct"] == ["9.5", "90.5"]  # Wilson 1/2
+    assert g["bias_eta_max"] is not None and g["por_ano"][0]["falhas"] == 1
+    eq = client.get("/api/desempenho", params={**q, "dimensao": "equipamento"}, headers=H).json()
+    assert eq["total"]["n"] == 2
+    x = client.get("/api/desempenho.xlsx", params=q, headers=H)
+    assert x.status_code == 200 and x.content[:2] == b"PK"
+    bad = client.get("/api/desempenho", params={**q, "dimensao": "x"}, headers=H)
+    assert bad.status_code == 400
