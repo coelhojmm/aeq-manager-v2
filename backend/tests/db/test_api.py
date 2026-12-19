@@ -402,6 +402,8 @@ def test_sigma_falha_por_classificar_fica_pendente(client: TestClient) -> None:
     assert r["estado"] == "provisório" and s["reconciliacao"]["identidade_ok"] is True
     assert s["reconciliacao"]["relatorio_falhas"] == 1  # o indicador vigente não muda
     assert r["sigma"]["status"] == "zero_failures" and r["sigma"]["ci_p"] is not None
+    assert [g["subarea"] for g in s["grupos"]] == ["(sem subárea)"]  # sem área no catálogo
+    assert "independentes" in s["pressupostos"]
     assert [m["mes"] for m in s["serie_mensal"]][4] == "2025-05"
     fail = next(x for x in s["respostas"] if x["classe"] == "pendente")
     case = client.post(
@@ -419,4 +421,4 @@ def test_sigma_falha_por_classificar_fica_pendente(client: TestClient) -> None:
     assert csv.status_code == 200 and "Em N, falha do método" in csv.text
     x = client.get("/api/sigma.xlsx", params=q, headers=H)
     assert x.status_code == 200 and x.content[:2] == b"PK"
-    assert client.get("/api/sigma", params={**q, "dimensao": "x"}, headers=H).status_code == 400
+    assert client.get("/api/sigma", params={**q, "desde": "x"}, headers=H).status_code == 422

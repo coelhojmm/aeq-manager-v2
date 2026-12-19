@@ -22,9 +22,18 @@ Divergência com o relatório por período (que conta as falhas por classificar 
 método, assinaladas): aqui ficam PENDENTES, fora de N, como pede a especificação. A
 diferença é quantificada em ``reconciliacao``.
 
-IC de Wilson: só quando o conjunto é de UM analito (mesmo critério, probabilidade comum
-defensável). Para agregados de vários analitos/critérios o IC é omitido, com o motivo
-(secção 7, «Pressupostos»). Agregação sempre por ΣF/ΣN.
+Âmbito (decisão de José Coelho, 19/12/2026): o Sigma calcula-se SÓ para conjuntos grandes —
+o GLOBAL (todos os analitos) e por SUBÁREA (química, imunologia, hematologia...). Nunca por
+analito nem por equipamento: o N é demasiado baixo e o IC demasiado largo (para esses usa-se
+o separador de desempenho/Pareto, com taxa e IC da taxa).
+
+IC de Wilson 95 % no global, por subárea e por mês, com a nota de pressupostos da
+especificação (secção 7): oportunidades independentes e probabilidade de falha comum;
+respostas da mesma ronda/amostra/calibração podem estar correlacionadas e os analitos têm
+critérios diferentes, pelo que o IC é aproximado. Agregação sempre por ΣF/ΣN.
+
+Subárea: área do analito no programa (``scheme_analyte.area``, carregada da aplicação
+anterior); na falta, a área do programa (``scheme.area``), com «Química Clínica» = «Química».
 """
 
 from __future__ import annotations
@@ -39,8 +48,14 @@ from aeq.domain.sigma import SHIFT, VERSION, sigma_aeq
 from aeq.services.performance import instrument_label
 from aeq.services.period_report import period_report
 
-DIMENSIONS = ("analito", "equipamento", "analito_equipamento", "programa")
-HETEROGENEOUS = "vários analitos (critérios e probabilidades de falha diferentes)"
+NO_AREA = "(sem subárea)"
+AREA_ALIASES = {"Química Clínica": "Química"}
+ASSUMPTIONS = (
+    "IC de Wilson 95 %: pressupõe respostas independentes e probabilidade de falha comum. "
+    "Respostas da mesma ronda, amostra ou calibração podem estar correlacionadas e os "
+    "analitos têm critérios diferentes; o IC é aproximado e não serve para afirmar "
+    "diferenças significativas entre subáreas ou períodos."
+)
 
 # Classes por resposta.
 OK, FAIL, PENDING, EXCLUDED, OUTSIDE = "n_sem_falha", "n_falha", "pendente", "excluida", "fora_t"
@@ -67,11 +82,25 @@ def classify(row: dict[str, Any]) -> tuple[str, str]:
     return EXCLUDED, counted
 
 
-def _sigma(f: int, n: int, analytes: set[int]) -> dict[str, Any]:
-    single = len(analytes) <= 1
-    return sigma_aeq(
-        f, n, binomial_ok=single, omitted_reason=None if single else HETEROGENEOUS
-    ).as_dict()
+def _sigma(f: int, n: int) -> dict[str, Any]:
+    return sigma_aeq(f, n, binomial_ok=True).as_dict()
+
+
+def subarea_map(conn: psycopg.Connection[Any]) -> tuple[dict[tuple[str, int], str], dict[str, str]]:
+    """(programa, código Edeia) → subárea; e programa → área do programa (alternativa)."""
+    by_analyte: dict[tuple[str, int], str] = {}
+    for code, edeia, area in conn.execute(
+        "SELECT s.code, sa.edeia_code, sa.area FROM scheme_analyte sa "
+        "JOIN scheme s ON s.id = sa.scheme_id "
+        "WHERE sa.area IS NOT NULL AND sa.edeia_code ~ '^[0-9]+$' "
+        "ORDER BY sa.active"  # as linhas activas sobrepõem-se às inactivas
+    ).fetchall():
+        by_analyte[(code, int(edeia))] = AREA_ALIASES.get(area, area)
+    by_scheme = {
+        code: AREA_ALIASES.get(area, area)
+        for code, area in conn.execute("SELECT code, area FROM scheme WHERE area IS NOT NULL")
+    }
+    return by_analyte, by_scheme
 
 
 def _months(d0: date, d1: date) -> list[str]:
@@ -87,19 +116,15 @@ def sigma_report(
     *,
     date_from: date,
     date_to: date,
-    dimension: str = "analito",
     scheme_codes: list[str] | None = None,
-    analyte_codes: list[int] | None = None,
 ) -> dict[str, Any]:
-    if dimension not in DIMENSIONS:
-        raise ValueError(f"Dimensão desconhecida: {dimension!r} (use {', '.join(DIMENSIONS)})")
     rep = period_report(
         conn,
         date_from=date_from,
         date_to=date_to,
         scheme_codes=scheme_codes,
-        analyte_codes=analyte_codes,
     )
+    by_analyte, by_scheme = subarea_map(conn)
     rows = rep["resultados"]
 
     def acc() -> dict[str, Any]:
@@ -114,6 +139,11 @@ def sigma_report(
 
     for r in rows:
         cls, why = classify(r)
+        area = (
+            by_analyte.get((r["programa"], r["codigo_edeia"]))
+            or by_scheme.get(r["programa"])
+            or NO_AREA
+        )
         detail.append(
             {
                 "result_key_id": r["result_key_id"],
@@ -124,6 +154,7 @@ def sigma_report(
                 "codigo_edeia": r["codigo_edeia"],
                 "analito": r["analito"],
                 "equipamento": instrument_label(r),
+                "subarea": area,
                 "decisao": r["decisao"],
                 "causa": r["causa"],
                 "classe": cls,
@@ -133,20 +164,7 @@ def sigma_report(
         )
         if cls == OUTSIDE:
             continue
-        instrument = instrument_label(r)
-        if dimension == "analito":
-            key, meta = str(r["codigo_edeia"]), {"analito": r["analito"], "equipamento": None}
-        elif dimension == "equipamento":
-            key, meta = instrument, {"analito": None, "equipamento": instrument}
-        elif dimension == "programa":
-            key, meta = r["programa"], {"analito": None, "equipamento": None}
-        else:
-            key = f"{r['codigo_edeia']}|{instrument}"
-            meta = {"analito": r["analito"], "equipamento": instrument}
-        g = groups.setdefault(
-            key,
-            {"chave": key, **meta, "codigo_edeia": r["codigo_edeia"], "programas": set(), **acc()},
-        )
+        g = groups.setdefault(area, {"subarea": area, "programas": set(), **acc()})
         g["programas"].add(r["programa"])
         month = months[f"{r['data_tratamento']:%Y-%m}"]
         for a in (total, g, month):
@@ -168,18 +186,13 @@ def sigma_report(
     def out_group(g: dict[str, Any]) -> dict[str, Any]:
         return {
             k: (sorted(v) if k == "programas" else v) for k, v in g.items() if k != "analitos"
-        } | {"sigma": _sigma(g["F"], g["N"], g["analitos"]), "n_analitos": len(g["analitos"])}
+        } | {"sigma": _sigma(g["F"], g["N"]), "n_analitos": len(g["analitos"])}
 
-    def sort_key(g: dict[str, Any]) -> tuple[Any, ...]:
-        s = g["sigma"]
-        # Pior primeiro: Sigma pontual crescente; sem Sigma pontual (F = 0) no fim, por N.
-        has = s["sigma"] is not None
-        return (not has, s["sigma"] if has else -g["N"], g.get("analito") or g["chave"])
-
-    group_list = sorted((out_group(g) for g in groups.values()), key=sort_key)
-    if dimension == "programa":
-        for g in group_list:
-            g["analito"] = None
+    # Subáreas por N decrescente (as mais informativas primeiro); «sem subárea» no fim.
+    group_list = sorted(
+        (out_group(g) for g in groups.values()),
+        key=lambda g: (g["subarea"] == NO_AREA, -g["N"], g["subarea"]),
+    )
     series = []
     for m in _months(date_from, date_to):
         a = months.get(m) or acc()
@@ -190,7 +203,7 @@ def sigma_report(
                 "N": a["N"],
                 "F": a["F"],
                 "pendentes": a["pendentes"],
-                "sigma": _sigma(a["F"], a["N"], a["analitos"]),
+                "sigma": _sigma(a["F"], a["N"]),
             }
         )
 
@@ -202,9 +215,9 @@ def sigma_report(
         "calculado_em": datetime.now(UTC).isoformat(timespec="seconds"),
         "desde": date_from,
         "ate": date_to,
-        "dimensao": dimension,
+        "ambito": "global e por subárea (nunca por analito ou equipamento)",
+        "pressupostos": ASSUMPTIONS,
         "programas": scheme_codes or [],
-        "analitos_filtro": summ["analitos_filtro"],
         "resumo": {
             "T": t_total,
             "N": total["N"],
@@ -216,7 +229,7 @@ def sigma_report(
             "fora_de_n_por_motivo": dict(sorted(reasons.items(), key=lambda kv: -kv[1])),
             "estado": "provisório" if total["pendentes"] else "final",
             "n_analitos": len(total["analitos"]),
-            "sigma": _sigma(total["F"], total["N"], total["analitos"]),
+            "sigma": _sigma(total["F"], total["N"]),
         },
         # Comparação com o indicador já usado nos relatórios (não é alterado).
         "reconciliacao": {
@@ -271,10 +284,10 @@ def summary_text(rep: dict[str, Any]) -> list[str]:
     if sg["ci_sigma"]:
         lo, hi = sg["ci_sigma"]
         lines.append(
-            f"IC 95 % de Sigma: {_fmt(lo) or '—'} a {_fmt(hi) or '—'} · Wilson · escala +1,5"
+            f"IC 95 % de Sigma: {_fmt(lo) or '—'} a {_fmt(hi) or '+∞'} · Wilson · escala +1,5"
         )
-    elif sg["ci_omitted_reason"] and s["N"]:
-        lines.append(f"IC omitido: {sg['ci_omitted_reason']}")
+    if s["N"]:
+        lines.append(ASSUMPTIONS)
     lines.append(
         f"Cobertura {s['N']}/{s['T']} · {s['pendentes']} pendentes · {s['excluidas']} excluídas"
         f" · {s['estado'].capitalize()}"
@@ -307,6 +320,7 @@ def to_csv(rep: dict[str, Any]) -> bytes:
             "codigo_edeia",
             "analito",
             "equipamento",
+            "subarea",
             "decisao",
             "causa",
             "classe",
@@ -325,6 +339,7 @@ def to_csv(rep: dict[str, Any]) -> bytes:
                 r["codigo_edeia"],
                 r["analito"],
                 r["equipamento"],
+                r["subarea"],
                 r["decisao"],
                 r["causa"] or "",
                 CLASS_LABEL[r["classe"]],
@@ -402,7 +417,6 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
             ci_s[0],
             ci_s[1],
             s["status"],
-            s["ci_omitted_reason"],
         ]
 
     shead = [
@@ -414,16 +428,15 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
         "IC σ inf.",
         "IC σ sup.",
         "Estado",
-        "IC omitido",
     ]
     sheet(
-        "Grupos",
-        ["Analito", "Equipamento", "Programas", "T", "N", "F", "Pendentes", "Excluídas", *shead],
+        "Subáreas",
+        ["Subárea", "Programas", "Analitos", "T", "N", "F", "Pendentes", "Excluídas", *shead],
         [
             [
-                g["analito"],
-                g["equipamento"],
+                g["subarea"],
                 ", ".join(g["programas"]),
+                g["n_analitos"],
                 g["T"],
                 g["N"],
                 g["F"],
@@ -453,6 +466,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
             "Código Edeia",
             "Analito",
             "Equipamento",
+            "Subárea",
             "Decisão",
             "Causa",
             "Classe",
@@ -469,6 +483,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
                 r["codigo_edeia"],
                 r["analito"],
                 r["equipamento"],
+                r["subarea"],
                 r["decisao"],
                 r["causa"],
                 CLASS_LABEL[r["classe"]],

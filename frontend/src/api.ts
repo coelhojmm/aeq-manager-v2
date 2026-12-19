@@ -238,21 +238,19 @@ export interface SigmaValue {
   p: number | null; percent: number | null; dpmo: number | null; z: number | null; sigma: number | null
   ci_method: string | null; ci_p: [number, number] | null; ci_sigma: [number | null, number | null] | null; ci_omitted_reason: string | null
 }
-export type SigmaDimension = 'analito' | 'equipamento' | 'analito_equipamento' | 'programa'
-export interface SigmaGroup { chave: string; analito: string | null; equipamento: string | null; codigo_edeia: number; programas: string[]; T: number; N: number; F: number; pendentes: number; excluidas: number; n_analitos: number; sigma: SigmaValue }
+export interface SigmaGroup { subarea: string; programas: string[]; T: number; N: number; F: number; pendentes: number; excluidas: number; n_analitos: number; sigma: SigmaValue }
 export interface SigmaMonth { mes: string; T: number; N: number; F: number; pendentes: number; sigma: SigmaValue }
-export interface SigmaResponse { result_key_id: number; programa: string; ronda: string; data_tratamento: string; amostra: string; codigo_edeia: number; analito: string; equipamento: string; decisao: string; causa: string | null; classe: 'n_sem_falha' | 'n_falha' | 'pendente' | 'excluida' | 'fora_t'; motivo: string; documento: string }
+export interface SigmaResponse { result_key_id: number; programa: string; ronda: string; data_tratamento: string; amostra: string; codigo_edeia: number; analito: string; equipamento: string; subarea: string; decisao: string; causa: string | null; classe: 'n_sem_falha' | 'n_falha' | 'pendente' | 'excluida' | 'fora_t'; motivo: string; documento: string }
 export interface SigmaReport {
-  versao: string; escala: string; calculado_em: string; desde: string; ate: string; dimensao: SigmaDimension; programas: string[]; analitos_filtro: string[]
+  versao: string; escala: string; calculado_em: string; desde: string; ate: string; ambito: string; pressupostos: string; programas: string[]
   resumo: { T: number; N: number; F: number; pendentes: number; excluidas: number; falhas_nao_imputaveis: number; cobertura_pct: number | null; fora_de_n_por_motivo: Record<string, number>; estado: string; n_analitos: number; sigma: SigmaValue }
   reconciliacao: { relatorio_avaliados: number; relatorio_falhas: number; relatorio_pct: string | null; falhas_por_classificar: number; falhas_indeterminadas: number; identidade_ok: boolean }
   grupos: SigmaGroup[]; serie_mensal: SigmaMonth[]; respostas: SigmaResponse[]; ensaios_sem_data_tratamento: string[]; resumo_texto: string[]
 }
-export interface SigmaQuery { desde: string; ate: string; dimensao: SigmaDimension; programas: string[]; analitos: number[] }
+export interface SigmaQuery { desde: string; ate: string; programas: string[] }
 function sigmaQuery(q: SigmaQuery): string {
-  const p = new URLSearchParams({ desde: q.desde, ate: q.ate, dimensao: q.dimensao })
+  const p = new URLSearchParams({ desde: q.desde, ate: q.ate })
   q.programas.forEach(c => p.append('programa', c))
-  q.analitos.forEach(c => p.append('analito', String(c)))
   return p.toString()
 }
 export const sigmaApi = {

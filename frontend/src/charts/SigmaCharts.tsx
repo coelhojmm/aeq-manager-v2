@@ -68,9 +68,10 @@ export function MonthlyRateChart({ months }: { months: SigmaMonth[] }) {
 }
 
 /**
- * Sigma por grupo com IC 95 % (escala +1,5). ● = Sigma pontual; traço = IC; → = limite superior
- * infinito (zero falhas). Zero falhas: sem ponto (Sigma pontual indisponível), só o IC.
- * Grupos sem IC (vários analitos) mostram só o ponto. Grelha neutra em 2–6: não são níveis de aceitação.
+ * Sigma global e por subárea com IC 95 % (escala +1,5). ● = Sigma pontual; traço = IC; → = limite
+ * superior infinito (zero falhas). Zero falhas: sem ponto (Sigma pontual indisponível), só o IC.
+ * Nunca por analito ou equipamento (decisão de 19/12/2026: N baixo, IC largo).
+ * Grelha neutra em 1–6: não são níveis de aceitação.
  */
 export function SigmaForest({ groups, label }: { groups: SigmaGroup[]; label: (g: SigmaGroup) => string }) {
   const shown = groups.filter(g => g.N > 0).slice(0, 25)
@@ -81,7 +82,7 @@ export function SigmaForest({ groups, label }: { groups: SigmaGroup[]; label: (g
   const sx = (v: number) => LBL + ((Math.max(X0, Math.min(X1, v)) - X0) / (X1 - X0)) * (PR - LBL)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img"
-      aria-label={`Sigma AEQ por grupo com IC 95 %: ${shown.map(g => `${label(g)} ${g.F}/${g.N} ${sigmaText(g.sigma, g.N)}`).join('; ')}`}>
+      aria-label={`Sigma AEQ por subárea com IC 95 %: ${shown.map(g => `${label(g)} ${g.F}/${g.N} ${sigmaText(g.sigma, g.N)}`).join('; ')}`}>
       {[1, 2, 3, 4, 5, 6].map(v => (
         <g key={v}>
           <line x1={sx(v)} x2={sx(v)} y1={T} y2={H - 22} stroke={GRID} />
@@ -97,7 +98,7 @@ export function SigmaForest({ groups, label }: { groups: SigmaGroup[]; label: (g
             ? `0/${g.N} · sem Sigma pontual${lo !== null ? ` · IC ≥ ${fmt(lo)}` : ''}`
             : `${g.F}/${g.N} · ${sigmaText(s, g.N)}`
         return (
-          <g key={g.chave}>
+          <g key={g.subarea}>
             <title>{`${label(g)}: ${g.F} falhas em ${g.N} (${fmt(s.percent)} %; ${fmt(s.dpmo, 0)} DPMO). Sigma ${sigmaText(s, g.N)}; IC 95 % de Sigma ${ciSigmaText(s)}${s.ci_omitted_reason ? ` (${s.ci_omitted_reason})` : ''}. Pendentes ${g.pendentes}, excluídas ${g.excluidas}.`}</title>
             <rect x={0} y={y - ROW / 2} width={W} height={ROW} fill="transparent" />
             <text x={LBL - 8} y={y + 4} textAnchor="end" fontSize="12" fill={INK}>{label(g)}</text>

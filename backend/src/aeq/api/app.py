@@ -1265,22 +1265,10 @@ def performance_xlsx(
 
 
 def _sigma(
-    conn: psycopg.Connection[Any],
-    desde: date,
-    ate: date,
-    dimensao: str,
-    programa: list[str] | None,
-    analito: list[int] | None,
+    conn: psycopg.Connection[Any], desde: date, ate: date, programa: list[str] | None
 ) -> dict[str, Any]:
     try:
-        return sigma_report.sigma_report(
-            conn,
-            date_from=desde,
-            date_to=ate,
-            dimension=dimensao,
-            scheme_codes=programa,
-            analyte_codes=analito,
-        )
+        return sigma_report.sigma_report(conn, date_from=desde, date_to=ate, scheme_codes=programa)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -1291,12 +1279,10 @@ def sigma_json(
     _: Reader,
     desde: date,
     ate: date,
-    dimensao: str = "analito",
     programa: Annotated[list[str] | None, Query()] = None,
-    analito: Annotated[list[int] | None, Query()] = None,
 ) -> Any:
-    """Sigma AEQ por falhas do método (especificação de 18/12/2026)."""
-    rep = _sigma(conn, desde, ate, dimensao, programa, analito)
+    """Sigma AEQ por falhas do método, global e por subárea (nunca por analito/equipamento)."""
+    rep = _sigma(conn, desde, ate, programa)
     return _plain({**rep, "resumo_texto": sigma_report.summary_text(rep)})
 
 
@@ -1306,11 +1292,9 @@ def sigma_csv(
     _: Reader,
     desde: date,
     ate: date,
-    dimensao: str = "analito",
     programa: Annotated[list[str] | None, Query()] = None,
-    analito: Annotated[list[int] | None, Query()] = None,
 ) -> RawResponse:
-    rep = _sigma(conn, desde, ate, dimensao, programa, analito)
+    rep = _sigma(conn, desde, ate, programa)
     name = f"sigma_aeq_{desde:%Y%m%d}_{ate:%Y%m%d}.csv"
     return RawResponse(
         sigma_report.to_csv(rep),
@@ -1325,11 +1309,9 @@ def sigma_xlsx(
     user: Reader,
     desde: date,
     ate: date,
-    dimensao: str = "analito",
     programa: Annotated[list[str] | None, Query()] = None,
-    analito: Annotated[list[int] | None, Query()] = None,
 ) -> RawResponse:
-    rep = _sigma(conn, desde, ate, dimensao, programa, analito)
+    rep = _sigma(conn, desde, ate, programa)
     name = f"sigma_aeq_{desde:%Y%m%d}_{ate:%Y%m%d}.xlsx"
     return RawResponse(
         sigma_report.to_xlsx(rep, generated_by=user.username),
