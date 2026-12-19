@@ -33,7 +33,7 @@ export function Monthly({ me }: { me: Me }) {
   const years = [thisYear, thisYear - 1, thisYear - 2]
   const outCols: [keyof MonthlyRow, string][] = [
     ['nao_submetidas', 'Não submetidas'], ['educativos', 'Educativos'], ['excluidas_ocorrencia', 'Excluídas (ocorrência)'],
-    ['por_avaliar', 'Por avaliar'], ['nao_avaliaveis', 'Não avaliáveis'],
+    ['por_avaliar', 'Por avaliar'], ['nao_avaliaveis', 'Não avaliáveis'], ['pendentes_avaliacao_tecnica', 'Pendentes (avaliação técnica)'],
   ]
   const causeCols: [keyof MonthlyRow, string][] = [
     ['falha_metodo', 'Analítica (falha do método)'], ['fora_criterio_administrativa', 'Administrativa'],

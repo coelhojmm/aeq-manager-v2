@@ -117,7 +117,9 @@ SELECT d.result_key_id, s.code AS scheme_code, s.name AS scheme_name, d.round_la
        (SELECT count(*) FROM case_result cr
          WHERE cr.result_key_id = d.result_key_id) AS case_count,
        i.internal_number AS instrument, i.model AS instrument_model,
-       r.provider_analyte, pv.code AS provider_code
+       r.provider_analyte, pv.code AS provider_code,
+       (SELECT tr.final_outcome FROM v_technical_review_current tr
+         WHERE tr.decision_id = d.decision_id) AS final_outcome
 FROM v_decision_current d
 JOIN scheme s ON s.id = d.scheme_id
 JOIN provider pv ON pv.id = s.provider_id
@@ -699,6 +701,16 @@ def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
         "WHERE cr.result_key_id = %s ORDER BY ic.id",
         (result_key_id,),
     )
+    # Decisões finais após avaliação técnica (todas, a mais recente da decisão vigente vale).
+    row["decisoes_finais"] = _rows(
+        conn,
+        "SELECT tr.id, tr.decision_id, tr.final_outcome, tr.justification, tr.reviewer, "
+        "tr.created_at, d.is_current AS decisao_vigente "
+        "FROM technical_review tr JOIN decision d ON d.id = tr.decision_id "
+        "JOIN result_version rv ON rv.id = d.result_version_id "
+        "WHERE rv.result_key_id = %s ORDER BY tr.id",
+        (result_key_id,),
+    )
     return dict(row)
 
 
@@ -916,6 +928,25 @@ def post_case_note(conn: Conn, user: Tech, case_id: int, body: NoteIn) -> dict[s
         conn, case_id, author=user.username, text=body.text, event_date=body.event_date
     )
     return {"id": nid}
+
+
+class FinalDecisionIn(BaseModel):
+    outcome: str
+    justification: str = Field(min_length=10)
+
+
+@app.post("/api/resultados/{result_key_id}/decisao-final", status_code=201)
+def post_final_decision(
+    conn: Conn, user: Tech, result_key_id: int, body: FinalDecisionIn
+) -> dict[str, int]:
+    rid = records.record_final_decision(
+        conn,
+        result_key_id,
+        outcome=body.outcome,
+        justification=body.justification,
+        reviewer=user.username,
+    )
+    return {"id": rid}
 
 
 class ActionVerify(BaseModel):

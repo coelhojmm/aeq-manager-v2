@@ -54,6 +54,7 @@ class ReportRow:
     excluidas_ocorrencia: int = 0
     por_avaliar: int = 0
     nao_avaliaveis: int = 0
+    pendentes_avaliacao_tecnica: int = 0  # sem decisão final: fora do denominador
     denominador: int = 0
     conformes: int = 0
     nao_avaliaveis_conformes: int = 0
@@ -107,7 +108,8 @@ def monthly_report(
     rows = conn.execute(
         f"""
         SELECT date_trunc('month', p.treated_on)::date, s.code, p.reference_year, r.round_label,
-               r.status, d.outcome,
+               r.status, CASE WHEN d.outcome = 'avaliacao_tecnica' AND tr.final_outcome IS NOT NULL
+                              THEN tr.final_outcome ELSE d.outcome END,
                EXISTS (SELECT 1 FROM round_event e
                         WHERE e.scheme_id = r.scheme_id AND e.round_label = r.round_label
                           AND (e.effect = 'excluir_ronda'
@@ -122,6 +124,7 @@ def monthly_report(
         JOIN v_round_treatment_current p
           ON p.scheme_id = r.scheme_id AND p.round_label = r.round_label
         LEFT JOIN decision d ON d.result_version_id = r.result_version_id AND d.is_current
+        LEFT JOIN v_technical_review_current tr ON tr.decision_id = d.id
         WHERE {where}
         """,
         params,
@@ -148,6 +151,9 @@ def monthly_report(
             rep.excluidas_ocorrencia += 1
         elif outcome is None:
             rep.por_avaliar += 1
+        elif outcome == "avaliacao_tecnica":
+            # Pendente até haver decisão final (José, 18/12/2026): fora do denominador.
+            rep.pendentes_avaliacao_tecnica += 1
         elif outcome in ("nao_avaliavel", "pendente_eta"):
             if unassessed == "fora":
                 rep.nao_avaliaveis += 1

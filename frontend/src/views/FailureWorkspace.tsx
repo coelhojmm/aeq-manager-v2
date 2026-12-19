@@ -2,7 +2,7 @@
 // do BIAS por equipamento, triângulo ETa, comparação entre equipamentos, histórico do analito,
 // outros analitos do mesmo envio); à direita o CASO (hipóteses sugeridas, classificação,
 // registo de evolução, acções, requisitos de fecho). Abre-se a partir de qualquer vista.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { api, ApiError, records, type Me, type ResultDetail, type ResultRow } from '../api'
 import { EtaTriangle } from '../charts/EtaTriangle'
 import { etaOf } from '../charts/geometry'
@@ -125,7 +125,7 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
                     <td>{r.round_label}</td><td>{r.sample_label}</td>{showInst && <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
                     <td className="r num">{shownValue(r)}</td><td className="r num">{dec(decisionTarget(r))}</td><td className="r num">{dec(biasOf(r))}</td>
                     <td>{r.decision_group ?? '—'}</td>
-                    <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span></td>
+                    <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>{r.final_outcome && <span className="muted"> → {FINAL_LABEL[r.final_outcome]}</span>}</td>
                     <td className="muted">{r.comment_count ? `${r.comment_count} coment.` : ''}{r.case_count ? ` · ${r.case_count} caso(s)` : ''}</td>
                   </tr>
                 ))}</tbody>
@@ -145,6 +145,7 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+          {d.outcome === 'avaliacao_tecnica' && <FinalDecisionCard d={d} canWrite={canWrite} onChanged={changed} />}
           {caseId !== null
             ? <CasePanel key={`${caseId}-${tick}`} id={caseId} canWrite={canWrite} onChanged={changed} resultKeyId={id} author={me.nome} />
             : (
@@ -161,6 +162,43 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
         </div>
       </div>
     </div>
+  )
+}
+
+const FINAL_LABEL: Record<string, string> = { aceitavel: 'Aceitável', falha: 'Falha', nao_avaliavel: 'Não avaliável' }
+
+/** Decisão final após avaliação técnica (migração 0014): fica por cima da decisão automática. */
+function FinalDecisionCard({ d, canWrite, onChanged }: { d: ResultDetail; canWrite: boolean; onChanged: () => void }) {
+  const [outcome, setOutcome] = useState('')
+  const [text, setText] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const history = (d.decisoes_finais ?? []).filter(x => x.decisao_vigente)
+  const current = history.at(-1)
+  async function save(e: FormEvent) {
+    e.preventDefault(); setError(null)
+    try { await records.finalDecision(d.result_key_id, outcome, text); setOutcome(''); setText(''); onChanged() } catch (err) { setError(msg(err)) }
+  }
+  return (
+    <section className="card" aria-label="Decisão final após avaliação técnica">
+      <h2>Decisão final após avaliação técnica</h2>
+      <div className="muted">O critério não decide este resultado: {d.justification}. A decisão automática não é alterada; a final é registada à parte, com autor e data, e é a que conta nos relatórios.</div>
+      {current
+        ? <div>Decisão final vigente: <span className={`b ${current.final_outcome === 'aceitavel' ? 'ok' : current.final_outcome === 'falha' ? 'fail' : 'na'}`}>{FINAL_LABEL[current.final_outcome]}</span> <span className="muted">· {current.reviewer} · {new Date(current.created_at).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })} · {current.justification}</span></div>
+        : <div className="muted">Ainda sem decisão final: conta como pendente (fora do denominador).</div>}
+      {history.length > 1 && <details><summary className="muted" style={{ cursor: 'pointer' }}>Decisões anteriores ({history.length - 1})</summary>{history.slice(0, -1).map(x => <div key={x.id} className="muted">{FINAL_LABEL[x.final_outcome]} · {x.reviewer} · {x.justification}</div>)}</details>}
+      {canWrite && (
+        <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div role="radiogroup" aria-label="Decisão final" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            {Object.entries(FINAL_LABEL).map(([k, v]) => (
+              <label key={k} style={{ display: 'flex', gap: 4, alignItems: 'center' }}><input type="radio" name="final" value={k} checked={outcome === k} onChange={() => setOutcome(k)} required />{v}</label>
+            ))}
+          </div>
+          <label className="fld">Justificação (obrigatória)<textarea className="in" rows={2} minLength={10} required value={text} onChange={e => setText(e.target.value)} /></label>
+          <div><button className="btn" type="submit">{current ? 'Substituir decisão final' : 'Registar decisão final'}</button></div>
+        </form>
+      )}
+      {error && <div className="err" role="alert">{error}</div>}
+    </section>
   )
 }
 

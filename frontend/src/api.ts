@@ -22,6 +22,8 @@ export interface ResultRow {
   /** Modelo a mostrar, já com a correcção registada (ex.: «e602» → e801). */
   instrument_declared?: string | null
   instrument_alias_note?: string | null
+  /** Decisão final após avaliação técnica (vigente), se registada. */
+  final_outcome?: 'aceitavel' | 'falha' | 'nao_avaliavel' | null
   status: string
   operator: '=' | '<' | '≤' | '>' | '≥' | null
   value_numeric: Decimal | null
@@ -110,8 +112,10 @@ export interface TargetMeta {
 }
 export interface ResultDetail extends ResultRow {
   comentarios: Comment[]; casos: CaseSummary[]; alvo: TargetMeta
+  decisoes_finais?: FinalDecision[]
   decisoes: { id: number; version_no: number; outcome: Outcome; justification: string; eta_pct: Decimal | null; is_current: boolean; created_at: string; created_by: string; criteria_file: string; eta_file: string }[]
 }
+export interface FinalDecision { id: number; decision_id: number; final_outcome: 'aceitavel' | 'falha' | 'nao_avaliavel'; justification: string; reviewer: string; created_at: string; decisao_vigente: boolean }
 export interface Pending { result_key_id: number; scheme_code: string; round_label: string; sample_label: string; analyte_code: number; outcome: Outcome; justification: string }
 export interface RoundEvent { id: number; scheme_code: string; round_label: string; kind: string; effect: string; analyte_codes: number[] | null; text: string; author: string; created_at: string }
 
@@ -131,6 +135,8 @@ export const records = {
   verifyAction: (id: number, effective: boolean) => call<{ id: number }>('POST', `/api/accoes/${id}/eficacia`, { effective }),
   addNote: (id: number, body: { text: string; event_date?: string }) => call<{ id: number }>('POST', `/api/casos/${id}/notas`, body),
   hypotheses: (resultKeyId: number) => call<Hypothesis[]>('GET', `/api/resultados/${resultKeyId}/hipoteses`),
+  finalDecision: (resultKeyId: number, outcome: string, justification: string) =>
+    call<{ id: number }>('POST', `/api/resultados/${resultKeyId}/decisao-final`, { outcome, justification }),
   closeCase: (id: number) => call<{ id: number }>('POST', `/api/casos/${id}/fechar`),
   roundEvents: (programa?: string) =>
     call<RoundEvent[]>('GET', '/api/ocorrencias' + (programa ? `?programa=${encodeURIComponent(programa)}` : '')),
@@ -142,6 +148,7 @@ export const records = {
 export interface MonthlyRow {
   period: string; scheme_code: string; reference_year: number; rounds: string[]; total: number
   educativos: number; nao_submetidas: number; excluidas_ocorrencia: number; por_avaliar: number; nao_avaliaveis: number
+  pendentes_avaliacao_tecnica?: number
   denominador: number; conformes: number; falha_metodo: number
   fora_criterio_administrativa: number; fora_criterio_externa: number; fora_criterio_indeterminada: number
   fora_criterio_por_classificar: number; falhas_administrativas_sem_resultado: number

@@ -292,3 +292,73 @@ def test_equipamentos_gestao_admin(client: TestClient) -> None:
     assert r.status_code == 200
     todos = client.get("/api/equipamentos", params={"estado": "todos"}, headers=H).json()
     assert all(e["id"] != iid for e in todos)
+
+
+def test_decisao_final_so_em_avaliacao_tecnica(client: TestClient) -> None:
+    """A decisão final só se regista sobre «requer avaliação técnica»; uma falha automática
+    é recusada (19/12/2026)."""
+    rows = client.get("/api/resultados", params={"decisao": "falha"}, headers=H).json()
+    r = client.post(
+        f"/api/resultados/{rows[0]['result_key_id']}/decisao-final",
+        json={"outcome": "aceitavel", "justification": "justificação suficientemente longa"},
+        headers=H,
+    )
+    assert r.status_code == 422
+
+
+def test_decisao_final_api(
+    conn: psycopg.Connection[Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lq_synth import stats as _stats
+
+    monkeypatch.setenv("AEQ_AUTH_MODE", "dev")
+    page = _page("S-Chol", [("S001", "5.00", "6.00")])
+    page.blocks = [
+        b.model_copy(
+            update={
+                "peer": _stats("Peer", "5.00", "3"),
+                "all_methods": _stats("All methods", "5.00", "5"),
+            }
+        )
+        for b in page.blocks
+    ]
+    page.history = [
+        h.model_copy(update={"diff_pct_literal": "20.0%", "z_literal": None}) for h in page.history
+    ]
+    import_labquality_pdf(
+        conn,
+        _file(tmp_path, "t.pdf", b"t"),
+        storage_dir=tmp_path,
+        actor="t",
+        report=_report([page]),
+    )
+    evaluate_current(conn, criteria_path=CRIT, eta_path=ETA, actor="t")
+
+    def _conn() -> Iterator[psycopg.Connection[Any]]:
+        yield conn
+
+    app.dependency_overrides[get_conn] = _conn
+    try:
+        c = TestClient(app)
+        (row,) = c.get("/api/resultados", headers=H).json()
+        assert row["outcome"] == "avaliacao_tecnica" and row["final_outcome"] is None
+        rk = row["result_key_id"]
+        bad = c.post(
+            f"/api/resultados/{rk}/decisao-final",
+            json={"outcome": "talvez", "justification": "justificação suficientemente longa"},
+            headers=H,
+        )
+        assert bad.status_code == 422
+        ok = c.post(
+            f"/api/resultados/{rk}/decisao-final",
+            json={"outcome": "aceitavel", "justification": "grupo pequeno; CIQ sem desvios"},
+            headers=H,
+        )
+        assert ok.status_code == 201
+        (row,) = c.get("/api/resultados", headers=H).json()
+        assert row["final_outcome"] == "aceitavel"
+        det = c.get(f"/api/resultados/{rk}", headers=H).json()
+        (fd,) = det["decisoes_finais"]
+        assert fd["reviewer"] == "JC" and fd["decisao_vigente"] is True
+    finally:
+        app.dependency_overrides.clear()

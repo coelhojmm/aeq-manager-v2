@@ -47,3 +47,10 @@ O ecrã abre-se com o botão «Tratar falha», disponível em Visão geral, Resu
 
 Os limiares são propostas, a validar pelo responsável. Estão definidos em constantes no topo do
 módulo. As regras não usam dados de CIQ, de lotes nem de calibrações, porque a app ainda não os tem.
+
+## Decisão final após avaliação técnica
+Num resultado «requer avaliação técnica», o ecrã da falha mostra o cartão «Decisão final após
+avaliação técnica»: o técnico escolhe aceitável, falha ou não avaliável e escreve a
+justificação. Fica registado quem e quando; pode ser substituída por nova decisão (o histórico
+mantém-se). Um caso fechado com causa externa (ex.: «N muito baixo») não decide o resultado:
+é a decisão final que o tira de pendente. Regras de contagem em RELATORIOS.md.

@@ -142,6 +142,7 @@ def period_report(
                r.status, r.operator, r.value_numeric, r.qualitative, r.unit, r.target_numeric,
                rr.metrics_literal, rr.provider_analyte,
                d.outcome, d.justification, d.comparison_group, d.bias_pct, d.eta_pct, d.sdi,
+               tr.final_outcome,
                EXISTS (SELECT 1 FROM round_event e
                         WHERE e.scheme_id = r.scheme_id AND e.round_label = r.round_label
                           AND (e.effect = 'excluir_ronda'
@@ -163,6 +164,7 @@ def period_report(
         JOIN document doc ON doc.id = er.document_id
         LEFT JOIN instrument i ON i.id = r.instrument_id
         LEFT JOIN decision d ON d.result_version_id = r.result_version_id AND d.is_current
+        LEFT JOIN v_technical_review_current tr ON tr.decision_id = d.id
         WHERE t.treated_on BETWEEN %s AND %s AND {where_scope}
         ORDER BY a.name, s.code, t.treated_on, r.round_label, r.sample_label,
                  i.internal_number NULLS FIRST
@@ -211,12 +213,17 @@ def period_report(
         bias,
         eta,
         sdi,
+        final_outcome,
         excluded,
         category,
         doc_name,
         doc_sha,
     ) in rows:
         analyte_names[analyte_code] = analyte_name
+        # «Requer avaliação técnica» com decisão final registada → conta como a decisão final.
+        technical_final = outcome == "avaliacao_tecnica" and final_outcome is not None
+        if technical_final:
+            outcome = final_outcome
         # Um único motivo por resultado, pela mesma ordem do relatório mensal.
         if status == "educativa":
             summary.educativos += 1
@@ -232,12 +239,14 @@ def period_report(
             counted = "por avaliar"
         elif outcome in ("nao_avaliavel", "pendente_eta"):
             summary.nao_avaliaveis += 1
-            counted = "não avaliável"
+            counted = (
+                "não avaliável (decisão técnica final)" if technical_final else "não avaliável"
+            )
         elif outcome == "avaliacao_tecnica":
             summary.avaliacao_tecnica += 1
             counted = "pendente (avaliação técnica)"
         else:
-            counted = "avaliado"
+            counted = "avaliado (decisão técnica final)" if technical_final else "avaliado"
             summary.resultados_avaliados += 1
             evaluated_analytes.add(analyte_code)
             if outcome == "aceitavel":
@@ -284,7 +293,8 @@ def period_report(
                 "eta_pct": eta,
                 "sdi": sdi,
                 "frente_a": group,
-                "decisao": OUTCOME_LABEL.get(outcome or "", "Por avaliar"),
+                "decisao": OUTCOME_LABEL.get(outcome or "", "Por avaliar")
+                + (" (após avaliação técnica)" if technical_final else ""),
                 "contagem": counted,
                 "justificacao": justification,
                 "causa": category,
