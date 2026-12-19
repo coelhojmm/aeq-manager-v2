@@ -1,2 +1,4 @@
 organizador,programa,analito_relatorio,equipamento_relatorio,modelo_real,nota,decidido_por,data
 LABQUALITY,L13,Troponin I,e602,e801,Método desactualizado no registo da Labquality (o e602 saiu de serviço em 08/04/2024); o RAW guarda o literal do relatório; corrigir na Labquality. O módulo (CRL-…) é atribuído pela tabela analito × módulo.,José Coelho,2026-12-17
+LABQUALITY,L15,hCG free ß subunit,e602,e801,Mesmo erro de registo na Labquality (o e602 saiu de serviço em 08/04/2024); rondas 25/1 a 25/4; o peer (Roche cobas e / Elecsys / Modular E) é o mesmo para e602 e e801 e a avaliação não muda; o RAW guarda o literal.,José Coelho,2026-12-19
+LABQUALITY,L15,HE4,e602,e801,Mesmo erro de registo na Labquality (o e602 saiu de serviço em 08/04/2024); rondas 25/1 a 25/4; o peer (Roche cobas e / Elecsys / Modular E) é o mesmo para e602 e e801 e a avaliação não muda; o RAW guarda o literal.,José Coelho,2026-12-19

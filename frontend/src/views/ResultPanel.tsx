@@ -85,7 +85,7 @@ export function ResultPanel({ id, me, onChanged }: { id: number; me: Me; onChang
       )}
       <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Casos</h3>
       {d.casos.length === 0 ? (
-        <div className="muted">Nenhum caso aberto.{canWrite && d.outcome !== 'aceitavel' && <> <button className="btn sec" style={{ minHeight: 28 }} onClick={openCase}>Abrir caso</button></>}</div>
+        <div className="muted">Nenhum caso aberto.{canWrite && <> <button className="btn sec" style={{ minHeight: 28 }} onClick={openCase}>{d.outcome === 'aceitavel' ? 'Registar ocorrência (caso)' : 'Abrir caso'}</button></>}</div>
       ) : d.casos.map(c => <div key={c.id} className="muted">Caso #{c.id} · {c.status} · {c.category ?? 'por classificar'}</div>)}
       <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Histórico de decisões</h3>
       {d.decisoes.map(x => (
