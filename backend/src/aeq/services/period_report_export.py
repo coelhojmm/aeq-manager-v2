@@ -405,6 +405,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
         ("Data tratamento", "data_tratamento"),
         ("Amostra", "amostra"),
         ("Equipamento", "equipamento"),
+        ("Equipamento no relatório (literal)", "equipamento_relatorio"),
         ("Operador", "operador"),
         ("Resultado", "resultado"),
         ("Qualitativo", "qualitativo"),

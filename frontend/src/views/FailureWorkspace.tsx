@@ -9,6 +9,7 @@ import { etaOf } from '../charts/geometry'
 import { INSTRUMENT_COLORS, instrumentsOf } from '../charts/instruments'
 import { Trend, type TrendPoint } from '../charts/Trend'
 import { dec, decisionTarget, OUTCOME, roundDec, shownValue, sortRounds } from '../format'
+import { instrumentLabel, instrumentTitle } from '../format'
 import { CasePanel, HypothesesCard } from './CasePanel'
 import { InstrumentComparison } from './InstrumentComparison'
 import type { Hypothesis } from '../api'
@@ -54,6 +55,7 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
 
   const { all, instruments, eta, sameRound } = ctx
   const multi = instruments.length > 1
+  const showInst = all.some(r => r.instrument || r.instrument_declared)
   const color = (i: string | null | undefined) => (i ? INSTRUMENT_COLORS[instruments.indexOf(i) % INSTRUMENT_COLORS.length] : undefined)
   const roundsOfAnalyte = sortRounds(all.map(r => r.round_label))
   const cls = (r: ResultRow) => (roundsOfAnalyte.length <= 3 ? `r${roundsOfAnalyte.indexOf(r.round_label) + 1}` : 'r2')
@@ -117,10 +119,10 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
             <h2>Histórico do analito</h2>
             <div className="scroll">
               <table className="t" aria-label="Histórico do analito">
-                <thead><tr><th>Ronda</th><th>Amostra</th>{instruments.length > 0 && <th>Equip.</th>}<th className="r">Resultado</th><th className="r">Alvo</th><th className="r">BIAS%</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
+                <thead><tr><th>Ronda</th><th>Amostra</th>{showInst && <th>Equip.</th>}<th className="r">Resultado</th><th className="r">Alvo</th><th className="r">BIAS%</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
                 <tbody>{all.map(r => (
                   <tr key={r.result_key_id} style={{ background: r.result_key_id === id ? '#eef5fd' : undefined, fontWeight: r.result_key_id === id ? 600 : undefined }}>
-                    <td>{r.round_label}</td><td>{r.sample_label}</td>{instruments.length > 0 && <td>{r.instrument ?? '—'}</td>}
+                    <td>{r.round_label}</td><td>{r.sample_label}</td>{showInst && <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
                     <td className="r num">{shownValue(r)}</td><td className="r num">{dec(decisionTarget(r))}</td><td className="r num">{dec(biasOf(r))}</td>
                     <td>{r.decision_group ?? '—'}</td>
                     <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span></td>

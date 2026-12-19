@@ -36,6 +36,7 @@ from aeq.services import (
     eqa_catalog_admin,
     equipment_admin,
     hypotheses,
+    instrument_alias,
     records,
     report,
 )
@@ -115,9 +116,11 @@ SELECT d.result_key_id, s.code AS scheme_code, s.name AS scheme_name, d.round_la
          WHERE c.result_key_id = d.result_key_id) AS comment_count,
        (SELECT count(*) FROM case_result cr
          WHERE cr.result_key_id = d.result_key_id) AS case_count,
-       i.internal_number AS instrument, i.model AS instrument_model
+       i.internal_number AS instrument, i.model AS instrument_model,
+       r.provider_analyte, pv.code AS provider_code
 FROM v_decision_current d
 JOIN scheme s ON s.id = d.scheme_id
+JOIN provider pv ON pv.id = s.provider_id
 JOIN analyte a ON a.code = d.analyte_code
 JOIN raw_result r ON r.id = d.raw_result_id
 LEFT JOIN instrument i ON i.id = d.instrument_id
@@ -586,6 +589,16 @@ def _with_decision_target(row: dict[str, Any]) -> dict[str, Any]:
         row.get("decision_group"), row.get("target_numeric"), row.get("metrics_literal")
     )
     row["decision_target"] = None if v is None else str(v)
+    # Equipamento declarado no relatório (literal) e o modelo a mostrar, com correcção registada.
+    reported = (row.get("metrics_literal") or {}).get("instrument")
+    shown, alias = instrument_alias.declared(
+        row.get("provider_code"), row.get("scheme_code"), row.get("provider_analyte"), reported
+    )
+    row["instrument_reported"] = reported
+    row["instrument_declared"] = shown
+    row["instrument_alias_note"] = (
+        f"{alias.note} (decidido por {alias.decided_by}, {alias.decided_on})" if alias else None
+    )
     return row
 
 

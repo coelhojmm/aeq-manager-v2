@@ -7,6 +7,7 @@ import { etaOf } from '../charts/geometry'
 import { INSTRUMENT_COLORS, instrumentsOf } from '../charts/instruments'
 import { Trend, type TrendPoint } from '../charts/Trend'
 import { dec, decisionTarget, OUTCOME, roundDec, sortRounds, shownValue } from '../format'
+import { instrumentLabel, instrumentTitle } from '../format'
 import { InstrumentComparison } from './InstrumentComparison'
 import { ResultPanel } from './ResultPanel'
 
@@ -45,6 +46,7 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Pr
     tip: `${r.round_label} ${r.sample_label}${r.instrument ? ` · ${r.instrument}` : ''}: BIAS ${dec(r.bias_origin === 'calculado' ? roundDec(r.bias_pct, 1) : r.bias_pct, '%')} · SDI ${dec(r.sdi_origin === 'calculado' ? roundDec(r.sdi, 2) : r.sdi)} · frente a ${r.decision_group ?? '—'}`,
   })
   const unit = all.find(r => r.unit)?.unit ?? ''
+  const showInst = all.some(r => r.instrument || r.instrument_declared)
 
   if (code === null) return <div className="card muted">Sem resultados.</div>
   return (
@@ -97,12 +99,12 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Pr
         <section className="card">
           <h2>Resultados do analito</h2>
           <table className="t">
-            <thead><tr><th>Ronda</th><th>Amostra</th>{instruments.length > 0 && <th>Equipamento</th>}<th className="r">Resultado</th><th className="r" title="Alvo do grupo usado na decisão: peer (alvo do organizador) ou «todos» (média de todos os métodos)">Alvo</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
+            <thead><tr><th>Ronda</th><th>Amostra</th>{showInst && <th>Equipamento</th>}<th className="r">Resultado</th><th className="r" title="Alvo do grupo usado na decisão: peer (alvo do organizador) ou «todos» (média de todos os métodos)">Alvo</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
             <tbody>
               {ar.map(r => (
                 <tr key={r.result_key_id} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
                   <td>{r.round_label}</td><td>{r.sample_label}</td>
-                  {instruments.length > 0 && <td title={r.instrument_model ?? undefined}>{r.instrument ?? '—'}</td>}
+                  {showInst && <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
                   <td className="r num">{shownValue(r)}</td><td className="r num">{dec(decisionTarget(r))}</td>
                   <td>{r.decision_group ?? '—'}</td>
                   <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span>{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={e => { e.stopPropagation(); onTreat(r.result_key_id) }}>Tratar falha</button></>}</td>

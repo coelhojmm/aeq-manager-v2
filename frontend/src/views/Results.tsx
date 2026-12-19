@@ -1,6 +1,7 @@
 // Tabela de resultados: mostra SEMPRE contra quem se compara (peer ou "todos") e porquê.
 import type { GroupLiteral, ResultRow } from '../api'
 import { dec, decisionTarget, OUTCOME, roundDec, shownValue } from '../format'
+import { instrumentLabel, instrumentTitle } from '../format'
 
 // Valores calculados pela aplicação mostram-se arredondados (exacto no título da célula).
 function shown(value: string | null, origin: string | null, places: number): string {
@@ -38,7 +39,7 @@ const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
 
 export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: number) => void }) {
   // Vários resultados por amostra (um por equipamento): a coluna só aparece quando é útil.
-  const withInstrument = rows.some(r => r.instrument)
+  const withInstrument = rows.some(r => r.instrument || r.instrument_declared)
   return (
     <section className="card">
       <h2>Resultados</h2>
@@ -70,7 +71,7 @@ export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: n
                   <td>{r.round_label}</td>
                   <td>{r.sample_label}</td>
                   {withInstrument && (
-                    <td title={r.instrument_model ?? undefined}>{r.instrument ?? '—'}</td>
+                    <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>
                   )}
                   <td className="r num">{shownValue(r)} <span className="dim">{r.unit ?? ''}</span></td>
                   <td className="r num">{dec(decisionTarget(r))}</td>
