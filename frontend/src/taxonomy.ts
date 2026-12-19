@@ -2,7 +2,8 @@
 export const CATEGORIES: Record<string, string[]> = {
   'analítica/metodológica': ['calibração', 'reagente', 'equipamento', 'execução técnica', 'CIQ'],
   'administrativa/processual': ['transcrição', 'unidade', 'conversão de unidades', 'método/grupo mal declarado',
-    'não submissão (esquecimento no envio)', 'manuseamento do material', 'troca de amostras'],
+    'não submissão (esquecimento no envio)', 'manuseamento do material', 'troca de amostras',
+    'resultado fora do intervalo de medição reportado como valor (ex.: «0» em vez de «<1»)'],
   'externa ao laboratório': ['material do organizador', 'avaliação do organizador', 'transporte'],
   indeterminada: [],
 }

@@ -36,6 +36,7 @@ PROPOSED_SUBCATEGORIES: dict[FailureCategory, tuple[str, ...]] = {
         "não submissão (esquecimento no envio)",
         "manuseamento do material",
         "troca de amostras",
+        "resultado fora do intervalo de medição reportado como valor (ex.: «0» em vez de «<1»)",
     ),
     FailureCategory.EXTERNAL: ("material do organizador", "avaliação do organizador", "transporte"),
     FailureCategory.UNDETERMINED: (),
