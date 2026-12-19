@@ -220,6 +220,8 @@ def period_report(
         doc_sha,
     ) in rows:
         analyte_names[analyte_code] = analyte_name
+        in_denominator = False  # resultado avaliado (entra no denominador da % de falhas)
+        method_failure = False  # falha imputável ao método (técnica ou por classificar)
         # «Requer avaliação técnica» com decisão final registada → conta como a decisão final.
         technical_final = outcome == "avaliacao_tecnica" and final_outcome is not None
         if technical_final:
@@ -246,6 +248,7 @@ def period_report(
             summary.avaliacao_tecnica += 1
             counted = "pendente (avaliação técnica)"
         else:
+            in_denominator = True
             counted = "avaliado (decisão técnica final)" if technical_final else "avaliado"
             summary.resultados_avaliados += 1
             evaluated_analytes.add(analyte_code)
@@ -260,6 +263,7 @@ def period_report(
                     summary.falhas_nao_imputaveis += 1
                     counted = "falha não imputável ao método"
                 else:
+                    method_failure = True
                     summary.falhas += 1
                     failed_analytes.add(analyte_code)
         documents.setdefault(doc_sha, {"nome": doc_name, "sha256": doc_sha, "programa": code})
@@ -296,6 +300,8 @@ def period_report(
                 "decisao": OUTCOME_LABEL.get(outcome or "", "Por avaliar")
                 + (" (após avaliação técnica)" if technical_final else ""),
                 "contagem": counted,
+                "no_denominador": in_denominator,
+                "falha_metodo": method_failure,
                 "justificacao": justification,
                 "causa": category,
                 "documento": doc_name,

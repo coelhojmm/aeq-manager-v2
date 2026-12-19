@@ -205,6 +205,32 @@ export const periodReports = {
   analytes: () => call<AnalyteOption[]>('GET', '/api/analitos-com-resultados'),
 }
 
+// ---- Desempenho / Pareto (ponto 4, 19/12/2026) ------------------------------------------------
+export type PerfDimension = 'analito' | 'equipamento' | 'analito_equipamento'
+export interface PerfYear { ano: number; n: number; falhas: number; taxa_pct: string | null }
+export interface PerfGroup {
+  chave: string; analito: string | null; codigo_edeia: number | null; equipamento: string | null; programas: string[]
+  n: number; falhas: number; taxa_pct: string | null; ic95_pct: [string, string] | null; acumulado_pct: string | null
+  nao_imputaveis: number; pendentes: number; nao_avaliaveis: number
+  bias_eta_mediana: string | null; bias_eta_max: string | null; n_bias_eta: number; acima_eta: number
+  por_ano: PerfYear[]; resultados_falha: number[]
+}
+export interface Performance {
+  versao: string; dimensao: PerfDimension; desde: string; ate: string; programas: string[]; anos: number[]
+  total: { n: number; falhas: number; taxa_pct: string | null; ic95_pct: [string, string] | null; grupos: number; grupos_com_falha: number; por_ano: PerfYear[] }
+  grupos: PerfGroup[]; ensaios_sem_data_tratamento: string[]
+}
+export interface PerfQuery { desde: string; ate: string; dimensao: PerfDimension; programas: string[] }
+function perfQuery(q: PerfQuery): string {
+  const p = new URLSearchParams({ desde: q.desde, ate: q.ate, dimensao: q.dimensao })
+  q.programas.forEach(c => p.append('programa', c))
+  return p.toString()
+}
+export const performanceApi = {
+  get: (q: PerfQuery) => call<Performance>('GET', `/api/desempenho?${perfQuery(q)}`),
+  xlsxUrl: (q: PerfQuery) => `/api/desempenho.xlsx?${perfQuery(q)}`,
+}
+
 export interface TreatmentDate { scheme_code: string; round_label: string; results: number; treated_on: string | null; reference_year: number | null; set_by: string | null; note: string | null; changes: number }
 export const treatments = {
   list: () => call<TreatmentDate[]>('GET', '/api/datas-tratamento'),
