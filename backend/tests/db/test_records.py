@@ -10,6 +10,7 @@ import pytest
 from lq_synth import make_file as _file
 from lq_synth import page as _page
 from lq_synth import report as _report
+from lq_synth import stats as _stats
 
 from aeq.services.evaluator import evaluate_current
 from aeq.services.importer import import_labquality_pdf
@@ -23,6 +24,7 @@ from aeq.services.records import (
     complete_action,
     open_case,
     pending_classification,
+    record_final_decision,
     record_round_event,
     update_case,
     verify_action,
@@ -223,3 +225,92 @@ def test_notas_de_evolucao_do_caso(conn: psycopg.Connection[Any], tmp_path: Path
     close_case(conn, cid, actor="JC")
     with pytest.raises(RecordError, match="fechado"):
         add_case_note(conn, cid, author="JC", text="Depois do fecho")
+
+
+def _technical_result(conn: psycopg.Connection[Any], tmp_path: Path) -> int:
+    """Colesterol com BIAS 20 % e grupos pequenos (peer n=3, todos n=5) → avaliação técnica."""
+    page = _page("S-Chol", [("S001", "5.00", "6.00")])
+    page.blocks = [
+        b.model_copy(
+            update={
+                "peer": _stats("Peer", "5.00", "3"),
+                "all_methods": _stats("All methods", "5.00", "5"),
+            }
+        )
+        for b in page.blocks
+    ]
+    page.history = [
+        h.model_copy(update={"diff_pct_literal": "20.0%", "z_literal": None}) for h in page.history
+    ]
+    import_labquality_pdf(
+        conn,
+        _file(tmp_path, "t.pdf", b"t"),
+        storage_dir=tmp_path,
+        actor="t",
+        report=_report([page]),
+    )
+    evaluate_current(conn, criteria_path=CRIT, eta_path=ETA, actor="t")
+    rk = conn.execute("SELECT result_key_id, outcome FROM v_decision_current").fetchone()
+    assert rk is not None and rk[1] == "avaliacao_tecnica"
+    return int(rk[0])
+
+
+def test_decisao_final_apos_avaliacao_tecnica(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    """19/12/2026: a decisão final fica por cima da automática, é auditável e só se aplica a
+    resultados «requer avaliação técnica»; a mais recente vale."""
+    from datetime import date
+
+    from aeq.services.period_report import period_report
+    from aeq.services.report import set_treatment_date
+
+    rk = _technical_result(conn, tmp_path)
+    scheme = conn.execute("SELECT scheme_id FROM v_decision_current").fetchone()
+    assert scheme is not None
+    set_treatment_date(
+        conn, scheme_id=int(scheme[0]), round_label="25/1", treated_on=date(2025, 3, 1), actor="t"
+    )
+    period = {"date_from": date(2025, 1, 1), "date_to": date(2025, 12, 31)}
+
+    s = period_report(conn, **period)["resumo"]
+    assert s["avaliacao_tecnica"] == 1 and s["resultados_avaliados"] == 0
+    assert [p.result_key_id for p in pending_classification(conn)] == [rk]
+
+    with pytest.raises(RecordError, match="Justificação"):
+        record_final_decision(conn, rk, outcome="aceitavel", justification="curta", reviewer="JC")
+    record_final_decision(
+        conn,
+        rk,
+        outcome="falha",
+        justification="BIAS 20 % confirmado frente ao método",
+        reviewer="JC",
+    )
+    rep = period_report(conn, **period)
+    assert rep["resumo"]["falhas"] == 1 and rep["resumo"]["avaliacao_tecnica"] == 0
+    assert rep["resultados"][0]["decisao"] == "Falha (após avaliação técnica)"
+    assert [p.result_key_id for p in pending_classification(conn)] == [rk]  # falha sem caso
+
+    record_final_decision(
+        conn,
+        rk,
+        outcome="aceitavel",
+        justification="Revisto: grupo pequeno, CIQ conforme",
+        reviewer="JC",
+    )
+    s = period_report(conn, **period)["resumo"]
+    assert s["falhas"] == 0 and s["aceitaveis"] == 1 and s["resultados_avaliados"] == 1
+    assert pending_classification(conn) == []
+    assert conn.execute("SELECT count(*) FROM technical_review").fetchone() == (2,)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+        conn.execute("DELETE FROM technical_review")
+
+
+def test_decisao_final_recusada_fora_da_avaliacao_tecnica(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    rk = _failing_result(conn, tmp_path)
+    with pytest.raises(RecordError, match="avaliação técnica"):
+        record_final_decision(
+            conn, rk, outcome="aceitavel", justification="não se aplica aqui", reviewer="JC"
+        )

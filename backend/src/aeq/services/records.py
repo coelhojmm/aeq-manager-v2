@@ -385,6 +385,54 @@ def add_case_note(
     return nid
 
 
+FINAL_OUTCOMES = ("aceitavel", "falha", "nao_avaliavel")
+
+
+def record_final_decision(
+    conn: psycopg.Connection[Any],
+    result_key_id: int,
+    *,
+    outcome: str,
+    justification: str,
+    reviewer: str,
+) -> int:
+    """Decisão final de um resultado «requer avaliação técnica» (migração 0014).
+
+    Fica presa à decisão automática vigente; uma nova decisão final substitui a anterior (o
+    histórico mantém-se). A decisão automática não é alterada.
+    """
+    if outcome not in FINAL_OUTCOMES:
+        raise RecordError(f"Decisão final inválida: {outcome}")
+    if len(justification.strip()) < 10:
+        raise RecordError("Justificação obrigatória (mínimo 10 caracteres)")
+    row = conn.execute(
+        "SELECT decision_id, outcome FROM v_decision_current WHERE result_key_id=%s",
+        (result_key_id,),
+    ).fetchone()
+    if row is None:
+        raise RecordError(f"Resultado {result_key_id} sem decisão vigente")
+    if row[1] != "avaliacao_tecnica":
+        raise RecordError("Só resultados «requer avaliação técnica» admitem decisão final")
+    rid = int(
+        _one(
+            conn,
+            "INSERT INTO technical_review (decision_id, final_outcome, justification, reviewer) "
+            "VALUES (%s,%s,%s,%s) RETURNING id",
+            (row[0], outcome, justification.strip(), reviewer),
+        )
+    )
+    _audit(
+        conn,
+        reviewer,
+        "decisao_final_tecnica",
+        "technical_review",
+        rid,
+        result_key_id=result_key_id,
+        outcome=outcome,
+    )
+    return rid
+
+
 def verify_action(
     conn: psycopg.Connection[Any], action_id: int, *, actor: str, effective: bool
 ) -> None:
@@ -450,6 +498,9 @@ def pending_classification(
         "FROM v_decision_current d JOIN scheme s ON s.id = d.scheme_id "
         "WHERE d.outcome = ANY(%s) AND NOT EXISTS "
         "(SELECT 1 FROM case_result cr WHERE cr.result_key_id = d.result_key_id) "
+        # Avaliação técnica já decidida como aceitável/não avaliável deixa de estar pendente.
+        "AND NOT EXISTS (SELECT 1 FROM v_technical_review_current tr "
+        "WHERE tr.decision_id = d.decision_id AND tr.final_outcome <> 'falha') "
         "ORDER BY s.code, d.round_label, d.analyte_code, d.sample_label",
         (list(outcomes),),
     ).fetchall()

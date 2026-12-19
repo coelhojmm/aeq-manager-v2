@@ -27,6 +27,8 @@ apenas a regra implementada e onde está no código.
 ## Interpretações do código que o plano não define (A CONFIRMAR)
 1. **Grupo < 10 laboratórios ou n desconhecido** (alvo de consenso): o SDI não é usado.
    |BIAS| ≤ ETa → aceitável; |BIAS| > ETa → «requer avaliação técnica» (sem decisão automática).
+   A decisão final é registada à parte pelo técnico (aceitável / falha / não avaliável, com
+   justificação; migração 0014) — ver RELATORIOS.md, «Decisão final após avaliação técnica».
 2. **Dados em falta**: só se conclui quando a conclusão não depende do dado em falta
    (lógica de três valores). Nunca se classifica por omissão.
 3. **Labquality**: o valor-alvo é a média de consenso do grupo do método → ramo de consenso.

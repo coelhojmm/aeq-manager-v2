@@ -297,7 +297,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         ("TEXTCOLOR", (0, 0), (-1, -1), ink),
     ]
     for i, r in enumerate(rep["resultados"], start=1):
-        if r["decisao"] == "Falha":
+        if r["decisao"].startswith("Falha"):
             rstyle.append(("BACKGROUND", (13, i), (13, i), colors.HexColor("#fbe3e3")))
     rt.setStyle(TableStyle(rstyle))
     story.append(rt if rep["resultados"] else Paragraph("Sem resultados no âmbito.", body))

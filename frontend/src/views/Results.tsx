@@ -86,7 +86,7 @@ export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: n
                   <td className="r num" title={r.sdi_origin ? `SDI ${r.sdi_origin}: ${r.sdi}` : undefined}>
                     {shown(r.sdi, r.sdi_origin, 2)}{r.sdi_origin === 'calculado' && <sup className="dim"> calc.</sup>}
                   </td>
-                  <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}</td>
+                  <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>{r.final_outcome && <span className="muted" title="Decisão final após avaliação técnica"> → {r.final_outcome === 'aceitavel' ? 'Aceitável' : r.final_outcome === 'falha' ? 'Falha' : 'Não avaliável'}</span>}{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}</td>
                 </tr>
               )
             })}

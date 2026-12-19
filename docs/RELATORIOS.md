@@ -27,7 +27,21 @@ administrativas sem resultado, n.º de analitos com falha, % de falhas, data e r
   falha do método (assinaladas) até o caso as classificar. (Externa incluída por coerência com
   «só falhas técnicas» — a confirmar.)
 - **«Requer avaliação técnica»** (grupo < 10 e |BIAS| > ETa) = **pendente** (José, 18/12): fora do
-  denominador, contada à parte.
+  denominador, contada à parte, **enquanto não houver decisão final**.
+
+### Decisão final após avaliação técnica (19/12/2026; regra de contagem A CONFIRMAR por José)
+- Tabela `technical_review` (migração 0014): só aceita registos sobre decisões automáticas
+  «requer avaliação técnica»; append-only (substituir = novo registo; vale o mais recente da
+  decisão vigente); justificação obrigatória (≥ 10 caracteres), autor e data.
+- A decisão automática **não é alterada**. Se o resultado for reavaliado (nova decisão
+  automática), a decisão final anterior deixa de valer e é preciso decidir de novo.
+- Contagem implementada: **aceitável** → avaliado sem falha; **falha** → avaliado com falha
+  (repartida pela categoria do caso, como as outras); **não avaliável** → fora do denominador,
+  contado à parte; **sem decisão final** → pendente.
+- Relatório de período: a linha mostra «… (após avaliação técnica)». Relatório mensal: nova
+  coluna «Pendentes (avaliação técnica)». Correcção: até aqui o relatório mensal contava a
+  «avaliação técnica» como fora de critério **dentro** do denominador, ao contrário do
+  relatório de período.
 - Num comprovativo por analito não se contam as falhas administrativas sem resultado (não
   pertencem a nenhum analito).
 
