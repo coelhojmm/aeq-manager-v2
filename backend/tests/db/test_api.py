@@ -385,3 +385,38 @@ def test_desempenho_pareto(client: TestClient) -> None:
     assert x.status_code == 200 and x.content[:2] == b"PK"
     bad = client.get("/api/desempenho", params={**q, "dimensao": "x"}, headers=H)
     assert bad.status_code == 400
+
+
+def test_sigma_falha_por_classificar_fica_pendente(client: TestClient) -> None:
+    """Sigma: a falha só entra em N com decisão sobre a causa; «Só falhas» não existe na
+    população (o filtro é só de detalhe). Mesma resposta, uma oportunidade."""
+    client.post(
+        "/api/datas-tratamento",
+        json={"scheme_code": "L2", "round_label": "25/1", "treated_on": "2025-05-12"},
+        headers=H,
+    )
+    q = {"desde": "2025-01-01", "ate": "2025-12-31"}
+    s = client.get("/api/sigma", params=q, headers=H).json()
+    r = s["resumo"]
+    assert (r["T"], r["N"], r["F"], r["pendentes"]) == (2, 1, 0, 1)
+    assert r["estado"] == "provisório" and s["reconciliacao"]["identidade_ok"] is True
+    assert s["reconciliacao"]["relatorio_falhas"] == 1  # o indicador vigente não muda
+    assert r["sigma"]["status"] == "zero_failures" and r["sigma"]["ci_p"] is not None
+    assert [m["mes"] for m in s["serie_mensal"]][4] == "2025-05"
+    fail = next(x for x in s["respostas"] if x["classe"] == "pendente")
+    case = client.post(
+        "/api/casos",
+        json={"description": "S001", "result_key_ids": [fail["result_key_id"]]},
+        headers=H,
+    ).json()["id"]
+    client.patch(f"/api/casos/{case}", json={"category": "analítica/metodológica"}, headers=H)
+    s = client.get("/api/sigma", params=q, headers=H).json()
+    r = s["resumo"]
+    assert (r["N"], r["F"], r["pendentes"], r["estado"]) == (2, 1, 0, "final")
+    assert r["sigma"]["status"] == "estimated" and r["sigma"]["sigma"] == 1.5  # p = 0,5
+    assert s["resumo_texto"][0].startswith("Sigma AEQ por falhas do método: 1,50 σ")
+    csv = client.get("/api/sigma.csv", params=q, headers=H)
+    assert csv.status_code == 200 and "Em N, falha do método" in csv.text
+    x = client.get("/api/sigma.xlsx", params=q, headers=H)
+    assert x.status_code == 200 and x.content[:2] == b"PK"
+    assert client.get("/api/sigma", params={**q, "dimensao": "x"}, headers=H).status_code == 400

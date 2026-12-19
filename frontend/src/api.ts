@@ -231,6 +231,36 @@ export const performanceApi = {
   xlsxUrl: (q: PerfQuery) => `/api/desempenho.xlsx?${perfQuery(q)}`,
 }
 
+// ---- Sigma AEQ por falhas do método (especificação de 18/12/2026) -------------------------------
+export interface SigmaValue {
+  failures: number; opportunities: number; shift: number
+  status: 'no_data' | 'zero_failures' | 'all_failures' | 'estimated'
+  p: number | null; percent: number | null; dpmo: number | null; z: number | null; sigma: number | null
+  ci_method: string | null; ci_p: [number, number] | null; ci_sigma: [number | null, number | null] | null; ci_omitted_reason: string | null
+}
+export type SigmaDimension = 'analito' | 'equipamento' | 'analito_equipamento' | 'programa'
+export interface SigmaGroup { chave: string; analito: string | null; equipamento: string | null; codigo_edeia: number; programas: string[]; T: number; N: number; F: number; pendentes: number; excluidas: number; n_analitos: number; sigma: SigmaValue }
+export interface SigmaMonth { mes: string; T: number; N: number; F: number; pendentes: number; sigma: SigmaValue }
+export interface SigmaResponse { result_key_id: number; programa: string; ronda: string; data_tratamento: string; amostra: string; codigo_edeia: number; analito: string; equipamento: string; decisao: string; causa: string | null; classe: 'n_sem_falha' | 'n_falha' | 'pendente' | 'excluida' | 'fora_t'; motivo: string; documento: string }
+export interface SigmaReport {
+  versao: string; escala: string; calculado_em: string; desde: string; ate: string; dimensao: SigmaDimension; programas: string[]; analitos_filtro: string[]
+  resumo: { T: number; N: number; F: number; pendentes: number; excluidas: number; falhas_nao_imputaveis: number; cobertura_pct: number | null; fora_de_n_por_motivo: Record<string, number>; estado: string; n_analitos: number; sigma: SigmaValue }
+  reconciliacao: { relatorio_avaliados: number; relatorio_falhas: number; relatorio_pct: string | null; falhas_por_classificar: number; falhas_indeterminadas: number; identidade_ok: boolean }
+  grupos: SigmaGroup[]; serie_mensal: SigmaMonth[]; respostas: SigmaResponse[]; ensaios_sem_data_tratamento: string[]; resumo_texto: string[]
+}
+export interface SigmaQuery { desde: string; ate: string; dimensao: SigmaDimension; programas: string[]; analitos: number[] }
+function sigmaQuery(q: SigmaQuery): string {
+  const p = new URLSearchParams({ desde: q.desde, ate: q.ate, dimensao: q.dimensao })
+  q.programas.forEach(c => p.append('programa', c))
+  q.analitos.forEach(c => p.append('analito', String(c)))
+  return p.toString()
+}
+export const sigmaApi = {
+  get: (q: SigmaQuery) => call<SigmaReport>('GET', `/api/sigma?${sigmaQuery(q)}`),
+  csvUrl: (q: SigmaQuery) => `/api/sigma.csv?${sigmaQuery(q)}`,
+  xlsxUrl: (q: SigmaQuery) => `/api/sigma.xlsx?${sigmaQuery(q)}`,
+}
+
 export interface TreatmentDate { scheme_code: string; round_label: string; results: number; treated_on: string | null; reference_year: number | null; set_by: string | null; note: string | null; changes: number }
 export const treatments = {
   list: () => call<TreatmentDate[]>('GET', '/api/datas-tratamento'),

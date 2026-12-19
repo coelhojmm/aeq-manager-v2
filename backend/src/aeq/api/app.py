@@ -39,6 +39,7 @@ from aeq.services import (
     instrument_alias,
     records,
     report,
+    sigma_report,
 )
 from aeq.services import performance as perf_service
 from aeq.services import period_report as preport
@@ -1258,6 +1259,80 @@ def performance_xlsx(
     name = f"desempenho_{dimensao}_{desde:%Y%m%d}_{ate:%Y%m%d}.xlsx"
     return RawResponse(
         perf_service.to_xlsx(rep, generated_by=user.username),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+def _sigma(
+    conn: psycopg.Connection[Any],
+    desde: date,
+    ate: date,
+    dimensao: str,
+    programa: list[str] | None,
+    analito: list[int] | None,
+) -> dict[str, Any]:
+    try:
+        return sigma_report.sigma_report(
+            conn,
+            date_from=desde,
+            date_to=ate,
+            dimension=dimensao,
+            scheme_codes=programa,
+            analyte_codes=analito,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/sigma")
+def sigma_json(
+    conn: Conn,
+    _: Reader,
+    desde: date,
+    ate: date,
+    dimensao: str = "analito",
+    programa: Annotated[list[str] | None, Query()] = None,
+    analito: Annotated[list[int] | None, Query()] = None,
+) -> Any:
+    """Sigma AEQ por falhas do método (especificação de 18/12/2026)."""
+    rep = _sigma(conn, desde, ate, dimensao, programa, analito)
+    return _plain({**rep, "resumo_texto": sigma_report.summary_text(rep)})
+
+
+@app.get("/api/sigma.csv")
+def sigma_csv(
+    conn: Conn,
+    _: Reader,
+    desde: date,
+    ate: date,
+    dimensao: str = "analito",
+    programa: Annotated[list[str] | None, Query()] = None,
+    analito: Annotated[list[int] | None, Query()] = None,
+) -> RawResponse:
+    rep = _sigma(conn, desde, ate, dimensao, programa, analito)
+    name = f"sigma_aeq_{desde:%Y%m%d}_{ate:%Y%m%d}.csv"
+    return RawResponse(
+        sigma_report.to_csv(rep),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@app.get("/api/sigma.xlsx")
+def sigma_xlsx(
+    conn: Conn,
+    user: Reader,
+    desde: date,
+    ate: date,
+    dimensao: str = "analito",
+    programa: Annotated[list[str] | None, Query()] = None,
+    analito: Annotated[list[int] | None, Query()] = None,
+) -> RawResponse:
+    rep = _sigma(conn, desde, ate, dimensao, programa, analito)
+    name = f"sigma_aeq_{desde:%Y%m%d}_{ate:%Y%m%d}.xlsx"
+    return RawResponse(
+        sigma_report.to_xlsx(rep, generated_by=user.username),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )

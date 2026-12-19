@@ -10,11 +10,12 @@ import { Monthly } from './views/Monthly'
 import { Overview } from './views/Overview'
 import { PeriodReport } from './views/PeriodReport'
 import { Performance } from './views/Performance'
+import { Sigma } from './views/Sigma'
 import { Programs } from './views/Programs'
 import { Records } from './views/Records'
 import { Results } from './views/Results'
 
-type View = 'overview' | 'results' | 'analyte' | 'records' | 'monthly' | 'reports' | 'performance' | 'equipment' | 'programs'
+type View = 'overview' | 'results' | 'analyte' | 'records' | 'monthly' | 'reports' | 'performance' | 'sigma' | 'equipment' | 'programs'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'results', label: 'Resultados' },
@@ -23,6 +24,7 @@ const VIEWS: { id: View; label: string }[] = [
   { id: 'monthly', label: 'Relatório mensal' },
   { id: 'reports', label: 'Relatórios e comprovativos' },
   { id: 'performance', label: 'Desempenho (Pareto)' },
+  { id: 'sigma', label: 'Sigma AEQ' },
   { id: 'equipment', label: 'Equipamentos' },
   { id: 'programs', label: 'Programas AEQ' },
 ]
@@ -116,6 +118,7 @@ export default function App() {
       {failure === null && view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} onTreat={setFailure} />}
       {failure === null && view === 'monthly' && <Monthly me={me} />}
       {failure === null && view === 'reports' && <PeriodReport />}
+      {failure === null && view === 'sigma' && <Sigma />}
       {failure === null && view === 'performance' && <Performance onAnalyte={c => { setAnalyte(c); setView('analyte') }} />}
       {failure === null && view === 'equipment' && <Equipment me={me} />}
       {failure === null && view === 'programs' && <Programs me={me} />}
