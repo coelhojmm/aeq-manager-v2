@@ -36,6 +36,7 @@ from typing import Any
 
 import psycopg
 
+from aeq.services import instrument_alias
 from aeq.services.catalog import CONFIG_DIR
 from aeq.services.evaluator import decision_target
 
@@ -139,7 +140,7 @@ def period_report(
         SELECT r.result_key_id, s.code, s.name, pv.code, r.round_label, t.treated_on,
                r.sample_label, r.analyte_code, a.name, i.internal_number, i.model,
                r.status, r.operator, r.value_numeric, r.qualitative, r.unit, r.target_numeric,
-               rr.metrics_literal,
+               rr.metrics_literal, rr.provider_analyte,
                d.outcome, d.justification, d.comparison_group, d.bias_pct, d.eta_pct, d.sdi,
                EXISTS (SELECT 1 FROM round_event e
                         WHERE e.scheme_id = r.scheme_id AND e.round_label = r.round_label
@@ -203,6 +204,7 @@ def period_report(
         unit,
         target,
         metrics,
+        provider_analyte,
         outcome,
         justification,
         group,
@@ -252,6 +254,10 @@ def period_report(
                     summary.falhas += 1
                     failed_analytes.add(analyte_code)
         documents.setdefault(doc_sha, {"nome": doc_name, "sha256": doc_sha, "programa": code})
+        reported = (metrics or {}).get("instrument")
+        declared_model, _alias = instrument_alias.declared(
+            provider, code, provider_analyte, reported
+        )
         out_rows.append(
             {
                 "result_key_id": key_id,
@@ -263,8 +269,11 @@ def period_report(
                 "amostra": sample,
                 "codigo_edeia": analyte_code,
                 "analito": analyte_name,
-                "equipamento": instrument,
+                # Equipamento concreto (CRL-…) quando resolvido; senão o modelo declarado no
+                # relatório, já com a correcção registada (ex.: «e602» → e801).
+                "equipamento": instrument or declared_model,
                 "equipamento_modelo": instrument_model,
+                "equipamento_relatorio": reported,
                 "operador": operator,
                 "resultado": value,
                 "qualitativo": qualitative,

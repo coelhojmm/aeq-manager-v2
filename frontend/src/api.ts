@@ -17,6 +17,11 @@ export interface ResultRow {
   analyte_name: string
   instrument?: string | null
   instrument_model?: string | null
+  /** Equipamento declarado no relatório (literal, RAW). */
+  instrument_reported?: string | null
+  /** Modelo a mostrar, já com a correcção registada (ex.: «e602» → e801). */
+  instrument_declared?: string | null
+  instrument_alias_note?: string | null
   status: string
   operator: '=' | '<' | '≤' | '>' | '≥' | null
   value_numeric: Decimal | null

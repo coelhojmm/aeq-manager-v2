@@ -55,6 +55,12 @@ export function ResultPanel({ id, me, onChanged }: { id: number; me: Me; onChang
       <div className="muted">
         Resultado {shownValue(d)} {d.unit} · alvo do grupo usado {dec(decisionTarget(d))} · frente a {d.decision_group ?? 'nenhum grupo válido'} ({d.comparison_reason})
       </div>
+      {d.instrument_reported && (
+        <div className="muted">
+          Equipamento declarado no relatório: {d.instrument_reported}
+          {d.instrument_alias_note && <> → <b>{d.instrument_declared}</b> ({d.instrument_alias_note}). O relatório original não é alterado.</>}
+        </div>
+      )}
       <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Valor-alvo</h3>
       <dl className="muted" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', margin: 0 }}>
         <dt>Atribuição</dt><dd style={{ margin: 0 }}>{ASSIGN[d.alvo.target_assignment ?? ''] ?? d.alvo.target_assignment ?? '—'} · {d.alvo.comparison_group ?? '—'} (n={d.alvo.n_participants ?? '?'})</dd>

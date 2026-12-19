@@ -90,3 +90,19 @@ export function defaultRef(roundLabel: string): number | null {
   const m = /^(\d{2})\//.exec(roundLabel.trim())
   return m ? 2000 + Number(m[1]) : null
 }
+
+/** Equipamento a mostrar: o concreto (CRL-…) quando resolvido; senão o modelo declarado no
+ *  relatório, já corrigido (ex.: «e602» → e801). */
+export function instrumentLabel(r: { instrument?: string | null; instrument_declared?: string | null; instrument_reported?: string | null }): string {
+  if (r.instrument) return r.instrument
+  if (!r.instrument_declared) return '—'
+  return r.instrument_reported && r.instrument_reported !== r.instrument_declared
+    ? `${r.instrument_declared}*` : r.instrument_declared
+}
+
+/** Texto de ajuda: modelo, literal do relatório e correcção aplicada. */
+export function instrumentTitle(r: { instrument_model?: string | null; instrument_reported?: string | null; instrument_declared?: string | null; instrument_alias_note?: string | null }): string | undefined {
+  const parts = [r.instrument_model, r.instrument_reported ? `No relatório: ${r.instrument_reported}` : null,
+    r.instrument_alias_note ? `Corrigido para ${r.instrument_declared}: ${r.instrument_alias_note}` : null].filter(Boolean)
+  return parts.length ? parts.join(' · ') : undefined
+}
