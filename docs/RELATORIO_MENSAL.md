@@ -68,3 +68,16 @@ documentos do organizador. O UK NEQAS publica-a no relatório.
   é semestral ou anual.
 - Fazer o extractor da descrição da amostra para os organizadores que a publicam (UK NEQAS),
   quando houver relatórios desse organizador.
+
+## Correcções de 20/12/2026 (verificação no Mac)
+- **Nome curto do analito.** O relatório (ecrã, PDF e Excel) usa o nome oficial do catálogo CORE
+  (Edeia) quando ele existe e está activo. Se não existir, usa o nome da aplicação sem a nota
+  final entre parênteses e sem o texto depois de «;» (ex.: «RDW-CV (componente do hemograma 503;
+  …)» passa a «RDW-CV»). O Excel mantém o nome da aplicação numa coluna à parte.
+- **Plaquetas L77 S002 sem unidade.** A Labquality escreve «x109E/l» na coluna S002, sem
+  sobrescrito, em todas as rondas de 2025. O extractor 1.2.1 lê-a como `10^9/l`. Os documentos
+  já importados não voltam a ser extraídos, por isso corrigem-se com
+  `aeq.cli normalizar-unidade --programa L77 --analito 4 --amostra S002 --unidade "10^9/l"
+  --motivo … --actor …`. O comando cria uma versão nova do resultado com um evento
+  «normalizacao» (o RAW não muda) e reavalia. Na base de demonstração ficaram 12 resultados
+  corrigidos e nenhuma decisão mudou.

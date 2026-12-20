@@ -87,6 +87,34 @@ def cmd_avaliar(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_normalizar_unidade(args: argparse.Namespace) -> int:
+    """Preenche a unidade em falta (nova versão + evento «normalizacao») e reavalia."""
+    from aeq.services.records import RecordError
+    from aeq.services.unit_fix import normalize_missing_unit
+
+    criteria = _latest("criterios_desempenho_*.csv", CONFIG)
+    eta = _latest("eta_limites_*.csv", CONFIG / "eta")
+    with psycopg.connect(_db_url(), autocommit=True) as conn:
+        conn.execute("SET search_path TO aeq")
+        try:
+            fixed = normalize_missing_unit(
+                conn,
+                scheme_code=args.programa,
+                analyte_code=args.analito,
+                unit=args.unidade,
+                reason=args.motivo,
+                actor=args.actor,
+                sample_label=args.amostra,
+            )
+        except RecordError as exc:
+            print(f"Recusado: {exc}")
+            return 1
+        out = evaluate_current(conn, criteria_path=criteria, eta_path=eta, actor=args.actor)
+    print(f"{len(fixed)} resultado(s) com a unidade {args.unidade}: {fixed}")
+    print(f"Reavaliação ({criteria.name} · {eta.name}): {out.evaluated} avaliados")
+    return 0
+
+
 def cmd_pendentes(args: argparse.Namespace) -> int:
     """Lista resultados em falha / avaliação técnica ainda sem caso aberto."""
     with psycopg.connect(_db_url(), autocommit=True) as conn:
@@ -434,6 +462,15 @@ def main(argv: list[str] | None = None) -> int:
     ava.add_argument("--actor", required=True)
     ava.add_argument("--criterios", help="Tabela de critérios (por omissão: a mais recente)")
     ava.add_argument("--eta", help="Tabela de ETa (por omissão: a mais recente em config/eta)")
+    nu = sub.add_parser(
+        "normalizar-unidade", help="Preencher a unidade em falta (auditado) e reavaliar"
+    )
+    nu.add_argument("--programa", required=True)
+    nu.add_argument("--analito", required=True, type=int, help="Código Edeia")
+    nu.add_argument("--unidade", required=True, help="ex.: 10^9/l")
+    nu.add_argument("--amostra", help="ex.: S002 (omissão: todas sem unidade)")
+    nu.add_argument("--motivo", required=True)
+    nu.add_argument("--actor", required=True)
     sub.add_parser("pendentes", help="Resultados em falha/avaliação técnica sem caso aberto")
     cu = sub.add_parser("criar-utilizador", help="Criar conta local (ex.: 1.º administrador)")
     cu.add_argument("--utilizador", required=True)
@@ -510,6 +547,7 @@ def main(argv: list[str] | None = None) -> int:
         "importar": cmd_importar,
         "avaliar": cmd_avaliar,
         "pendentes": cmd_pendentes,
+        "normalizar-unidade": cmd_normalizar_unidade,
         "criar-utilizador": cmd_criar_utilizador,
     }
     return commands[args.cmd](args)

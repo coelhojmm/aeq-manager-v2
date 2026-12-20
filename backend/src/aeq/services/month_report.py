@@ -24,6 +24,7 @@ Regras:
 from __future__ import annotations
 
 import calendar
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
@@ -68,6 +69,30 @@ ACTION_KIND = {
 }
 NON_IMPUTABLE = ("administrativa/processual", "externa ao laboratório")
 EPOCH = date(2000, 1, 1)
+
+
+_PAREN_NOTE = re.compile(r"\s*\([^()]*\)\s*$")
+
+
+def short_names(conn: psycopg.Connection[Any]) -> dict[int, str]:
+    """Nome curto para impressão, por código Edeia (correcção de 20/12/2026).
+
+    O nome do analito na aplicação traz por vezes notas internas (ex.: «RDW-CV (componente do
+    hemograma 503; confirmado pela tabela de ETa)», «Proteína C Reactiva; no L13 …»). Para o
+    relatório usa-se o nome oficial do catálogo CORE (Edeia) quando existe e está activo; senão
+    o nome da aplicação sem a nota final entre parênteses nem o texto depois de «;».
+    """
+    out: dict[int, str] = {}
+    for code, name, edeia in conn.execute(
+        "SELECT a.code, a.name, c.name FROM analyte a "
+        "LEFT JOIN core_analysis c ON c.edeia_code = a.code::text AND c.active"
+    ).fetchall():
+        if edeia and str(edeia).strip():
+            out[int(code)] = str(edeia).strip()
+            continue
+        short = _PAREN_NOTE.sub("", str(name)).split(";")[0].strip() or str(name)
+        out[int(code)] = short
+    return out
 
 
 def month_bounds(year: int, month: int) -> tuple[date, date]:
@@ -378,8 +403,11 @@ def month_report(
     events = _round_events(conn)
     samples = sample_info.current_map(conn)
     by_analyte, by_scheme = subarea_map(conn)
+    names = short_names(conn)
 
     for r in rows:
+        r["analito_completo"] = r["analito"]
+        r["analito"] = names.get(r["codigo_edeia"], r["analito"])
         r["subarea"] = by_analyte.get(
             (r["programa"], r["codigo_edeia"]), by_scheme.get(r["programa"], NO_AREA)
         )
@@ -524,6 +552,7 @@ def _previous_pending(
     ids = [r["result_key_id"] for r in prev]
     cases = _cases(conn, ids)
     by_analyte, by_scheme = subarea_map(conn)
+    names = short_names(conn)
 
     def brief(r: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -534,7 +563,7 @@ def _previous_pending(
             "programa": r["programa"],
             "ronda": r["ronda"],
             "data_tratamento": r["data_tratamento"],
-            "analito": r["analito"],
+            "analito": names.get(r["codigo_edeia"], r["analito"]),
             "amostra": r["amostra"],
             "equipamento": r["equipamento"],
             "decisao": r["decisao"],
@@ -571,7 +600,7 @@ def _previous_pending(
             },
         )
         entry["programas"].add(f"{r['programa']} {r['ronda']}")
-        entry["analitos"].add(r["analito"])
+        entry["analitos"].add(names.get(r["codigo_edeia"], r["analito"]))
         entry["resultados"] += 1
     out["casos_abertos"] = [
         {**e, "programas": sorted(e["programas"]), "analitos": sorted(e["analitos"])}

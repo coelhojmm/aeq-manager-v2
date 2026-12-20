@@ -30,7 +30,7 @@ import pdfplumber
 from pydantic import BaseModel, Field
 
 PARSER_ID = "labquality.lab_report"
-PARSER_VERSION = "1.2.0"
+PARSER_VERSION = "1.2.1"
 CONTRACT_VERSION = "1"
 
 _TITLE_RE = re.compile(
@@ -216,8 +216,17 @@ def _col_of(word: _Word, cols: dict[str, float]) -> str | None:
     return None
 
 
+# Grafia do organizador num só bloco de texto, sem expoente sobrescrito: «x109E/l». Aparece na
+# coluna S002 das plaquetas do L77 em todas as rondas de 2025 (a S001 do mesmo quadro traz
+# «x10⁹/l», e média/SD/valores são coerentes com 10⁹/l). Normalizada para «10^9/l».
+_FLAT_POWER_RE = re.compile(r"^x10(?P<exp>\d{1,2})E?(?P<per>/[lL])$")
+
+
 def _power_unit(extra: list[_Word], region: list[_Word]) -> str | None:
     """Unidade «x10⁹/l»: o expoente vem como palavra própria, ligeiramente acima da linha."""
+    for w in extra:
+        if m := _FLAT_POWER_RE.match(w.text):
+            return f"10^{m['exp']}{m['per'].lower()}"
     base = next((w for w in extra if w.text == "x10"), None)
     slash = next((w for w in extra if w.text.startswith("/")), None)
     if base is None or slash is None:

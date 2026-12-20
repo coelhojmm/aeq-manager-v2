@@ -840,6 +840,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
                     r["ronda"],
                     r["data_tratamento"],
                     r["analito"],
+                    r.get("analito_completo"),
                     r["codigo_edeia"],
                     r["amostra"],
                     r["caracteristicas"],
@@ -879,6 +880,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
             "Ronda",
             "Data tratamento",
             "Analito",
+            "Analito (nome na aplicação)",
             "Código Edeia",
             "Amostra",
             "Características da amostra",
@@ -910,7 +912,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
             "Documento",
         ],
         rows_out,
-        {5: 28, 8: 40, 20: 26, 29: 22, 31: 50, 32: 50, 34: 40},
+        {5: 28, 6: 40, 9: 40, 21: 26, 30: 22, 32: 50, 33: 50, 35: 40},
     )
     sheet(
         "Falhas",
@@ -1060,7 +1062,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
         {2: 60, 3: 70},
     )
     for wsx in wb.worksheets[1:]:
-        for col in ("Q", "AE", "AF"):
+        for col in ("P", "AF", "AG"):
             for cell in wsx[col][1:]:
                 cell.alignment = wrap
     out = BytesIO()
