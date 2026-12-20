@@ -1,7 +1,7 @@
 // Gráfico de tendência do SDI (faixas ±2 e ±3) e do BIAS% (faixa ±ETa).
 //
 // Eixo x = ronda (pedido de José Coelho, 20/12/2026): os níveis/amostras da mesma ronda ficam
-// alinhados na vertical, com um pequeno desvio horizontal para não se sobreporem. Cada nível
+// alinhados na vertical, na mesma posição x (sem desvio lateral, a pedido). Cada nível
 // tem forma própria (e cor própria quando há um só equipamento); com vários equipamentos a cor
 // identifica o equipamento e a forma o nível. A linha une o mesmo nível (e equipamento) de ronda
 // para ronda — atenção: «S001» de rondas diferentes é o rótulo, não necessariamente o mesmo
@@ -62,15 +62,12 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
   if (grouped) {
     const groups = [...new Set(points.map(p => p.group as string))]
     const gw = (R - L) / Math.max(1, groups.length)
-    // Slots dentro da ronda: nível × série (equipamento), por ordem estável.
-    const slotKey = (p: TrendPoint) => `${String(levelIdx(p)).padStart(3, '0')}|${p.series ?? ''}`
     groups.forEach((g, gi) => {
       const cx = L + gw * (gi + 0.5)
       groupCenters.push({ label: g, x: cx })
-      const inGroup = points.filter(p => p.group === g)
-      const slots = [...new Set(inGroup.map(slotKey))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }))
-      const dx = Math.min(9, (gw * 0.7) / Math.max(1, slots.length))
-      inGroup.forEach(p => xs.set(p.key, cx + (slots.indexOf(slotKey(p)) - (slots.length - 1) / 2) * dx))
+      // Todos os níveis da ronda na MESMA posição x (José Coelho, 20/12/2026: sem desvio lateral);
+      // distinguem-se pela forma e pela cor.
+      points.filter(p => p.group === g).forEach(p => xs.set(p.key, cx))
     })
   } else {
     const step = points.length > 1 ? (R - L) / (points.length - 1) : 0

@@ -10,11 +10,11 @@ function xOf(container: HTMLElement, idx: number): number {
   return Number(hits[idx].getAttribute('cx'))
 }
 
-test('níveis da mesma ronda ficam alinhados (desvio pequeno) e a legenda mostra os níveis', () => {
+test('níveis da mesma ronda ficam na mesma posição x e a legenda mostra os níveis', () => {
   const pts = [p('a', '25/1', 'S001', 1), p('b', '25/1', 'S002', -1), p('c', '25/2', 'S001', 0.5), p('d', '25/2', 'S002', 2)]
   const { container } = render(<Trend points={pts} bands={[]} yLabel="SDI" ariaLabel="SDI" minAbs={3} />)
   const [a, b, c] = [0, 1, 2].map(i => xOf(container, i))
-  expect(Math.abs(a - b)).toBeLessThan(20) // mesma ronda: lado a lado
+  expect(a).toBe(b) // mesma ronda: mesma posição x
   expect(c - a).toBeGreaterThan(100) // ronda seguinte: outra posição
   expect(screen.getByLabelText('Legenda dos níveis')).toHaveTextContent('S001S002')
   // Uma linha por nível (2 níveis → 2 polylines).
@@ -26,6 +26,6 @@ test('níveis da mesma ronda ficam alinhados (desvio pequeno) e a legenda mostra
 test('com vários equipamentos a legenda explica forma = nível e cor = equipamento', () => {
   const pts = [p('a', '25/1', 'S001', 1, 'CRL-511'), p('b', '25/1', 'S001', 2, 'CRL-512')]
   const { container } = render(<Trend points={pts} bands={[]} yLabel="BIAS" ariaLabel="BIAS" minAbs={3} />)
-  expect(xOf(container, 0)).not.toBe(xOf(container, 1)) // não se sobrepõem
+  expect(xOf(container, 0)).toBe(xOf(container, 1)) // mesma ronda, mesma posição
   expect(screen.getByText(/forma = nível · cor = equipamento/)).toBeInTheDocument()
 })
