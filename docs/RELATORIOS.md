@@ -1,6 +1,6 @@
 # Relatórios por período e comprovativos por analito
 
-Pedido de José Coelho (18/12/2026). Ecrã «Relatórios e comprovativos»; API
+Pedido de José Coelho (18/12/2026). Menu «Relatórios → Período e comprovativo por analito» (desde 20/12/2026; o relatório mensal está em `docs/RELATORIO_MENSAL.md`); API
 `/api/relatorio-periodo` (JSON), `.pdf` e `.xlsx` — os três usam o mesmo cálculo
 (`services/period_report.py`), por isso mostram os mesmos números.
 

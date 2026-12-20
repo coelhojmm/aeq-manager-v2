@@ -205,6 +205,78 @@ export const periodReports = {
   analytes: () => call<AnalyteOption[]>('GET', '/api/analitos-com-resultados'),
 }
 
+// ---- Relatório mensal (desenho aprovado a 20/12/2026) -----------------------------------------
+export interface MonthOption { ano: number; mes: number; ensaios: number; nome: string }
+export interface GroupStats {
+  grupo: string | null; n: string | null; media: string | null; sd: string | null; sd_literal: string | null
+  cv_pct: string | null; bias_pct: string | null; sdi: string | null
+}
+export interface MonthCase {
+  id: number; estado: string; estado_codigo: string; causa: string | null; subcategoria: string | null
+  causa_raiz: string | null; impacto_doentes: string | null
+}
+export interface MonthRow {
+  result_key_id: number; subarea: string; programa: string; ronda: string; amostra: string
+  codigo_edeia: number; analito: string; equipamento: string | null; operador: string | null
+  resultado: string | null; qualitativo: string | null; unidade: string | null
+  alvo_organizador: string | null; bias_pct: string | null; eta_pct: string | null; sdi: string | null
+  frente_a: string | null; decisao: string; contagem: string; justificacao: string | null
+  falha_criterio: boolean; falha_metodo: boolean; no_denominador: boolean
+  peer?: GroupStats; todos?: GroupStats; caracteristicas: string | null
+  comentarios: { texto: string; autor: string; em: string }[]; caso: MonthCase | null
+  decisao_final?: { justificacao: string; por: string; em: string } | null
+}
+export interface MonthFailure {
+  result_key_id: number; subarea: string; programa: string; ronda: string; data_tratamento: string
+  analito: string; codigo_edeia: number; amostra: string; equipamento: string | null
+  resultado: string | null; operador: string | null; qualitativo: string | null; unidade: string | null
+  bias_pct: string | null; eta_pct: string | null; sdi: string | null; frente_a: string | null
+  imputavel_metodo: boolean; causa: string; subcategoria: string | null; justificacao_accao: string
+  comentarios: string[]; caso_id: number | null; estado_caso: string
+}
+export interface InterInstrument {
+  analito: string; codigo_edeia: number; amostra: string; unidade: string | null
+  valores: Record<string, string>; media: string; amplitude_pct: string
+  eta_pct: string | null; limite_pct: string | null; cumpre: boolean | null
+}
+export interface MonthEnsaio {
+  subarea: string; organizador: string; programa: string; programa_nome: string; ronda: string
+  data_tratamento: string; resultados_total: number; avaliados: number; analitos: number
+  falhas: number; pct_falhas: string | null; falhas_nao_imputaveis: number; pendentes: number
+  nao_avaliaveis: number; fora_outros: number; criterios: string[]; tabelas_eta: string[]
+  tabelas_criterios: string[]; documentos: [string, string][]
+  ocorrencias: { tipo: string; efeito: string; texto: string; autor: string; em: string }[]
+  amostras: { amostra: string; caracteristicas: string | null }[]
+  resultados: MonthRow[]; comparacao_equipamentos: InterInstrument[]; falhas_lista: MonthFailure[]
+}
+export interface PendingBrief {
+  result_key_id: number; subarea: string; programa: string; ronda: string; data_tratamento: string
+  analito: string; amostra: string; equipamento: string | null; decisao: string
+}
+export interface MonthReport {
+  versao: string; titulo: string; ano: number; mes: number; mes_nome: string; desde: string; ate: string
+  area: string; validado_por: string; elaborado_em: string
+  resumo: PeriodSummary & { ensaios_tratados: number }
+  indicadores: [string, string][]; nota: string
+  ensaios: MonthEnsaio[]; falhas: MonthFailure[]; falhas_sem_caso: number
+  pendentes_anteriores: {
+    avaliacao_tecnica: PendingBrief[]; falhas_sem_caso: PendingBrief[]
+    casos_abertos: { caso_id: number; estado: string; causa: string; aberto_em: string; responsavel: string | null; programas: string[]; analitos: string[]; resultados: number }[]
+  }
+  amostras_sem_caracteristicas: string[]; avisos: string[]
+}
+export interface SampleInfo { amostra: string; caracteristicas: string; origem: string; origem_ref: string | null; autor: string; registado_em: string }
+
+const monthQ = (ano: number, mes: number) => `ano=${ano}&mes=${mes}`
+export const monthReports = {
+  months: () => call<MonthOption[]>('GET', '/api/relatorio-mensal/meses'),
+  get: (ano: number, mes: number) => call<MonthReport>('GET', `/api/relatorio-mensal?${monthQ(ano, mes)}`),
+  pdfUrl: (ano: number, mes: number) => `/api/relatorio-mensal.pdf?${monthQ(ano, mes)}`,
+  xlsxUrl: (ano: number, mes: number) => `/api/relatorio-mensal.xlsx?${monthQ(ano, mes)}`,
+  setSample: (programa: string, ronda: string, amostra: string, caracteristicas: string) =>
+    call<{ id: number | null; alterado: boolean }>('POST', '/api/amostras/caracteristicas', { programa, ronda, amostra, caracteristicas }),
+}
+
 // ---- Desempenho / Pareto (ponto 4, 19/12/2026) ------------------------------------------------
 export type PerfDimension = 'analito' | 'equipamento' | 'analito_equipamento'
 export interface PerfYear { ano: number; n: number; falhas: number; taxa_pct: string | null }

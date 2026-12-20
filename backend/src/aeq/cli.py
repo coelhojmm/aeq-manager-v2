@@ -190,6 +190,31 @@ def cmd_datas_tratamento_csv(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_caracteristicas_amostra(args: argparse.Namespace) -> int:
+    """Carrega características das amostras (programa;ronda;amostra;caracteristicas).
+
+    Sem --aplicar só simula. Uma linha com erro impede a gravação de todo o ficheiro.
+    """
+    from pathlib import Path
+
+    from aeq.services.sample_info import load_csv
+
+    with psycopg.connect(_db_url()) as conn:
+        conn.execute("SET search_path TO aeq")
+        plan = load_csv(conn, Path(args.csv), author=args.actor, apply=args.aplicar)
+    print(f"{plan.ficheiro} (SHA-256 {plan.sha256[:12]})")
+    print(f"  novas: {len(plan.novas)}; alteradas: {len(plan.alteradas)}; iguais: {plan.iguais}")
+    for code, rl, sl in plan.sem_resultados:
+        print(f"  aviso: {code} {rl} {sl} ainda sem resultados importados")
+    for e in plan.erros:
+        print(f"  ERRO: {e}")
+    if plan.erros:
+        print("Nada gravado.")
+        return 1
+    print("Gravado." if plan.aplicado else "Simulação (use --aplicar para gravar).")
+    return 0
+
+
 def cmd_catalogo_core(args: argparse.Namespace) -> int:
     """Carrega a listagem de análises do CORE exportada do Edeia (Excel).
 
@@ -429,6 +454,13 @@ def main(argv: list[str] | None = None) -> int:
     dc = sub.add_parser("datas-tratamento", help="Carregar datas de tratamento de um CSV")
     dc.add_argument("csv")
     dc.add_argument("--actor", required=True)
+    cs = sub.add_parser(
+        "caracteristicas-amostra",
+        help="Carregar características das amostras (programa;ronda;amostra;caracteristicas)",
+    )
+    cs.add_argument("csv")
+    cs.add_argument("--aplicar", action="store_true", help="Gravar (sem isto: só simula)")
+    cs.add_argument("--actor", required=True)
     cc = sub.add_parser("catalogo-core", help="Carregar a listagem de análises do CORE (Edeia)")
     cc.add_argument("ficheiro", help="Excel exportado do Edeia (1.ª folha)")
     cc.add_argument("--aplicar", action="store_true", help="Gravar (sem isto: só simula)")
@@ -469,6 +501,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = {
         "analitos-programa": cmd_analitos_programa,
         "catalogo-aeq": cmd_catalogo_aeq,
+        "caracteristicas-amostra": cmd_caracteristicas_amostra,
         "datas-tratamento": cmd_datas_tratamento_csv,
         "catalogo-core": cmd_catalogo_core,
         "equipamentos": cmd_equipamentos,

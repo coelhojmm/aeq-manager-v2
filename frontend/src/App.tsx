@@ -6,23 +6,21 @@ import { Login } from './views/Login'
 import { Analyte } from './views/Analyte'
 import { Equipment } from './views/Equipment'
 import { FailureWorkspace } from './views/FailureWorkspace'
-import { Monthly } from './views/Monthly'
 import { Overview } from './views/Overview'
-import { PeriodReport } from './views/PeriodReport'
+import { Reports } from './views/Reports'
 import { Performance } from './views/Performance'
 import { Sigma } from './views/Sigma'
 import { Programs } from './views/Programs'
 import { Records } from './views/Records'
 import { Results } from './views/Results'
 
-type View = 'overview' | 'results' | 'analyte' | 'records' | 'monthly' | 'reports' | 'performance' | 'sigma' | 'equipment' | 'programs'
+type View = 'overview' | 'results' | 'analyte' | 'records' | 'reports' | 'performance' | 'sigma' | 'equipment' | 'programs'
 const VIEWS: { id: View; label: string }[] = [
   { id: 'overview', label: 'Visão geral' },
   { id: 'results', label: 'Resultados' },
   { id: 'analyte', label: 'Analito' },
   { id: 'records', label: 'Registos e acções' },
-  { id: 'monthly', label: 'Relatório mensal' },
-  { id: 'reports', label: 'Relatórios e comprovativos' },
+  { id: 'reports', label: 'Relatórios' },
   { id: 'performance', label: 'Desempenho (Pareto)' },
   { id: 'sigma', label: 'Sigma AEQ' },
   { id: 'equipment', label: 'Equipamentos' },
@@ -116,8 +114,7 @@ export default function App() {
       )}
       {failure === null && view === 'results' && <Results rows={visible} onTreat={setFailure} />}
       {failure === null && view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} onTreat={setFailure} />}
-      {failure === null && view === 'monthly' && <Monthly me={me} />}
-      {failure === null && view === 'reports' && <PeriodReport />}
+      {failure === null && view === 'reports' && <Reports me={me} onTreat={setFailure} />}
       {failure === null && view === 'sigma' && <Sigma />}
       {failure === null && view === 'performance' && <Performance onAnalyte={c => { setAnalyte(c); setView('analyte') }} />}
       {failure === null && view === 'equipment' && <Equipment me={me} />}
