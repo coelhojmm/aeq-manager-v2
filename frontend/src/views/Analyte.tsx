@@ -41,6 +41,7 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Pr
   const instColor = (i: string | null | undefined) => (i ? INSTRUMENT_COLORS[instruments.indexOf(i) % INSTRUMENT_COLORS.length] : undefined)
   const pt = (r: ResultRow, v: string | null, origin: string | null, places: number): TrendPoint => ({
     key: String(r.result_key_id), label: `${r.round_label} ${r.sample_label}`,
+    group: r.round_label, level: r.sample_label,
     value: v === null ? null : Number(origin === 'calculado' ? roundDec(v, places) : v), cls: cls(r),
     ...(multi ? { series: r.instrument ?? '', color: instColor(r.instrument) } : {}),
     tip: `${r.round_label} ${r.sample_label}${r.instrument ? ` · ${r.instrument}` : ''}: BIAS ${dec(r.bias_origin === 'calculado' ? roundDec(r.bias_pct, 1) : r.bias_pct, '%')} · SDI ${dec(r.sdi_origin === 'calculado' ? roundDec(r.sdi, 2) : r.sdi)} · frente a ${r.decision_group ?? '—'}`,
@@ -67,7 +68,7 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Pr
               </button>
             ))}
           </div>
-          <span className="muted">Nos gráficos, cada cor é um equipamento; a linha só une resultados do mesmo equipamento.</span>
+          <span className="muted">Nos gráficos de SDI e BIAS, cada cor é um equipamento e cada forma um nível; a linha une o mesmo nível do mesmo equipamento.</span>
         </div>
       )}
       <div className="row">
