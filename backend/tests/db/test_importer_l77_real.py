@@ -50,6 +50,10 @@ def test_l77_um_resultado_por_analisador(conn: psycopg.Connection[Any], tmp_path
         for r in conn.execute("SELECT DISTINCT unit FROM v_result_current WHERE unit IS NOT NULL")
     }
     assert {"10^9/l", "10^12/l", "fl", "pg", "g/l", "%"} <= units
+    # Plaquetas S002: o organizador escreve «x109E/l» (sem sobrescrito) → 10^9/l (parser 1.2.1).
+    assert conn.execute(
+        "SELECT count(*) FROM v_result_current WHERE value_kind = 'quantitativo' AND unit IS NULL"
+    ).fetchone() == (0,)
 
 
 def test_rdw_so_frente_ao_peer(conn: psycopg.Connection[Any], tmp_path: Path) -> None:

@@ -199,3 +199,65 @@ def test_comparacao_entre_equipamentos_dois_tercos_do_eta() -> None:
     [c] = _inter_instrument([_row("A", "1", None), _row("B", "2", None)])
     assert c["cumpre"] is None
     assert _inter_instrument([_row("A", "1")]) == []
+
+
+def test_nome_curto_para_impressao(conn: psycopg.Connection[Any]) -> None:
+    from aeq.services.month_report import short_names
+
+    conn.execute(
+        "INSERT INTO analyte (code, name) VALUES "
+        "(102503, 'RDW-CV (componente do hemograma 503; confirmado pela tabela de ETa)'), "
+        "(20, 'Proteína C Reactiva; no L13 o reagente é hs (CRPHS)') ON CONFLICT DO NOTHING"
+    )
+    names = short_names(conn)
+    assert names[102503] == "RDW-CV"
+    assert names[20] == "Proteína C Reactiva"
+
+
+def test_normalizar_unidade_em_falta(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    from aeq.services.unit_fix import normalize_missing_unit
+
+    keys = _setup(conn, tmp_path)
+    code_row = conn.execute("SELECT DISTINCT analyte_code FROM result_key").fetchone()
+    assert code_row is not None
+    code = int(code_row[0])
+    # Simula a importação antiga sem unidade na S002 (nova versão sem unidade).
+    conn.execute(
+        "UPDATE result_version SET is_current = false WHERE result_key_id = %s AND is_current",
+        (keys["S002"],),
+    )
+    conn.execute(
+        "INSERT INTO result_version (result_key_id, version_no, raw_result_id, status, "
+        "value_kind, operator, value_numeric, value_decimals, created_by) "
+        "SELECT result_key_id, version_no + 1, raw_result_id, status, value_kind, operator, "
+        "value_numeric, value_decimals, 't' FROM result_version WHERE result_key_id = %s "
+        "ORDER BY version_no DESC LIMIT 1",
+        (keys["S002"],),
+    )
+    fixed = normalize_missing_unit(
+        conn,
+        scheme_code="L2",
+        analyte_code=code,
+        unit="mmol/l",
+        reason="Unidade «x109E/l» não lida",
+        actor="JC",
+    )
+    assert fixed == [keys["S002"]]
+    unit, kind = conn.execute(
+        "SELECT r.unit, ce.kind FROM v_result_current r "
+        "JOIN correction_event ce ON ce.to_version_id = r.result_version_id "
+        "WHERE r.result_key_id = %s",
+        (keys["S002"],),
+    ).fetchone() or (None, None)
+    assert unit == "mmol/l" and kind == "normalizacao"
+    # Segunda vez: nada a corrigir.
+    assert (
+        normalize_missing_unit(
+            conn, scheme_code="L2", analyte_code=code, unit="mmol/l", reason="repetição", actor="JC"
+        )
+        == []
+    )
+    with pytest.raises(records.RecordError):
+        normalize_missing_unit(
+            conn, scheme_code="L2", analyte_code=code, unit="", reason="motivo", actor="JC"
+        )
