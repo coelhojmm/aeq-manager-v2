@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from itertools import pairwise
 from math import erfc, sqrt
+from pathlib import Path
 
 import pytest
 
@@ -93,3 +94,21 @@ def test_agregacao_soma_e_nao_media() -> None:
     assert r2(m1.sigma) == 3.14 and r2(m2.sigma) == 3.74 and r2(both.sigma) == 3.55
     assert m1.sigma is not None and m2.sigma is not None
     assert r2((m1.sigma + m2.sigma) / 2) == 3.44  # a média engana
+
+
+def test_limite_do_plano_configuravel(tmp_path: Path) -> None:
+    """Pedido de 20/12/2026: 4 % de falhas no Plano de AEQ → 3,25 σ; valor lido do ficheiro."""
+    from aeq.services.sigma_report import LIMIT_FILE, load_plan_limit
+
+    lim = load_plan_limit(LIMIT_FILE)
+    assert lim is not None
+    assert lim["pct_falhas_max"] == 4.0
+    assert round(lim["sigma_min"], 2) == 3.25
+    f = tmp_path / "limite.json"
+    f.write_text('{"pct_falhas_max": 1, "rotulo": "X"}', encoding="utf-8")
+    other = load_plan_limit(f)
+    assert other is not None and round(other["sigma_min"], 2) == 3.83 and other["rotulo"] == "X"
+    assert load_plan_limit(tmp_path / "nao_existe.json") is None
+    f.write_text('{"pct_falhas_max": 0}', encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_plan_limit(f)

@@ -38,13 +38,16 @@ anterior); na falta, a área do programa (``scheme.area``), com «Química Clín
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from datetime import UTC, date, datetime
+from pathlib import Path
 from typing import Any
 
 import psycopg
 
-from aeq.domain.sigma import SHIFT, VERSION, sigma_aeq
+from aeq.domain.sigma import SHIFT, VERSION, sigma_aeq, sigma_from_p
+from aeq.services.catalog import CONFIG_DIR
 from aeq.services.performance import instrument_label
 from aeq.services.period_report import period_report
 
@@ -56,6 +59,31 @@ ASSUMPTIONS = (
     "analitos têm critérios diferentes; o IC é aproximado e não serve para afirmar "
     "diferenças significativas entre subáreas ou períodos."
 )
+
+LIMIT_FILE = CONFIG_DIR / "sigma" / "limite_plano.json"
+
+
+def load_plan_limit(path: Path = LIMIT_FILE) -> dict[str, Any] | None:
+    """Limite máximo de falhas do Plano de AEQ (pedido de José Coelho, 20/12/2026).
+
+    O ficheiro guarda só a percentagem máxima (configurável); o Sigma mínimo equivalente
+    calcula-se aqui com a mesma conversão do indicador (4 % → 3,25 σ). Sem ficheiro, não há
+    linha de limite. É uma linha de referência nos gráficos: a comparação de um mês ou subárea
+    com N baixo deve olhar para o IC, não só para o valor pontual.
+    """
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    pct_max = float(data["pct_falhas_max"])
+    if not 0 < pct_max < 100:
+        raise ValueError(f"pct_falhas_max fora de ]0, 100[: {pct_max!r} em {path}")
+    return {
+        "pct_falhas_max": pct_max,
+        "sigma_min": sigma_from_p(pct_max / 100),
+        "rotulo": str(data.get("rotulo") or "Limite do Plano AEQ"),
+        "fonte": str(data.get("fonte") or ""),
+    }
+
 
 # Classes por resposta.
 OK, FAIL, PENDING, EXCLUDED, OUTSIDE = "n_sem_falha", "n_falha", "pendente", "excluida", "fora_t"
@@ -218,6 +246,7 @@ def sigma_report(
         "ambito": "global e por subárea (nunca por analito ou equipamento)",
         "pressupostos": ASSUMPTIONS,
         "programas": scheme_codes or [],
+        "limite_plano": load_plan_limit(),
         "resumo": {
             "T": t_total,
             "N": total["N"],
@@ -285,6 +314,12 @@ def summary_text(rep: dict[str, Any]) -> list[str]:
         lo, hi = sg["ci_sigma"]
         lines.append(
             f"IC 95 % de Sigma: {_fmt(lo) or '—'} a {_fmt(hi) or '+∞'} · Wilson · escala +1,5"
+        )
+    lim = rep.get("limite_plano")
+    if lim:
+        lines.append(
+            f"{lim['rotulo']}: até {_fmt(lim['pct_falhas_max'], 1)} % de falhas "
+            f"(≥ {_fmt(lim['sigma_min'])} σ)"
         )
     if s["N"]:
         lines.append(ASSUMPTIONS)

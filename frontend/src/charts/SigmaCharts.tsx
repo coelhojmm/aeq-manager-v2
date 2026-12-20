@@ -6,6 +6,12 @@ import type { SigmaGroup, SigmaMonth } from '../api'
 import { ciSigmaText, fmt, sigmaOf, sigmaText } from './sigmaMath'
 
 const INK = '#191919', MUTED = '#5b616b', GRID = '#eceef1', MARK = '#3a6fb0'
+// Linha de referência do Plano de AEQ (pedido de 20/12/2026): tracejada, com rótulo escrito.
+// Não colore os pontos: o leitor compara o ponto (e o IC) com a linha.
+const LIMIT = '#a23b3b'
+
+/** Limite do Plano de AEQ já convertido para o eixo do gráfico (% de falhas ou σ). */
+export interface ChartLimit { value: number; label: string }
 
 const monthLabel = (m: string) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(m.slice(5)) - 1]
 
@@ -14,9 +20,10 @@ const monthLabel = (m: string) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'ju
  * ● = taxa (zero falhas fica em 0 %); «sem dados» = mês sem respostas avaliáveis (nada desenhado);
  * traço vertical = IC de Wilson 95 % (só quando o conjunto o permite). A linha não atravessa meses sem dados.
  */
-export function MonthlyRateChart({ months }: { months: SigmaMonth[] }) {
+export function MonthlyRateChart({ months, limit }: { months: SigmaMonth[]; limit?: ChartLimit | null }) {
   const W = 1100, L = 52, R = 1084, T = 12, B = 190, H = 262
   const vals = months.flatMap(m => [m.sigma.percent ?? 0, m.sigma.ci_p ? m.sigma.ci_p[1] * 100 : 0])
+  if (limit) vals.push(limit.value * 1.25) // a linha do limite fica sempre visível, com folga para o rótulo
   const vmax = Math.max(5, ...vals)
   const tstep = [1, 2, 5, 10, 20, 25].find(st => vmax / st <= 5) ?? 25
   const top = Math.ceil(vmax / tstep) * tstep
@@ -34,13 +41,20 @@ export function MonthlyRateChart({ months }: { months: SigmaMonth[] }) {
   const multiYear = new Set(months.map(m => m.mes.slice(0, 4))).size > 1
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img"
-      aria-label={`Taxa de falhas do método por mês: ${months.map(m => `${m.mes} ${m.N ? `${m.F}/${m.N}` : 'sem dados'}`).join('; ')}`}>
+      aria-label={`Taxa de falhas do método por mês: ${months.map(m => `${m.mes} ${m.N ? `${m.F}/${m.N}` : 'sem dados'}`).join('; ')}${limit ? `; ${limit.label} ${fmt(limit.value, 1)} %` : ''}`}>
       {ticks.map(v => (
         <g key={v}>
           <line x1={L} x2={R} y1={sy(v)} y2={sy(v)} stroke={v === 0 ? '#9a9fa7' : GRID} />
           <text x={L - 8} y={sy(v) + 4} textAnchor="end" fontSize="11" fill="#666">{fmt(v, v % 1 ? 1 : 0)} %</text>
         </g>
       ))}
+      {limit && (
+        <g>
+          <title>{`${limit.label}: taxa máxima de falhas do método ${fmt(limit.value, 1)} %`}</title>
+          <line x1={L} x2={R} y1={sy(limit.value)} y2={sy(limit.value)} stroke={LIMIT} strokeWidth={1.5} strokeDasharray="6 4" />
+          <text x={R} y={sy(limit.value) - 5} textAnchor="end" fontSize="11" fill={LIMIT}>{limit.label} · {fmt(limit.value, 1)} %</text>
+        </g>
+      )}
       {segments.map((pts, i) => <polyline key={i} points={pts.join(' ')} fill="none" stroke={MARK} strokeOpacity={0.5} strokeWidth={2} />)}
       {months.map((m, i) => {
         const x = cx(i), has = m.N > 0 && m.sigma.percent !== null
@@ -73,22 +87,29 @@ export function MonthlyRateChart({ months }: { months: SigmaMonth[] }) {
  * Nunca por analito ou equipamento (decisão de 19/12/2026: N baixo, IC largo).
  * Grelha neutra em 1–6: não são níveis de aceitação.
  */
-export function SigmaForest({ groups, label }: { groups: SigmaGroup[]; label: (g: SigmaGroup) => string }) {
+export function SigmaForest({ groups, label, limit }: { groups: SigmaGroup[]; label: (g: SigmaGroup) => string; limit?: ChartLimit | null }) {
   const shown = groups.filter(g => g.N > 0).slice(0, 25)
   if (shown.length === 0) return <div className="muted">Sem respostas avaliáveis.</div>
   const X0 = 0.5, X1 = 6.5
-  const W = 1100, LBL = 240, PR = 820, ROW = 24, T = 6
+  const W = 1100, LBL = 240, PR = 820, ROW = 24, T = limit ? 22 : 6
   const H = T + shown.length * ROW + 26
   const sx = (v: number) => LBL + ((Math.max(X0, Math.min(X1, v)) - X0) / (X1 - X0)) * (PR - LBL)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto' }} role="img"
-      aria-label={`Sigma AEQ por subárea com IC 95 %: ${shown.map(g => `${label(g)} ${g.F}/${g.N} ${sigmaText(g.sigma, g.N)}`).join('; ')}`}>
+      aria-label={`Sigma AEQ por subárea com IC 95 %: ${shown.map(g => `${label(g)} ${g.F}/${g.N} ${sigmaText(g.sigma, g.N)}`).join('; ')}${limit ? `; ${limit.label} ${fmt(limit.value)} σ` : ''}`}>
       {[1, 2, 3, 4, 5, 6].map(v => (
         <g key={v}>
           <line x1={sx(v)} x2={sx(v)} y1={T} y2={H - 22} stroke={GRID} />
           <text x={sx(v)} y={H - 8} textAnchor="middle" fontSize="11" fill="#666">{v} σ</text>
         </g>
       ))}
+      {limit && (
+        <g>
+          <title>{`${limit.label}: Sigma mínimo ${fmt(limit.value)} σ`}</title>
+          <line x1={sx(limit.value)} x2={sx(limit.value)} y1={T - 4} y2={H - 22} stroke={LIMIT} strokeWidth={1.5} strokeDasharray="6 4" />
+          <text x={sx(limit.value)} y={T - 8} textAnchor="middle" fontSize="11" fill={LIMIT}>{limit.label} · {fmt(limit.value)} σ</text>
+        </g>
+      )}
       {shown.map((g, i) => {
         const y = T + i * ROW + ROW / 2, s = g.sigma
         const lo = s.ci_sigma?.[0] ?? null, hi = s.ci_sigma?.[1] ?? null

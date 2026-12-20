@@ -49,6 +49,7 @@ export function Sigma() {
   const s = rep?.resumo
   const sg = s?.sigma
   const rc = rep?.reconciliacao
+  const lim = rep?.limite_plano ?? null
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -107,16 +108,20 @@ export function Sigma() {
 
           <section className="card">
             <h2>Taxa de falhas do método por mês</h2>
-            <MonthlyRateChart months={rep.serie_mensal} />
-            <div className="muted">● taxa de falhas global (F/N) · traço = IC 95 % de Wilson · «sem dados» = mês sem respostas avaliáveis, diferente de zero falhas (● em 0 %). Mês pela data de tratamento. Sigma e IC por mês no Excel.</div>
+            <MonthlyRateChart months={rep.serie_mensal} limit={lim && { value: lim.pct_falhas_max, label: lim.rotulo }} />
+            <div className="muted">● taxa de falhas global (F/N) · traço = IC 95 % de Wilson · «sem dados» = mês sem respostas avaliáveis, diferente de zero falhas (● em 0 %). Mês pela data de tratamento. Sigma e IC por mês no Excel.
+              {lim && ` Linha tracejada = ${lim.rotulo} (${fmt(lim.pct_falhas_max, 1)} % de falhas). Num mês com N pequeno, uma só falha pode passar a linha: veja o IC e o F/N antes de concluir.`}</div>
           </section>
 
           <section className="card">
             <h2>Sigma por subárea com IC 95 %</h2>
-            <SigmaForest groups={[{ subarea: 'Global', programas: [], T: s.T, N: s.N, F: s.F, pendentes: s.pendentes, excluidas: s.excluidas, n_analitos: s.n_analitos, sigma: sg }, ...rep.grupos]} label={g => g.subarea === 'Global' ? `Global (${g.n_analitos} analitos)` : areaLabel(g)} />
+            <SigmaForest groups={[{ subarea: 'Global', programas: [], T: s.T, N: s.N, F: s.F, pendentes: s.pendentes, excluidas: s.excluidas, n_analitos: s.n_analitos, sigma: sg }, ...rep.grupos]} label={g => g.subarea === 'Global' ? `Global (${g.n_analitos} analitos)` : areaLabel(g)} limit={lim && { value: lim.sigma_min, label: lim.rotulo }} />
             <div className="muted">
               ● Sigma pontual · traço = IC 95 % de Wilson transformado · → limite superior infinito. Zero falhas: sem Sigma pontual, só o intervalo.
-              A grelha não define níveis de aceitação. {rep.pressupostos}
+              {lim
+                ? ` Linha tracejada = ${lim.rotulo}: ${fmt(lim.sigma_min)} σ, equivalente a ${fmt(lim.pct_falhas_max, 1)} % de falhas (σ = 1,5 − Φ⁻¹(p)); à direita da linha cumpre. A grelha de 1 a 6 σ é só escala. `
+                : ' A grelha não define níveis de aceitação. '}
+              {rep.pressupostos}
             </div>
           </section>
 
