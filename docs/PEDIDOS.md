@@ -50,6 +50,24 @@ o permitir. Especificação enviada pelo responsável a 18/12: `docs/SIGMA_AEQ_E
   critério ANTES da classificação da causa; falhas sem caso concluído ficam «pendentes» e fora
   de N até à decisão.
 
+## 6. Mapa de calor de falhas (ideia de 20/12/2026, backlog — não implementar ainda)
+Sugestão do responsável, «só se for útil»: (a) gráfico da evolução de cada analito dentro de um
+ensaio ao longo dos anos; (b) «mapa de calor» clicável para ver onde se concentram as falhas.
+Exemplo enviado (relatório antigo RIQAS R5): analitos em linhas, anos em colunas, cor = n.º de
+falhas.
+
+Desenho recomendado (no separador «Desempenho (Pareto)», mesmo cálculo de `performance.py`):
+- grelha **analito × ano dentro de cada ensaio**, com navegação por clique: subárea → ensaio →
+  analito → equipamento;
+- cada célula mostra **F/N** (e a taxa), não só a contagem: 2 falhas em 4 respostas ≠ 2 em 48;
+  a cor segue a taxa (escala sequencial de um só tom), com o IC de Wilson no tooltip;
+- célula **sem dados** distinta de célula com **0 falhas** (padrão/cinzento vs. tom mais claro),
+  como no gráfico mensal do Sigma;
+- só falhas do método (administrativas/externas e pendentes à parte, como no Pareto);
+- alternativa acessível: a mesma tabela em texto e no Excel.
+Limitação a explicitar no ecrã: N por célula é pequeno (2–8 respostas/ano por analito) — serve
+para localizar padrões persistentes (ex.: TnT 2025), não para comparar taxas entre células.
+
 ## Outros pendentes já conhecidos
 - Gravar a avaliação entre equipamentos (< 2/3 ETa) e levá-la aos relatórios (hoje só no ecrã).
 - Registo de evolução dos casos (notas datadas).
