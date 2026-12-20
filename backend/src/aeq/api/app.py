@@ -39,8 +39,11 @@ from aeq.services import (
     instrument_alias,
     records,
     report,
+    sample_info,
     sigma_report,
 )
+from aeq.services import month_report as mreport
+from aeq.services import month_report_export as mreport_export
 from aeq.services import performance as perf_service
 from aeq.services import period_report as preport
 from aeq.services import period_report_export as preport_export
@@ -1216,6 +1219,89 @@ def period_report_xlsx(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{_report_filename(rep, "xlsx")}"'},
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Relatório mensal (desenho aprovado a 20/12/2026) e características das amostras
+# ---------------------------------------------------------------------------------------------
+@app.get("/api/relatorio-mensal/meses")
+def month_report_months(conn: Conn, _: Reader) -> list[Any]:
+    """Meses com ensaios tratados (seletor do ecrã)."""
+    return list(mreport.months_with_data(conn))
+
+
+def _month_report(
+    conn: psycopg.Connection[Any], ano: int, mes: int, responsavel: str | None
+) -> dict[str, Any]:
+    try:
+        return mreport.month_report(conn, year=ano, month=mes, responsible=responsavel)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/relatorio-mensal")
+def month_report_json(
+    conn: Conn, _: Reader, ano: int, mes: int, responsavel: str | None = None
+) -> Any:
+    rep = _month_report(conn, ano, mes, responsavel)
+    return _plain(
+        {**rep, "indicadores": mreport_export.kpis(rep), "nota": mreport_export.counting_note(rep)}
+    )
+
+
+def _month_disposition(ano: int, mes: int, ext: str) -> str:
+    return f'attachment; filename="relatorio_mensal_aeq_{ano}-{mes:02d}.{ext}"'
+
+
+@app.get("/api/relatorio-mensal.pdf")
+def month_report_pdf(
+    conn: Conn, user: Reader, ano: int, mes: int, responsavel: str | None = None
+) -> RawResponse:
+    rep = _month_report(conn, ano, mes, responsavel)
+    return RawResponse(
+        mreport_export.to_pdf(rep, generated_by=user.username),
+        media_type="application/pdf",
+        headers={"Content-Disposition": _month_disposition(ano, mes, "pdf")},
+    )
+
+
+@app.get("/api/relatorio-mensal.xlsx")
+def month_report_xlsx(
+    conn: Conn, user: Reader, ano: int, mes: int, responsavel: str | None = None
+) -> RawResponse:
+    rep = _month_report(conn, ano, mes, responsavel)
+    return RawResponse(
+        mreport_export.to_xlsx(rep, generated_by=user.username),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": _month_disposition(ano, mes, "xlsx")},
+    )
+
+
+@app.get("/api/amostras/caracteristicas")
+def sample_info_get(conn: Conn, _: Reader, programa: str, ronda: str) -> list[Any]:
+    """Características vigentes das amostras de uma ronda."""
+    return list(_plain(list(sample_info.current(conn, programa, ronda).values())))
+
+
+class SampleInfoIn(BaseModel):
+    programa: str = Field(min_length=1)
+    ronda: str = Field(min_length=1)
+    amostra: str = Field(min_length=1)
+    caracteristicas: str = Field(min_length=3, max_length=2000)
+
+
+@app.post("/api/amostras/caracteristicas", status_code=201)
+def sample_info_post(conn: Conn, user: Tech, body: SampleInfoIn) -> dict[str, Any]:
+    sid = sample_info.record(
+        conn,
+        scheme_code=body.programa,
+        round_label=body.ronda,
+        sample_label=body.amostra,
+        description=body.caracteristicas,
+        source="manual",
+        author=user.username,
+    )
+    return {"id": sid, "alterado": sid is not None}
 
 
 def _performance(

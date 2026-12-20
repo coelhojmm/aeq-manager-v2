@@ -60,3 +60,22 @@ td.grp.dim > div:first-child { color:#8a9099; }
 @media (max-width: 1100px) { .ws { grid-template-columns: minmax(0, 1fr); } }
 .lnkbtn { background:none; border:0; padding:0; color:var(--link); cursor:pointer; font:inherit; text-align:left; }
 .lnkbtn:hover { text-decoration:underline; }
+/* Relatório mensal (20/12/2026): faixa de título como o relatório de 2023, rosto e detalhe. */
+.rep-band { display:flex; justify-content:space-between; gap:16px; background:#d4b106; color:#1f2a7a; font-weight:700; font-size:17px; padding:10px 16px; border-radius:6px; }
+.rep-band.small { font-size:14px; padding:7px 12px; }
+.rep-kpis { grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:0; border:1px solid var(--line2); border-radius:8px; overflow:hidden; }
+.rep-kpis .kpi { padding:10px 8px; text-align:center; border-left:1px solid var(--line2); }
+.rep-kpis .kpi:first-child { border-left:0; }
+.rep-kpis .kpi.key { background:#f3f5f8; }
+.rep-kpis .kpi .v { font-size:26px; }
+.rep-warn { background:#fff1d0; color:#5c3a00; border-radius:6px; padding:8px 12px; font-size:13px; }
+.rep-warn ul { margin:4px 0 0; padding-left:18px; }
+.rep-h { margin:8px 0 0; font-size:14px; font-weight:600; color:#1f2a7a; }
+.rep-sign { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line2); border-radius:6px; font-size:13px; }
+.rep-sign > div { padding:10px 12px; } .rep-sign > div + div { border-left:1px solid var(--line2); }
+.rep-head { grid-template-columns:auto 1fr auto 1fr; }
+.t tr.tot td { font-weight:600; background:#fafbfc; }
+.rep-res th.grp-h { text-align:center; border-bottom:1px solid var(--line2); }
+.rep-res td { padding:6px 8px; font-size:12px; }
+.rep-res td.ug { background:#fdf6d8; }
+.t.nosticky th { position:static; }

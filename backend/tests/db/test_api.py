@@ -422,3 +422,36 @@ def test_sigma_falha_por_classificar_fica_pendente(client: TestClient) -> None:
     x = client.get("/api/sigma.xlsx", params=q, headers=H)
     assert x.status_code == 200 and x.content[:2] == b"PK"
     assert client.get("/api/sigma", params={**q, "desde": "x"}, headers=H).status_code == 422
+
+
+def test_relatorio_mensal_v2_e_caracteristicas(client: TestClient) -> None:
+    client.post(
+        "/api/datas-tratamento",
+        json={"scheme_code": "L2", "round_label": "25/1", "treated_on": "2025-05-12"},
+        headers=H,
+    )
+    [m] = client.get("/api/relatorio-mensal/meses", headers=H).json()
+    assert (m["ano"], m["mes"], m["nome"]) == (2025, 5, "maio de 2025")
+    q = {"ano": 2025, "mes": 5}
+    rep = client.get("/api/relatorio-mensal", params=q, headers=H).json()
+    assert rep["resumo"]["resultados_avaliados"] == 2 and rep["falhas_sem_caso"] == 1
+    assert rep["indicadores"][4] == ["% falhas", "50,0 %"]
+    ok = client.post(
+        "/api/amostras/caracteristicas",
+        json={"programa": "L2", "ronda": "25/1", "amostra": "S001", "caracteristicas": "Soro"},
+        headers=H,
+    )
+    assert ok.status_code == 201 and ok.json()["alterado"] is True
+    [a] = client.get(
+        "/api/amostras/caracteristicas", params={"programa": "L2", "ronda": "25/1"}, headers=H
+    ).json()
+    assert a["caracteristicas"] == "Soro" and a["origem"] == "manual"
+    pdf = client.get("/api/relatorio-mensal.pdf", params=q, headers=H)
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
+    assert "relatorio_mensal_aeq_2025-05.pdf" in pdf.headers["content-disposition"]
+    x = client.get("/api/relatorio-mensal.xlsx", params=q, headers=H)
+    assert x.status_code == 200 and x.content[:2] == b"PK"
+    assert (
+        client.get("/api/relatorio-mensal", params={"ano": 2025, "mes": 13}, headers=H).status_code
+        == 400
+    )
