@@ -91,3 +91,20 @@ significativas entre subáreas ou períodos. Agregação sempre ΣF/ΣN.
 3. Janela móvel de 12 meses e Sigma no PDF do relatório por período: por implementar.
 4. Indicadores complementares (inaceitáveis pelo organizador, omissões, ensaios afectados): por
    implementar; exigem denominadores próprios.
+
+## Limite do Plano de AEQ (pedido de 20/12/2026)
+
+Pedido de José Coelho: o Plano de AEQ do laboratório admite no máximo **4 % de falhas do método**.
+Na escala do indicador isto dá **σ = 1,5 − Φ⁻¹(0,04) = 1,5 + 1,751 = 3,25 σ**.
+
+* Onde está o valor: `config/sigma/limite_plano.json` (`pct_falhas_max`). Só se guarda a
+  percentagem. O Sigma mínimo calcula-se no servidor com a mesma conversão do indicador
+  (`load_plan_limit` em `services/sigma_report.py`), por isso os dois limites nunca se desalinham.
+  Se o ficheiro não existir, não aparece linha nenhuma. Com Docker, o ficheiro vai dentro da
+  imagem: depois de o alterar é preciso reconstruir a API.
+* Onde aparece: linha tracejada «Limite do Plano AEQ» no gráfico da taxa mensal (4 %) e no
+  gráfico do Sigma por subárea (3,25 σ). O resumo (ecrã, CSV e Excel) também traz uma linha
+  com o limite. A API devolve `limite_plano` (`pct_falhas_max`, `sigma_min`, `rotulo`, `fonte`).
+* Leitura: a linha é uma referência e os pontos não mudam de cor por a passarem. Num mês com
+  N pequeno, uma só falha leva a taxa acima de 4 % (por exemplo 1/20 = 5 %), por isso é preciso
+  olhar para o F/N e para o IC antes de concluir.

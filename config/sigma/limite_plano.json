@@ -1,0 +1,6 @@
+{
+  "_nota": "Limite máximo de falhas do método do Plano de AEQ do laboratório (indicado por José Coelho, 20/12/2026). Editável: alterar pct_falhas_max e reiniciar a API. O Sigma equivalente calcula-se no servidor (σ = 1,5 − Φ⁻¹(p)); não se escreve aqui.",
+  "pct_falhas_max": 4.0,
+  "rotulo": "Limite do Plano AEQ",
+  "fonte": "Plano de AEQ do laboratório"
+}

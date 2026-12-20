@@ -8,6 +8,7 @@ const rep = {
   versao: 'sigma-aeq/1', escala: 'curto prazo (+1.5)', calculado_em: '2026-12-19T02:00:00+00:00', desde: '2025-01-01', ate: '2025-12-31', ambito: 'global e por subárea', pressupostos: 'IC de Wilson 95 %: pressupõe respostas independentes.', programas: [],
   resumo: { T: 104, N: 100, F: 2, pendentes: 2, excluidas: 2, falhas_nao_imputaveis: 0, cobertura_pct: 96.15, fora_de_n_por_motivo: { 'falha com causa por classificar': 2, 'não avaliável': 2 }, estado: 'provisório', n_analitos: 1,
     sigma: sv({ failures: 2, opportunities: 100, status: 'estimated', p: 0.02, percent: 2, dpmo: 20000, z: 2.0537, sigma: 3.5537, ci_method: 'wilson_95_two_sided', ci_p: [0.0055, 0.07], ci_sigma: [2.98, 4.04] }) },
+  limite_plano: { pct_falhas_max: 4, sigma_min: 3.2507, rotulo: 'Limite do Plano AEQ', fonte: 'Plano de AEQ do laboratório' },
   reconciliacao: { relatorio_avaliados: 102, relatorio_falhas: 4, relatorio_pct: '3.9', falhas_por_classificar: 2, falhas_indeterminadas: 0, identidade_ok: true },
   grupos: [
     { subarea: 'Hematologia', programas: ['L77'], T: 24, N: 22, F: 2, pendentes: 2, excluidas: 0, n_analitos: 10, sigma: sv({ failures: 2, opportunities: 22, status: 'estimated', percent: 9.09, dpmo: 90909, sigma: 2.84, ci_p: [0.025, 0.28], ci_sigma: [2.08, 3.46] }) },
@@ -41,6 +42,11 @@ test('resumo da secção 8, Sigma global e por subárea com IC, e «Só falhas»
   expect(screen.getByRole('img', { name: /Taxa de falhas do método por mês: 2025-01 sem dados; 2025-02 0\/34/ })).toBeInTheDocument()
   expect(screen.getByRole('img', { name: /Sigma AEQ por subárea com IC 95 %: Global \(1 analitos\) 2\/100 3,55 σ; Hematologia \(10 analitos\) 2\/22 2,84 σ; Química \(9 analitos\) 0\/12 sem falhas em 12/ })).toBeInTheDocument()
   expect(screen.getAllByText(/pressupõe respostas independentes/).length).toBeGreaterThan(0)
+  // limite do Plano de AEQ (20/12/2026): 4 % no gráfico da taxa, 3,25 σ no gráfico do Sigma
+  expect(screen.getByRole('img', { name: /Taxa de falhas.*; Limite do Plano AEQ 4,0 %$/ })).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: /Sigma AEQ por subárea.*; Limite do Plano AEQ 3,25 σ$/ })).toBeInTheDocument()
+  expect(screen.getByText('Limite do Plano AEQ · 4,0 %')).toBeInTheDocument()
+  expect(screen.getByText('Limite do Plano AEQ · 3,25 σ')).toBeInTheDocument()
   expect(screen.queryByLabelText('Analito')).toBeNull() // sem Sigma por analito
   expect(screen.getByText(/2 falha\(s\) com causa por classificar ficam pendentes/)).toBeInTheDocument()
   // filtro por omissão «Só falhas»: a lista tem 1 resposta, o resumo continua 2/100

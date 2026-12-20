@@ -404,6 +404,9 @@ def test_sigma_falha_por_classificar_fica_pendente(client: TestClient) -> None:
     assert r["sigma"]["status"] == "zero_failures" and r["sigma"]["ci_p"] is not None
     assert [g["subarea"] for g in s["grupos"]] == ["(sem subárea)"]  # sem área no catálogo
     assert "independentes" in s["pressupostos"]
+    lim = s["limite_plano"]  # pedido de 20/12/2026: 4 % ↔ 3,25 σ, lido de config/sigma
+    assert lim["pct_falhas_max"] == 4.0 and round(lim["sigma_min"], 2) == 3.25
+    assert any(t.startswith("Limite do Plano AEQ: até 4,0 %") for t in s["resumo_texto"])
     assert [m["mes"] for m in s["serie_mensal"]][4] == "2025-05"
     fail = next(x for x in s["respostas"] if x["classe"] == "pendente")
     case = client.post(

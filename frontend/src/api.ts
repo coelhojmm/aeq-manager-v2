@@ -313,10 +313,13 @@ export interface SigmaValue {
 export interface SigmaGroup { subarea: string; programas: string[]; T: number; N: number; F: number; pendentes: number; excluidas: number; n_analitos: number; sigma: SigmaValue }
 export interface SigmaMonth { mes: string; T: number; N: number; F: number; pendentes: number; sigma: SigmaValue }
 export interface SigmaResponse { result_key_id: number; programa: string; ronda: string; data_tratamento: string; amostra: string; codigo_edeia: number; analito: string; equipamento: string; subarea: string; decisao: string; causa: string | null; classe: 'n_sem_falha' | 'n_falha' | 'pendente' | 'excluida' | 'fora_t'; motivo: string; documento: string }
+/** Limite máximo de falhas do Plano de AEQ (config/sigma/limite_plano.json; Sigma calculado no servidor). */
+export interface SigmaPlanLimit { pct_falhas_max: number; sigma_min: number; rotulo: string; fonte: string }
 export interface SigmaReport {
   versao: string; escala: string; calculado_em: string; desde: string; ate: string; ambito: string; pressupostos: string; programas: string[]
   resumo: { T: number; N: number; F: number; pendentes: number; excluidas: number; falhas_nao_imputaveis: number; cobertura_pct: number | null; fora_de_n_por_motivo: Record<string, number>; estado: string; n_analitos: number; sigma: SigmaValue }
   reconciliacao: { relatorio_avaliados: number; relatorio_falhas: number; relatorio_pct: string | null; falhas_por_classificar: number; falhas_indeterminadas: number; identidade_ok: boolean }
+  limite_plano: SigmaPlanLimit | null
   grupos: SigmaGroup[]; serie_mensal: SigmaMonth[]; respostas: SigmaResponse[]; ensaios_sem_data_tratamento: string[]; resumo_texto: string[]
 }
 export interface SigmaQuery { desde: string; ate: string; programas: string[] }
