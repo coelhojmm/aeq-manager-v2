@@ -61,6 +61,7 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
   const cls = (r: ResultRow) => (roundsOfAnalyte.length <= 3 ? `r${roundsOfAnalyte.indexOf(r.round_label) + 1}` : 'r2')
   const points: TrendPoint[] = all.map(r => ({
     key: String(r.result_key_id), label: `${r.round_label} ${r.sample_label}`,
+    group: r.round_label, level: r.sample_label,
     value: r.bias_pct === null ? null : Number(biasOf(r)), cls: cls(r), highlight: r.result_key_id === id,
     ...(multi ? { series: r.instrument ?? '', color: color(r.instrument) } : {}),
     tip: `${r.round_label} ${r.sample_label}${r.instrument ? ` · ${r.instrument}` : ''}: BIAS ${dec(biasOf(r), '%')} · ${OUTCOME[r.outcome].label}`,
