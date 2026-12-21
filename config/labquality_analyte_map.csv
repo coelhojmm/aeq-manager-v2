@@ -1,47 +1,48 @@
-analito_labquality,codigo_edeia,estado,nota,aprovado_por,aprovado_em
-S-Chol,8,aprovado,Colesterol Total,José Coelho,2026-12-15
-S-Chol-HDL,32,aprovado,Lipoproteína HDLc,José Coelho,2026-12-15
-S-Chol-LDL,15,aprovado,Lipoproteína LDLc (método directo),José Coelho,2026-12-15
-S-Trigly,61,aprovado,Triglicéridos,José Coelho,2026-12-15
-S-LipoA1,204,aprovado,Apolipoproteína A1,José Coelho,2026-12-15
-Apolipoprotein A1,204,aprovado,Apolipoproteína A1 (nome usado a partir da ronda 3/2025),José Coelho,2026-12-15
-S-LipoB,205,aprovado,Apolipoproteína B,José Coelho,2026-12-15
-Apolipoprotein B,205,aprovado,Apolipoproteína B (nome usado a partir da ronda 3/2025),José Coelho,2026-12-15
-S-Lp(a),233,aprovado,Lipoproteína a - Lp(a),José Coelho,2026-12-15
-Lipoprotein (a),233,aprovado,Lipoproteína a - Lp(a) (nome usado a partir da ronda 3/2025),José Coelho,2026-12-15
-S-LipoA2,,fora_do_core,Sem código na listagem CORE (equipamento BN),José Coelho,2026-12-15
-Apolipoprotein A2,,fora_do_core,Sem código na listagem CORE (equipamento BN),José Coelho,2026-12-15
-AFP,127,aprovado,Alfa-Fetoproteína,José Coelho,2026-12-15
-ß-2-Microglobulin,184,aprovado,Beta-2-Microglobulina,José Coelho,2026-12-15
-Ovary antigen (CA 125),305,aprovado,CA 125,José Coelho,2026-12-15
-Breast antigen (CA 153),304,aprovado,CA 15.3,José Coelho,2026-12-15
-Gut antigen (CA 199),303,aprovado,CA 19.9,José Coelho,2026-12-15
-CEA,171,aprovado,Antigénio Carcino Embrionário,José Coelho,2026-12-15
-Enolase (neuron specific),847,aprovado,Enolase Neuroespecífica,José Coelho,2026-12-15
-Ferritin,144,aprovado,Ferritina,José Coelho,2026-12-15
-hCG total,185,aprovado,hCG total (nunca fundir com 3784),José Coelho,2026-12-15
-hCG free ß subunit,3784,aprovado,Beta hCG livre (nunca fundir com 185),José Coelho,2026-12-15
-PSA (total),302,aprovado,PSA Total,José Coelho,2026-12-15
-PSA free,2302,aprovado,PSA Livre,José Coelho,2026-12-15
-Thyroglobulin,316,aprovado,Tiroglobulina,José Coelho,2026-12-15
-Thyroglobulin antibodies,3351,aprovado,Anti-tiroglobulina,José Coelho,2026-12-15
-HE4,4884,aprovado,HE-4,José Coelho,2026-12-15
-Anti-Müllerian hormone,4156,aprovado,Hormona anti-Mulleriana,José Coelho,2026-12-15
-"Creatinekinase, MB-unit, mass",1954,aprovado,CK-MB massa,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-Myoglobin,96,aprovado,Mioglobina,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-Troponin I,2643,aprovado,Troponina I - cTnI,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-Troponin T,1953,aprovado,Troponina T - cTnT (hs),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-CRP,20,aprovado,Proteína C Reactiva (no L13 o reagente é hs; código 20 confirmado por J. Coelho em 17/12/2026),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-B -Leuk,368,aprovado,Leucócitos,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-B -Eryt,525,aprovado,Eritrócitos,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-B -HGB,192,aprovado,Hemoglobina,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-B -HCT,232,aprovado,Hematócrito,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-E -MCV,3979,aprovado,Volume Globular Médio,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-E -MCH,100503,aprovado,HGM (componente do hemograma 503),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-E -MCHC,101503,aprovado,CHGM (componente do hemograma 503),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-B -PLT,4,aprovado,Plaquetas,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-RDW -CV,102503,aprovado,RDW-CV (componente do hemograma 503; confirmado pela tabela de ETa),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-RDW -SD,103503,aprovado,RDW-SD (componente do hemograma 503; confirmado pela tabela de ETa),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16
-Patient-MCV,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17
-Patient-MCH,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17
-Patient-MCHC,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17
+analito_labquality,codigo_edeia,estado,nota,aprovado_por,aprovado_em,programa_destino
+S-Chol,8,aprovado,Colesterol Total,José Coelho,2026-12-15,
+S-Chol-HDL,32,aprovado,Lipoproteína HDLc,José Coelho,2026-12-15,
+S-Chol-LDL,15,aprovado,Lipoproteína LDLc (método directo),José Coelho,2026-12-15,
+S-Trigly,61,aprovado,Triglicéridos,José Coelho,2026-12-15,
+S-LipoA1,204,aprovado,Apolipoproteína A1,José Coelho,2026-12-15,
+Apolipoprotein A1,204,aprovado,Apolipoproteína A1 (nome usado a partir da ronda 3/2025),José Coelho,2026-12-15,
+S-LipoB,205,aprovado,Apolipoproteína B,José Coelho,2026-12-15,
+Apolipoprotein B,205,aprovado,Apolipoproteína B (nome usado a partir da ronda 3/2025),José Coelho,2026-12-15,
+S-Lp(a),233,aprovado,Lipoproteína a - Lp(a),José Coelho,2026-12-15,
+Lipoprotein (a),233,aprovado,Lipoproteína a - Lp(a) (nome usado a partir da ronda 3/2025),José Coelho,2026-12-15,
+S-LipoA2,,fora_do_core,Sem código na listagem CORE (equipamento BN),José Coelho,2026-12-15,
+Apolipoprotein A2,,fora_do_core,Sem código na listagem CORE (equipamento BN),José Coelho,2026-12-15,
+AFP,127,aprovado,Alfa-Fetoproteína,José Coelho,2026-12-15,
+ß-2-Microglobulin,184,aprovado,Beta-2-Microglobulina,José Coelho,2026-12-15,
+Ovary antigen (CA 125),305,aprovado,CA 125,José Coelho,2026-12-15,
+Breast antigen (CA 153),304,aprovado,CA 15.3,José Coelho,2026-12-15,
+Gut antigen (CA 199),303,aprovado,CA 19.9,José Coelho,2026-12-15,
+CEA,171,aprovado,Antigénio Carcino Embrionário,José Coelho,2026-12-15,
+Enolase (neuron specific),847,aprovado,Enolase Neuroespecífica,José Coelho,2026-12-15,
+Ferritin,144,aprovado,Ferritina,José Coelho,2026-12-15,
+hCG total,185,aprovado,hCG total (nunca fundir com 3784),José Coelho,2026-12-15,
+hCG free ß subunit,3784,aprovado,Beta hCG livre (nunca fundir com 185),José Coelho,2026-12-15,
+PSA (total),302,aprovado,PSA Total,José Coelho,2026-12-15,
+PSA free,2302,aprovado,PSA Livre,José Coelho,2026-12-15,
+Thyroglobulin,316,aprovado,Tiroglobulina,José Coelho,2026-12-15,
+Thyroglobulin antibodies,3351,aprovado,Anti-tiroglobulina,José Coelho,2026-12-15,
+HE4,4884,aprovado,HE-4,José Coelho,2026-12-15,
+Anti-Müllerian hormone,4156,aprovado,Hormona anti-Mulleriana,José Coelho,2026-12-15,
+"Creatinekinase, MB-unit, mass",1954,aprovado,CK-MB massa,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+Myoglobin,96,aprovado,Mioglobina,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+Troponin I,2643,aprovado,Troponina I - cTnI,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+Troponin T,1953,aprovado,Troponina T - cTnT (hs),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+CRP,20,aprovado,Proteína C Reactiva (no L13 o reagente é hs; código 20 confirmado por J. Coelho em 17/12/2026),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -Leuk,368,aprovado,Leucócitos,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -Eryt,525,aprovado,Eritrócitos,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -HGB,192,aprovado,Hemoglobina,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -HCT,232,aprovado,Hematócrito,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+E -MCV,3979,aprovado,Volume Globular Médio,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+E -MCH,100503,aprovado,HGM (componente do hemograma 503),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+E -MCHC,101503,aprovado,CHGM (componente do hemograma 503),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -PLT,4,aprovado,Plaquetas,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+RDW -CV,102503,aprovado,RDW-CV (componente do hemograma 503; confirmado pela tabela de ETa),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+RDW -SD,103503,aprovado,RDW-SD (componente do hemograma 503; confirmado pela tabela de ETa),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+Patient-MCV,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17,
+Patient-MCH,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17,
+Patient-MCHC,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17,
+"Lipoprotein (a), nmol/L",233,aprovado,"Lipoproteína a - Lp(a), em nmol/L desde a ronda 26/1 (série não comparável com mg/L); fica no L2.1 (LQ 2202)",José Coelho,2026-12-21,L2.1

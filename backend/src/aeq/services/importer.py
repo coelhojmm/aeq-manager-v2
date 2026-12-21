@@ -184,7 +184,7 @@ def import_labquality_pdf(
         ).fetchone()
         assert run is not None
         run_id = int(run[0])
-        seen: set[tuple[int, str, int | None]] = set()
+        seen: set[tuple[int, int, str, int | None]] = set()
 
         instruments: dict[str | None, int | None] = {}
         for page in parsed.pages:
@@ -194,7 +194,15 @@ def import_labquality_pdf(
                 )
             instrument_id = instruments[page.instrument_literal]
             entry = analyte_map.get(page.analyte_literal)
-            code = catalog.ensure_analyte_mapping(conn, scheme_id, entry) if entry else None
+            # Programa onde o resultado fica: o do relatório, salvo indicação no mapeamento
+            # (ex.: Lp(a) nmol/L → L2.1, decisão de José Coelho de 21/12/2026). O documento e o
+            # RAW continuam ligados ao programa do relatório.
+            page_scheme_code = scheme_code
+            page_scheme_id = scheme_id
+            if entry is not None and entry.target_scheme:
+                page_scheme_code = entry.target_scheme
+                page_scheme_id = catalog.find_scheme(conn, provider_id, entry.target_scheme)
+            code = catalog.ensure_analyte_mapping(conn, page_scheme_id, entry) if entry else None
             if entry is None:
                 out.warnings.append(f"Analito sem mapeamento: '{page.analyte_literal}'")
             for h, block in _current_rows(page):
@@ -234,7 +242,7 @@ def import_labquality_pdf(
                 if code is None:
                     out.outside_core += 1
                     continue
-                key = (code, h.sample_label, instrument_id)
+                key = (page_scheme_id, code, h.sample_label, instrument_id)
                 if key in seen:
                     out.not_projected += 1
                     out.warnings.append(
@@ -246,7 +254,7 @@ def import_labquality_pdf(
                 _project(
                     conn,
                     out,
-                    scheme_id,
+                    page_scheme_id,
                     parsed.current_round_label,
                     code,
                     h,
@@ -255,7 +263,9 @@ def import_labquality_pdf(
                     actor,
                     pdf.name,
                     sha,
-                    target_specs.get(scheme_code),
+                    # o alvo é calculado por quem publica o relatório: usa-se a especificação do
+                    # programa de destino se existir, senão a do programa do relatório
+                    target_specs.get(page_scheme_code) or target_specs.get(scheme_code),
                     instrument_id,
                 )
 

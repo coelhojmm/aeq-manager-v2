@@ -25,6 +25,10 @@ class AnalyteMapEntry:
     name: str
     approved_by: str | None
     approved_at: str | None
+    # Código interno do programa onde o resultado fica, quando difere do programa do relatório
+    # (ex.: Lp(a) em nmol/L vem no relatório do L2/2200 mas pertence ao L2.1/2202 desde 2026).
+    # None = o programa do relatório.
+    target_scheme: str | None = None
 
 
 def load_scheme_map(config_dir: Path = CONFIG_DIR) -> dict[str, str]:
@@ -65,6 +69,7 @@ def load_analyte_map(config_dir: Path = CONFIG_DIR) -> dict[str, AnalyteMapEntry
                 name=r["nota"].strip(),
                 approved_by=r["aprovado_por"] or None,
                 approved_at=r["aprovado_em"] or None,
+                target_scheme=(r.get("programa_destino") or "").strip() or None,
             )
     return out
 
@@ -101,6 +106,24 @@ def ensure_scheme(conn: psycopg.Connection[Any], provider_id: int, code: str, na
     ).fetchone()
     assert row is not None
     return int(row[0])
+
+
+def find_scheme(conn: psycopg.Connection[Any], provider_id: int, code: str) -> int:
+    """Programa de destino indicado no mapeamento: tem de existir e ser único (nunca é criado).
+
+    Usado quando um analito vem no relatório de um programa mas pertence a outro (ex.: Lp(a)
+    nmol/L no relatório do L2 → L2.1). Criá-lo aqui esconderia um erro de configuração.
+    """
+    rows = conn.execute(
+        "SELECT id FROM scheme WHERE provider_id = %s AND upper(code) = upper(%s)",
+        (provider_id, code),
+    ).fetchall()
+    if len(rows) != 1:
+        raise ValueError(
+            f"Programa de destino {code} do mapeamento de analitos: "
+            f"{'não existe' if not rows else 'ambíguo'} no catálogo — rever antes de importar"
+        )
+    return int(rows[0][0])
 
 
 def ensure_analyte_mapping(
