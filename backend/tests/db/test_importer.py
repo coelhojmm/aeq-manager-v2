@@ -191,3 +191,44 @@ def test_sd_censurado_nao_conclui_sobre_incerteza(
     )
     row = conn.execute("SELECT target_u_negligible FROM result_version WHERE is_current")
     assert row.fetchone() == (None,)
+
+
+def test_lpa_nmol_vai_para_programa_de_destino(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    """Lp(a) em nmol/L vem no relatório do L2 mas fica no L2.1 (decisão de 21/12/2026)."""
+    from aeq.services import catalog
+
+    prov = catalog.ensure_provider(conn)
+    l21 = catalog.ensure_scheme(conn, prov, "L2.1", "Lipoprotein a")
+    rep = _report(
+        [
+            _page("S-Chol", [("S001", "5.20", "5.30")]),
+            _page("Lipoprotein (a), nmol/L", [("S003", "40.84", "25.10")], page_no=2),
+        ]
+    )
+    out = import_labquality_pdf(
+        conn, _file(tmp_path, "a.pdf", b"A"), storage_dir=tmp_path, actor="t", report=rep
+    )
+    assert out.new_versions == 2 and not [w for w in out.warnings if "sem mapeamento" in w]
+    rows = conn.execute(
+        "SELECT s.code, rk.analyte_code FROM result_key rk JOIN scheme s ON s.id = rk.scheme_id "
+        "ORDER BY rk.analyte_code"
+    ).fetchall()
+    assert rows == [("L2", 8), ("L2.1", 233)]
+    doc = conn.execute("SELECT s.code FROM document d JOIN scheme s ON s.id = d.scheme_id")
+    assert doc.fetchone() == ("L2",)  # o documento fica no programa do relatório
+    mapped = conn.execute(
+        "SELECT analyte_code FROM analyte_mapping WHERE scheme_id = %s", (l21,)
+    ).fetchall()
+    assert mapped == [(233,)]
+
+
+def test_programa_de_destino_inexistente_recusa(
+    conn: psycopg.Connection[Any], tmp_path: Path
+) -> None:
+    rep = _report([_page("Lipoprotein (a), nmol/L", [("S003", "40.84", "25.10")])])
+    with pytest.raises(ValueError, match=r"L2\.1"):
+        import_labquality_pdf(
+            conn, _file(tmp_path, "a.pdf", b"A"), storage_dir=tmp_path, actor="t", report=rep
+        )
