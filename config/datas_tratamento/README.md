@@ -17,3 +17,7 @@ segue a ordem das rondas (1 a 4).
 
 `2025_L13_L77.csv`: datas indicadas pelo responsável científico em 18/12/2026 (L13 rondas 1–5;
 L77 rondas 3, 6, 9 e 11).
+
+`2026.csv`: datas indicadas pelo responsável científico em 21/12/2026 (L2 rondas 26/1–26/3; o
+L2.1 — Lp(a) em nmol/L, que vem no mesmo relatório — usa as mesmas datas). A data da 25/4 do
+L2 (20/12/2025) foi acrescentada a `2025.csv` na mesma altura.
