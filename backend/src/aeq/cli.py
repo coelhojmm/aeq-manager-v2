@@ -20,6 +20,7 @@ from pathlib import Path
 import psycopg
 
 from aeq.services.auth import AuthError, create_user
+from aeq.services.documents import archive_originals, check_archive, storage_dir
 from aeq.services.evaluator import evaluate_current
 from aeq.services.importer import import_labquality_pdf
 from aeq.services.records import pending_classification
@@ -35,7 +36,7 @@ def _db_url() -> str:
 
 
 def cmd_importar(args: argparse.Namespace) -> int:
-    storage = Path(os.environ.get("AEQ_STORAGE_DIR", "data/documentos"))
+    storage = storage_dir()
     failures = 0
     with psycopg.connect(_db_url(), autocommit=True) as conn:
         conn.execute("SET search_path TO aeq")
@@ -60,6 +61,37 @@ def cmd_importar(args: argparse.Namespace) -> int:
             for w in out.warnings:
                 print(f"          aviso: {w}")
     return 1 if failures else 0
+
+
+def cmd_arquivar_originais(args: argparse.Namespace) -> int:
+    """Põe no arquivo os PDFs de relatórios já importados (reconhecidos pelo conteúdo)."""
+    files: list[Path] = []
+    for item in map(Path, args.caminhos):
+        if not item.exists():
+            sys.exit(f"Não existe: {item}")
+        files += (
+            sorted(p for p in item.rglob("*") if p.suffix.lower() == ".pdf")
+            if item.is_dir()
+            else [item]
+        )
+    with psycopg.connect(_db_url(), autocommit=True) as conn:
+        conn.execute("SET search_path TO aeq")
+        for r in archive_originals(conn, files, storage=storage_dir(), actor=args.actor):
+            doc = f" (documento {r.document_id})" if r.document_id else ""
+            print(f"{r.status:12} {r.file.name}{doc}")
+    return cmd_verificar_originais(args)
+
+
+def cmd_verificar_originais(_: argparse.Namespace) -> int:
+    """Confirma que há um PDF original íntegro por cada documento importado (só leitura)."""
+    with psycopg.connect(_db_url()) as conn:
+        conn.execute("SET search_path TO aeq")
+        entries = check_archive(conn, storage_dir())
+    bad = [e for e in entries if e.state != "disponivel"]
+    for e in bad:
+        print(f"{e.state:12} documento {e.document_id}: {e.scheme_code} {e.round_label} {e.name}")
+    print(f"Originais íntegros no arquivo: {len(entries) - len(bad)} de {len(entries)}")
+    return 1 if bad else 0
 
 
 def _latest(pattern: str, folder: Path) -> Path:
@@ -456,6 +488,12 @@ def main(argv: list[str] | None = None) -> int:
     imp = sub.add_parser("importar", help="Importar relatórios Labquality (PDF)")
     imp.add_argument("--actor", required=True, help="Quem importa (fica na auditoria)")
     imp.add_argument("pdfs", nargs="+")
+    ao = sub.add_parser(
+        "arquivar-originais", help="Guardar no arquivo os PDFs de relatórios já importados"
+    )
+    ao.add_argument("caminhos", nargs="+", help="PDFs ou pastas")
+    ao.add_argument("--actor", required=True)
+    sub.add_parser("verificar-originais", help="Verificar o arquivo de PDFs originais")
     ava = sub.add_parser(
         "avaliar", help="Avaliar resultados vigentes pelo critério do departamento"
     )
@@ -545,6 +583,8 @@ def main(argv: list[str] | None = None) -> int:
         "equipamentos-csv": cmd_equipamentos_csv,
         "data-tratamento": cmd_data_tratamento,
         "importar": cmd_importar,
+        "arquivar-originais": cmd_arquivar_originais,
+        "verificar-originais": cmd_verificar_originais,
         "avaliar": cmd_avaliar,
         "pendentes": cmd_pendentes,
         "normalizar-unidade": cmd_normalizar_unidade,

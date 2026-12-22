@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Any
+from urllib.parse import quote
 
 import psycopg
 from fastapi import Cookie, FastAPI, HTTPException, Query, Request, Response
@@ -34,6 +35,7 @@ from aeq.services import (
     analyte_search,
     auth,
     coverage,
+    documents,
     eqa_catalog_admin,
     equipment_admin,
     heatmap,
@@ -718,7 +720,46 @@ def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
         "WHERE rv.result_key_id = %s ORDER BY tr.id",
         (result_key_id,),
     )
+    # PDF de onde veio o valor vigente (o da versão corrente, não o da última importação).
+    origin = _one(
+        conn,
+        "SELECT doc.id AS document_id, doc.original_name AS nome, doc.sha256, r.page AS pagina "
+        "FROM result_version rv JOIN raw_result r ON r.id = rv.raw_result_id "
+        "JOIN extraction_run er ON er.id = r.extraction_run_id "
+        "JOIN document doc ON doc.id = er.document_id "
+        "WHERE rv.result_key_id = %s AND rv.is_current",
+        (result_key_id,),
+        "Documento",
+    )
+    origin["estado"] = documents.read_original(origin["sha256"], documents.storage_dir())[0]
+    row["origem"] = origin
     return dict(row)
+
+
+@app.get("/api/documentos/{document_id}/pdf")
+def original_pdf(conn: Conn, _: Reader, document_id: int) -> RawResponse:
+    """PDF original, só com sessão iniciada e só se a impressão digital conferir."""
+    doc = _one(
+        conn,
+        "SELECT original_name, sha256 FROM document WHERE id = %s",
+        (document_id,),
+        "Documento",
+    )
+    state, data = documents.read_original(doc["sha256"], documents.storage_dir())
+    if state == "em_falta":
+        raise HTTPException(404, "O PDF original não está no arquivo")
+    if data is None:
+        raise HTTPException(409, "O ficheiro arquivado não corresponde ao PDF importado")
+    name = quote(doc["original_name"], safe="")
+    return RawResponse(
+        data,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"inline; filename*=UTF-8''{name}",
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.get("/api/analitos/{analyte_code}/serie")

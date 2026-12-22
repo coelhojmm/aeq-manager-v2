@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-import shutil
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -43,6 +42,7 @@ from aeq.extraction.labquality import (
     parse_pdf,
 )
 from aeq.services import catalog
+from aeq.services.documents import relative_path, store_original
 from aeq.services.equipment import serial_key
 
 
@@ -65,17 +65,6 @@ def sha256_of(path: Path) -> str:
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
-
-
-def store_pdf(path: Path, sha: str, storage_dir: Path) -> Path:
-    """Guarda o PDF inalterado, endereçado pelo conteúdo (idempotente)."""
-    dest = storage_dir / sha[:2] / f"{sha}.pdf"
-    if not dest.exists():
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".tmp")
-        shutil.copyfile(path, tmp)
-        tmp.replace(dest)
-    return dest
 
 
 def _stats(g: GroupStats | None) -> dict[str, str | None] | None:
@@ -143,7 +132,7 @@ def import_labquality_pdf(
     scheme_code = scheme_map.get(parsed.scheme_literal)
     if scheme_code is None:
         raise ValueError(f"Programa sem código interno: '{parsed.scheme_literal}'")
-    stored = store_pdf(pdf, sha, storage_dir)
+    store_original(pdf.read_bytes(), storage_dir)
 
     with conn.transaction():
         provider_id = catalog.ensure_provider(conn)
@@ -156,7 +145,7 @@ def import_labquality_pdf(
             (
                 sha,
                 pdf.name,
-                stored.as_uri(),
+                f"arquivo:{relative_path(sha).as_posix()}",
                 source,
                 provider_id,
                 scheme_id,
