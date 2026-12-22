@@ -387,6 +387,25 @@ def test_desempenho_pareto(client: TestClient) -> None:
     assert bad.status_code == 400
 
 
+def test_mapa_calor(client: TestClient) -> None:
+    client.post(
+        "/api/datas-tratamento",
+        json={"scheme_code": "L2", "round_label": "25/1", "treated_on": "2025-05-12"},
+        headers=H,
+    )
+    q = {"desde": "2025-01-01", "ate": "2025-12-31"}
+    g = client.get("/api/mapa-calor/global", params=q, headers=H).json()
+    assert (g["total"]["falhas"], g["total"]["n"]) == (1, 2)
+    assert g["total"]["taxa_pct"] == "50.0"
+    a = client.get("/api/mapa-calor/anual", params={"ensaio": "L2"}, headers=H).json()
+    assert [y["ano"] for y in a["anos"]] == [2025]
+    url = "/api/mapa-calor/anual"
+    assert client.get(url, params={"ensaio": "X9"}, headers=H).status_code == 400
+    assert client.get(url).status_code == 401
+    trocadas = {"desde": "2025-12-31", "ate": "2025-01-01"}
+    assert client.get("/api/mapa-calor/global", params=trocadas, headers=H).status_code == 400
+
+
 def test_sigma_falha_por_classificar_fica_pendente(client: TestClient) -> None:
     """Sigma: a falha só entra em N com decisão sobre a causa; «Só falhas» não existe na
     população (o filtro é só de detalhe). Mesma resposta, uma oportunidade."""

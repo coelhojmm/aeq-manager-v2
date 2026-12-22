@@ -33,3 +33,22 @@ Ordenação: falhas (desc.), taxa (desc.), mediana \|BIAS\|/ETa (desc.).
 ## Limitações (interpretação)
 - Uma taxa alta com N pequeno não prova pior desempenho: ler sempre o IC.
 - O ETa é o da tabela vigente na avaliação (versionada); reavaliar com nova tabela altera \|BIAS\|/ETa.
+
+## Mapas de calor (22/12/2026)
+Duas vistas no mesmo separador; API `GET /api/mapa-calor/global` (`desde`, `ate`, `programa`) e
+`GET /api/mapa-calor/anual` (`ensaio`). Código: `backend/src/aeq/services/heatmap.py`,
+`frontend/src/views/Heatmap.tsx`, classes de cor em `frontend/src/charts/heat.ts`.
+
+- **Visão global:** subárea > analito × equipamento, no período do Pareto (data de tratamento).
+- **Evolução anual:** analito × **ano de referência** do ensaio (o definido para o estudo anual:
+  uma ronda de Dezembro tratada em Janeiro conta no ano a que se refere). O Pareto usa a data de
+  tratamento, por isso os totais por ano podem diferir nesses casos.
+- **Célula:** F/N; a cor segue a taxa em classes fixas (0; ≤ 10; ≤ 25; ≤ 50; > 50 %). Opção
+  secundária «Consumo do ETa»: mediana de \|BIAS\|/ETa. As classes são convenções de leitura,
+  não limites de aceitação.
+- **Sem dados ≠ 0 falhas:** célula tracejada quando não há resultados; contorno quando só há
+  pendentes, não avaliáveis ou excluídos. Nunca se mostram valores simulados.
+- **Subprogramas** (L2 e L2.1) aparecem juntos, com uma linha por programa/analito: a Lp(a) em
+  mg/L e em nmol/L não é uma série contínua.
+- **Amostras repetidas:** se a mesma amostra foi medida em vários equipamentos (L77), avisa-se que
+  os resultados não são independentes e que o IC de Wilson subestima a incerteza.

@@ -4,6 +4,7 @@
 //   * consumo do erro admissível: |BIAS|/ETa (mediana e máximo) por grupo;
 //   * anos lado a lado (nunca empilhados), para se ver a tendência.
 import { useEffect, useState } from 'react'
+import { AnnualHeatmap, GlobalHeatmap } from './Heatmap'
 import { api, ApiError, performanceApi, type PerfDimension, type PerfGroup, type Performance as Perf, type PerfQuery, type Scheme } from '../api'
 
 const DIMS: { id: PerfDimension; label: string }[] = [
@@ -29,7 +30,15 @@ const rate = (g: { falhas: number; n: number; taxa_pct: string | null }) => `${g
 const ci = (c: [string, string] | null) => (c ? `${c[0].replace('.', ',')}–${c[1].replace('.', ',')} %` : '—')
 const num = (s: string | null) => (s === null ? '—' : s.replace('.', ','))
 
-export function Performance({ onAnalyte }: { onAnalyte?: (code: number) => void }) {
+type Mode = 'pareto' | 'global' | 'anual'
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'pareto', label: 'Pareto' },
+  { id: 'global', label: 'Mapa de calor: visão global' },
+  { id: 'anual', label: 'Mapa de calor: evolução anual' },
+]
+
+export function Performance({ onAnalyte, onTreat, version = 0 }: { onAnalyte?: (code: number) => void; onTreat?: (id: number) => void; version?: number }) {
+  const [mode, setMode] = useState<Mode>('pareto')
   const [y] = useState(() => new Date().getFullYear())
   const [q, setQ] = useState<PerfQuery>(() => ({ desde: `${y - 1}-01-01`, ate: `${y - 1}-12-31`, dimensao: 'analito', programas: [] }))
   const [schemes, setSchemes] = useState<Scheme[]>([])
@@ -38,7 +47,7 @@ export function Performance({ onAnalyte }: { onAnalyte?: (code: number) => void 
 
   useEffect(() => { api.schemes().then(setSchemes).catch(() => setSchemes([])) }, [])
   useEffect(() => {
-    if (!q.desde || !q.ate) return
+    if (mode !== 'pareto' || !q.desde || !q.ate) return
     let live = true
     const t = setTimeout(() => {
       performanceApi.get(q)
@@ -46,7 +55,7 @@ export function Performance({ onAnalyte }: { onAnalyte?: (code: number) => void 
         .catch(e => { if (live) { setPerf(null); setError(e instanceof ApiError ? e.message : String(e)) } })
     }, 250)
     return () => { live = false; clearTimeout(t) }
-  }, [q])
+  }, [q, mode, version])
 
   const toggleScheme = (c: string) => setQ(v => ({ ...v, programas: v.programas.includes(c) ? v.programas.filter(x => x !== c) : [...v.programas, c] }))
   const years = [y - 2, y - 1, y]
@@ -54,8 +63,12 @@ export function Performance({ onAnalyte }: { onAnalyte?: (code: number) => void 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <section className="card">
-        <h2>Desempenho e Pareto de falhas</h2>
+      <div role="group" aria-label="Vista de desempenho" style={{ display: 'flex', flexWrap: 'wrap' }}>
+        {MODES.map(m => <button key={m.id} className={`seg ${mode === m.id ? 'on' : ''}`} aria-pressed={mode === m.id} onClick={() => setMode(m.id)}>{m.label}</button>)}
+      </div>
+      {mode === 'anual' && <AnnualHeatmap onTreat={onTreat} version={version} />}
+      {mode !== 'anual' && <section className="card">
+        <h2>{mode === 'global' ? 'Mapa de calor: visão global' : 'Desempenho e Pareto de falhas'}</h2>
         <div className="muted">
           Falhas do método por analito e/ou equipamento, com o denominador (resultados avaliados), a taxa e o intervalo de
           confiança de Wilson a 95 %. Conta igual ao relatório por período: não avaliáveis e pendentes de avaliação técnica ficam
@@ -72,12 +85,12 @@ export function Performance({ onAnalyte }: { onAnalyte?: (code: number) => void 
             <button className={`seg ${q.desde === `${y - 2}-01-01` && q.ate === `${y}-12-31` ? 'on' : ''}`}
               onClick={() => setQ(v => ({ ...v, desde: `${y - 2}-01-01`, ate: `${y}-12-31` }))}>{y - 2}–{y}</button>
           </div>
-          <div role="group" aria-label="Agrupar por" style={{ display: 'flex' }}>
+          {mode === 'pareto' && <div role="group" aria-label="Agrupar por" style={{ display: 'flex' }}>
             {DIMS.map(d => (
               <button key={d.id} className={`seg ${q.dimensao === d.id ? 'on' : ''}`} onClick={() => setQ(v => ({ ...v, dimensao: d.id }))}>{d.label}</button>
             ))}
-          </div>
-          {perf && <a className="btn sec" href={performanceApi.xlsxUrl(q)} style={{ textDecoration: 'none' }}>Excel</a>}
+          </div>}
+          {mode === 'pareto' && perf && <a className="btn sec" href={performanceApi.xlsxUrl(q)} style={{ textDecoration: 'none' }}>Excel</a>}
         </div>
         <div role="group" aria-label="Programas" style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
           <span className="muted" style={{ alignSelf: 'center', marginRight: 4 }}>Programas:</span>
@@ -86,11 +99,12 @@ export function Performance({ onAnalyte }: { onAnalyte?: (code: number) => void 
           ))}
           {q.programas.length === 0 && <span className="muted" style={{ alignSelf: 'center' }}>todos</span>}
         </div>
-      </section>
+      </section>}
+      {mode === 'global' && <GlobalHeatmap q={q} onTreat={onTreat} version={version} />}
 
-      {error && <div className="err" role="alert">{error}</div>}
+      {mode === 'pareto' && error && <div className="err" role="alert">{error}</div>}
 
-      {perf && t && (
+      {mode === 'pareto' && perf && t && (
         <>
           <section className="card">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28 }}>

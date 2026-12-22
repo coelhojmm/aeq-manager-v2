@@ -35,6 +35,7 @@ from aeq.services import (
     coverage,
     eqa_catalog_admin,
     equipment_admin,
+    heatmap,
     hypotheses,
     instrument_alias,
     records,
@@ -1348,6 +1349,30 @@ def performance_xlsx(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
+
+
+@app.get("/api/mapa-calor/global")
+def heatmap_global(
+    conn: Conn,
+    _: Reader,
+    desde: date,
+    ate: date,
+    programa: Annotated[list[str] | None, Query()] = None,
+) -> Any:
+    """Mapa de calor: subárea > analito × equipamento (mesma contagem do Pareto)."""
+    try:
+        return _plain(heatmap.global_map(conn, date_from=desde, date_to=ate, scheme_codes=programa))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/mapa-calor/anual")
+def heatmap_annual(conn: Conn, _: Reader, ensaio: str | None = None) -> Any:
+    """Mapa de calor: analito × ano de referência, para um ensaio."""
+    try:
+        return _plain(heatmap.annual_map(conn, trial=ensaio))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 def _sigma(

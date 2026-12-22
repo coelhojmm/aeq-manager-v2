@@ -50,7 +50,7 @@ o permitir. Especificação enviada pelo responsável a 18/12: `docs/SIGMA_AEQ_E
   critério ANTES da classificação da causa; falhas sem caso concluído ficam «pendentes» e fora
   de N até à decisão.
 
-## 6. Mapa de calor de falhas (ideia de 20/12/2026, backlog — não implementar ainda)
+## 6. Mapa de calor de falhas (ideia de 20/12/2026; duas vistas aprovadas a 22/12/2026, ver DESEMPENHO_PARETO.md)
 Sugestão do responsável, «só se for útil»: (a) gráfico da evolução de cada analito dentro de um
 ensaio ao longo dos anos; (b) «mapa de calor» clicável para ver onde se concentram as falhas.
 Exemplo enviado (relatório antigo RIQAS R5): analitos em linhas, anos em colunas, cor = n.º de
