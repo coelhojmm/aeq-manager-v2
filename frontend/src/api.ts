@@ -128,8 +128,11 @@ export interface TargetMeta {
   target_traceability: string | null; commutability: string | null; target_u_negligible: boolean | null
   comparison_group: string | null; n_participants: number | null
 }
+export interface SourceDoc { document_id: number; nome: string; sha256: string; pagina: number | null; estado: 'disponivel' | 'em_falta' | 'alterado' }
 export interface ResultDetail extends ResultRow {
   comentarios: Comment[]; casos: CaseSummary[]; alvo: TargetMeta
+  /** PDF de onde foi extraído o valor vigente. */
+  origem?: SourceDoc
   decisoes_finais?: FinalDecision[]
   decisoes: { id: number; version_no: number; outcome: Outcome; justification: string; eta_pct: Decimal | null; is_current: boolean; created_at: string; created_by: string; criteria_file: string; eta_file: string }[]
 }

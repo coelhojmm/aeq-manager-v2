@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, records, type Me, type ResultDetail } from '../api'
 import { dec, decisionTarget, OUTCOME, shownValue } from '../format'
+import { SourceLink } from './SourceLink'
 
 const ASSIGN: Record<string, string> = {
   algoritmo_a_iso13528: 'consenso robusto (Algoritmo A, ISO 13528)',
@@ -55,6 +56,7 @@ export function ResultPanel({ id, me, onChanged }: { id: number; me: Me; onChang
       <div className="muted">
         Resultado {shownValue(d)} {d.unit} · alvo do grupo usado {dec(decisionTarget(d))} · frente a {d.decision_group ?? 'nenhum grupo válido'} ({d.comparison_reason})
       </div>
+      <SourceLink doc={d.origem} />
       {d.instrument_reported && (
         <div className="muted">
           Equipamento declarado no relatório: {d.instrument_reported}

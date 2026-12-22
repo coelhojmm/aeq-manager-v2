@@ -12,6 +12,7 @@ import { dec, decisionTarget, OUTCOME, roundDec, shownValue, sortRounds } from '
 import { instrumentLabel, instrumentTitle } from '../format'
 import { CasePanel, HypothesesCard } from './CasePanel'
 import { InstrumentComparison } from './InstrumentComparison'
+import { SourceLink } from './SourceLink'
 import type { Hypothesis } from '../api'
 
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
@@ -87,6 +88,7 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
             <div className="eyebrow">Tratar falha</div>
             <h2 style={{ margin: '2px 0' }}>{d.analyte_name} · {d.scheme_code} {d.round_label} {d.sample_label}{d.instrument ? ` · ${d.instrument}` : ''}</h2>
             <div><span className={`b ${OUTCOME[d.outcome].cls}`}>{OUTCOME[d.outcome].label}</span> <span className="muted">{d.justification}</span></div>
+            <SourceLink doc={d.origem} />
           </div>
           <button className="btn sec" onClick={onClose}>← Voltar</button>
         </div>

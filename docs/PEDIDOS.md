@@ -86,6 +86,16 @@ Edeia, sem saber em que programa está.
   vários (a unidade pode diferir, ex.: Lp(a) em mg/l no L2 e nmol/l no L2.1).
 - Os rótulos de ronda têm de ser «AA/n»; outros formatos (ex.: UK NEQAS) exigem rever a ordenação.
 
+## 8. Ver o PDF original de cada resultado (pedido e aprovado a 22/12/2026)
+Pedido: numa auditoria, ver o «original» de onde os dados foram extraídos.
+- **«Ver original»** no detalhe do resultado e no ecrã «Tratar falha»: abre o PDF num separador
+  novo, na página do valor vigente. Não está em cada linha das tabelas, para não as sobrecarregar.
+- O PDF só é mostrado com sessão iniciada e se o SHA-256 conferir; se faltar ou tiver sido
+  alterado, o ecrã di-lo.
+- O ficheiro é localizado pelo SHA-256 em `AEQ_STORAGE_DIR`, sem caminhos do computador.
+- `copia_seguranca.sh` copia a base **e** os originais. Ver INSTALACAO_LOCAL.md.
+- Limitação: o Safari do iPhone/iPad pode ignorar a página; por isso ela vai também em texto.
+
 ## Outros pendentes já conhecidos
 - Gravar a avaliação entre equipamentos (< 2/3 ETa) e levá-la aos relatórios (hoje só no ecrã).
 - Registo de evolução dos casos (notas datadas).

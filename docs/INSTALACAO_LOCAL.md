@@ -66,8 +66,38 @@ entretanto (ex.: a sua conta) não apareceriam — ficam guardadas, mas noutra b
 ## Cópia de segurança
 
 ```sh
-docker compose exec -T db pg_dump -U aeq -d aeq -Fc > dados/copia_$(date +%Y-%m-%d).dump
+./copia_seguranca.sh                 # para dados/
+./copia_seguranca.sh /Volumes/Disco  # ou para outro local, ex.: disco externo
 ```
+
+Copia a **base de dados** (um `.dump` por execução) e os **PDFs originais** (`copia_originais/`, só
+se acrescentam os que faltam). Verifica a impressão digital de cada PDF e termina com erro se algum
+faltar ou estiver alterado. Uma cópia no mesmo disco não protege contra avaria ou roubo do
+computador: guardar regularmente outra fora dele.
+
+Para repor os PDFs (não altera resultados), com a pasta `copia_originais` dentro de `dados/`:
+
+```sh
+docker compose exec api python -m aeq.cli arquivar-originais --actor "José Coelho" /dados/copia_originais
+```
+
+## PDFs originais («Ver original»)
+
+Cada importação guarda uma cópia do PDF, só de leitura, no volume `aeq_documentos`, com o nome dado
+pelo SHA-256. O detalhe do resultado abre-a na página de onde o valor foi extraído. A impressão
+digital é verificada sempre que o PDF é aberto; se não conferir, não é mostrado.
+
+```sh
+docker compose exec api python -m aeq.cli verificar-originais
+docker compose exec api python -m aeq.cli arquivar-originais --actor "José Coelho" /dados/PASTA
+```
+
+O segundo comando completa o arquivo com PDFs de relatórios já importados. Reconhece-os pelo
+conteúdo, não pelo nome, e ignora os que não correspondem a nenhum documento da base.
+
+**Passagem para um servidor:** a base não guarda caminhos do computador. Basta levar a base e a
+pasta de originais, indicar esta em `AEQ_STORAGE_DIR` e correr `verificar-originais`. O PDF só abre
+com sessão iniciada, e o servidor tem de usar HTTPS.
 
 ## O que fica onde
 
@@ -75,7 +105,8 @@ docker compose exec -T db pg_dump -U aeq -d aeq -Fc > dados/copia_$(date +%Y-%m-
 |---|---|
 | Base de dados | volume Docker `aeq_db` (não é uma pasta visível) |
 | Palavra-passe da base | ficheiro `.env` (gerado no 1.º arranque; nunca vai para o Git) |
-| PDFs e cópias de dados | pasta `dados/` (ignorada pelo Git) |
+| PDFs originais dos relatórios importados | volume Docker `aeq_documentos` |
+| PDFs a importar e cópias de segurança | pasta `dados/` (ignorada pelo Git) |
 
 ## Notas técnicas
 
