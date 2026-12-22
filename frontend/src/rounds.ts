@@ -31,6 +31,15 @@ export function roundsOf(rows: ResultRow[]): Round[] {
   return [...m.values()].sort((a, b) => compareRounds(b.label, a.label) || a.scheme.localeCompare(b.scheme, 'pt', { numeric: true }))
 }
 
+/** Resultado a partir do qual se abriu o menu Analito (tabela Resultados ou Visão geral). */
+export interface Origin { id: number; scheme: string; round: string }
+
+/** Quantas rondas mostrar ao abrir: 3, ou as necessárias para incluir a ronda de origem (0 = todas). */
+export function initialLast(rounds: Round[], origin: Origin | null | undefined): number {
+  const at = origin ? rounds.findIndex(g => g.key === keyOf(origin.scheme, origin.round)) : -1
+  return [3, 5].find(n => at < n) ?? 0
+}
+
 /** Unidades distintas quando a unidade MUDA de ronda para ronda; [] se não muda. */
 export function changedUnits(rounds: Round[]): string[] {
   const sets = rounds.map(g => [...new Set(g.rows.map(r => r.unit).filter((u): u is string => !!u))].sort((a, b) => a.localeCompare(b)))

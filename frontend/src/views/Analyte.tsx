@@ -12,7 +12,7 @@ import { instrumentLabel, instrumentTitle } from '../format'
 import { InstrumentComparison } from './InstrumentComparison'
 import { ResultPanel } from './ResultPanel'
 import { RoundCards } from './RoundCards'
-import { changedUnits, compareRounds, keyOf, newerWithout, proofScope, roundsOf, worst } from '../rounds'
+import { changedUnits, compareRounds, initialLast, keyOf, newerWithout, proofScope, roundsOf, worst, type Origin } from '../rounds'
 
 const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
 /** Grupo a que se referem o alvo, o N, o SDI e o BIAS% da linha. */
@@ -21,10 +21,10 @@ const GROUP_LABEL = { peer: 'peer', all: 'todos', independent: 'organiz.' }
 const LAST_OPTIONS = [2, 3, 5]
 const joined = (rounds: { scheme: string; label: string }[]) => rounds.map(g => `${g.scheme} ${g.label}`).join(', ')
 
-interface LoaderProps { analyte: number | null; me: Me; onChanged: () => void; onTreat?: (id: number) => void; version?: number; onError?: (err: unknown) => void }
+interface LoaderProps { analyte: number | null; origin?: Origin | null; me: Me; onChanged: () => void; onTreat?: (id: number) => void; version?: number; onError?: (err: unknown) => void }
 
 /** Carrega os resultados do analito em todos os programas e as datas de tratamento. */
-export function Analyte({ analyte, me, onChanged, onTreat, version = 0, onError }: LoaderProps) {
+export function Analyte({ analyte, origin, me, onChanged, onTreat, version = 0, onError }: LoaderProps) {
   const [data, setData] = useState<{ code: number; rows: ResultRow[]; dates: TreatmentDate[] } | null>(null)
   const [error, setError] = useState<{ code: number; text: string } | null>(null)
   useEffect(() => {
@@ -47,17 +47,17 @@ export function Analyte({ analyte, me, onChanged, onTreat, version = 0, onError 
   const failed = error?.code === analyte ? <div className="err" role="alert">{error.text}</div> : null
   // Nunca mostrar os dados do analito anterior enquanto o novo carrega.
   if (data?.code !== analyte) return failed ?? <div className="card muted">A carregar…</div>
-  return <>{failed}<AnalyteDetail key={analyte} rows={data.rows} dates={data.dates} me={me} onChanged={onChanged} onTreat={onTreat} /></>
+  return <>{failed}<AnalyteDetail key={`${analyte}-${origin?.id ?? ''}`} origin={origin} rows={data.rows} dates={data.dates} me={me} onChanged={onChanged} onTreat={onTreat} /></>
 }
 
-interface Props { rows: ResultRow[]; dates: TreatmentDate[]; me: Me; onChanged: () => void; onTreat?: (id: number) => void }
+interface Props { rows: ResultRow[]; origin?: Origin | null; dates: TreatmentDate[]; me: Me; onChanged: () => void; onTreat?: (id: number) => void }
 
-export function AnalyteDetail({ rows: everything, dates, me, onChanged, onTreat }: Props) {
+export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, onTreat }: Props) {
   // Resultado aberto e de onde foi aberto (o painel aparece junto do sítio do clique).
   const [open, setOpen] = useState<{ id: number; from: 'cards' | 'table' } | null>(null)
   const selected = open?.id ?? null
   const setSelected = (id: number) => setOpen({ id, from: 'table' })
-  const [last, setLast] = useState(3) // 0 = todas
+  const [last, setLast] = useState(() => initialLast(roundsOf(everything), origin)) // 0 = todas
   const [prog, setProg] = useState<string | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   useEffect(() => { if (open?.from === 'cards') panel.current?.scrollIntoView?.({ block: 'nearest' }) }, [open])
@@ -175,7 +175,7 @@ export function AnalyteDetail({ rows: everything, dates, me, onChanged, onTreat 
         {(scope === null || scope.semData.length > 0) && (
           <div className="rep-warn">Sem data de tratamento, por isso fora do comprovativo: {scope?.semData.join(', ') ?? joined(shown)}. Registe-a em Relatórios, «Quadro anual e datas de tratamento».</div>
         )}
-        <RoundCards rounds={shown} dates={treated} showInst={multi && shownInst === null} selected={selected} onSelect={id => setOpen({ id, from: 'cards' })} onTreat={onTreat} />
+        <RoundCards originKey={origin ? keyOf(origin.scheme, origin.round) : undefined} rounds={shown} dates={treated} showInst={multi && shownInst === null} selected={selected} onSelect={id => setOpen({ id, from: 'cards' })} onTreat={onTreat} />
         <div className="muted">Clique numa linha para ver o detalhe. A data é a de tratamento. Barra verde: intervalo de −ETa a +ETa; o traço é o BIAS%, vermelho quando a decisão é falha.</div>
       </section>
       <div ref={panel} hidden={open?.from !== 'cards'}>{open?.from === 'cards' && <ResultPanel key={open.id} id={open.id} me={me} onChanged={onChanged} />}</div>

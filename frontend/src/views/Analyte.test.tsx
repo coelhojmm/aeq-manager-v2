@@ -112,3 +112,10 @@ test('ao trocar de analito nunca mostra os dados do anterior', async () => {
   expect(get).toHaveBeenLastCalledWith(9)
   vi.restoreAllMocks()
 })
+
+test('vindo de uma ronda antiga, mostra as rondas necessárias para a incluir e assinala-a', () => {
+  render(<AnalyteDetail rows={five} dates={fiveDates} origin={{ id: 2, scheme: 'L2', round: '25/2' }} me={{} as Me} onChanged={() => {}} />)
+  expect(cards()).toHaveLength(5)
+  expect(within(screen.getByRole('article', { name: 'L2 25/2' })).getByText('origem')).toBeInTheDocument()
+  expect(screen.getAllByText('origem')).toHaveLength(1)
+})

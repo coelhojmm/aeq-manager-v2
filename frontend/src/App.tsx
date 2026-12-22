@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError, type Me, type ResultRow, type Scheme } from './api'
 import { sortRounds } from './format'
+import type { Origin } from './rounds'
 import { Login } from './views/Login'
 import { Analyte } from './views/Analyte'
 import { AnalyteSearch } from './views/AnalyteSearch'
@@ -35,6 +36,8 @@ export default function App() {
   const [scheme, setScheme] = useState<string | null>(null)
   const [round, setRound] = useState<string | null>(null)
   const [analyte, setAnalyte] = useState<number | null>(null)
+  // Resultado de onde se abriu o menu Analito (null = pesquisa ou Pareto, sem ronda de origem).
+  const [origin, setOrigin] = useState<Origin | null>(null)
   const [rows, setRows] = useState<ResultRow[]>([])
   const [view, setView] = useState<View>('overview')
   const [error, setError] = useState<string | null>(null)
@@ -65,12 +68,15 @@ export default function App() {
     else setError(err instanceof Error ? err.message : String(err))
   }
 
-  /** Abre o menu Analito a partir de qualquer sítio (pesquisa, Visão geral, Pareto). */
-  function openAnalyte(code: number) {
+  /** Abre o menu Analito a partir de qualquer sítio (pesquisa, Resultados, Visão geral, Pareto). */
+  function openAnalyte(code: number, from: Origin | null = null) {
     setFailure(null)
     setAnalyte(code)
+    setOrigin(from)
     setView('analyte')
+    window.scrollTo(0, 0)
   }
+  const openFromRow = (r: ResultRow) => openAnalyte(r.analyte_code, { id: r.result_key_id, scheme: r.scheme_code, round: r.round_label })
 
   const rounds = useMemo(() => sortRounds(rows.map(r => r.round_label)), [rows])
   const visible = useMemo(
@@ -91,7 +97,7 @@ export default function App() {
           <div className="muted">{view === 'analyte' ? 'Todos os programas com resultados do analito' : current ? `${current.provider} · ${current.code} ${current.name}` : 'Sem programas importados'}</div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 440px', justifyContent: 'flex-end' }}>
-          <AnalyteSearch onPick={openAnalyte} version={version} />
+          <AnalyteSearch onPick={c => openAnalyte(c)} version={version} />
           <span className="muted">{me.nome} ({ROLE_LABEL[me.perfil]})</span>
           <button className="btn sec" onClick={() => api.logout().finally(() => setMe(null))}>Sair</button>
         </div>
@@ -125,13 +131,13 @@ export default function App() {
       {failure !== null && <FailureWorkspace key={failure} id={failure} me={me} onClose={() => setFailure(null)} onChanged={changed} />}
       {failure === null && view === 'overview' && (
         <Overview rows={visible} rounds={round ? [round] : rounds}
-          onPick={r => openAnalyte(r.analyte_code)} onTreat={setFailure} />
+          onPick={openFromRow} onTreat={setFailure} />
       )}
-      {failure === null && view === 'results' && <Results rows={visible} onTreat={setFailure} />}
+      {failure === null && view === 'results' && <Results rows={visible} onTreat={setFailure} onAnalyte={openFromRow} returnTo={origin?.id} />}
       {/* Fica montada (escondida) enquanto se trata uma falha, para manter as rondas e filtros escolhidos. */}
       {view === 'analyte' && (
         <div hidden={failure !== null}>
-          <Analyte analyte={analyte} me={me} onChanged={changed} onTreat={setFailure} version={version} onError={handle} />
+          <Analyte analyte={analyte} origin={origin} me={me} onChanged={changed} onTreat={setFailure} version={version} onError={handle} />
         </div>
       )}
       {failure === null && view === 'reports' && <Reports me={me} onTreat={setFailure} />}
@@ -139,7 +145,7 @@ export default function App() {
       {/* Fica montada (escondida) enquanto se trata uma falha, para voltar ao mesmo mapa e célula. */}
       {view === 'performance' && (
         <div hidden={failure !== null}>
-          <Performance onAnalyte={openAnalyte} onTreat={setFailure} version={version} />
+          <Performance onAnalyte={c => openAnalyte(c)} onTreat={setFailure} version={version} />
         </div>
       )}
       {failure === null && view === 'equipment' && <Equipment me={me} />}
