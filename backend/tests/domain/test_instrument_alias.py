@@ -16,3 +16,9 @@ def test_sem_correccao_devolve_o_literal(tmp_path: Path) -> None:
     assert ia.declared("LABQUALITY", "L15", "CEA", None) == (None, None)
     vazio = tmp_path / "nada.csv"
     assert ia.declared("LABQUALITY", "L13", "Troponin I", "e602", path=vazio) == ("e602", None)
+
+
+def test_l5_corrige_c502_para_c702() -> None:
+    shown, alias = ia.declared("LABQUALITY", "L5", "Bile acids", "cobas c502")
+    assert shown == "c702"
+    assert alias is not None and "cobas c502" in alias.note
