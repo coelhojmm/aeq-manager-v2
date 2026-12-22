@@ -46,3 +46,4 @@ Patient-MCV,,nao_entra,Amostra de doente: não entra na aplicação (decisão de
 Patient-MCH,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17,
 Patient-MCHC,,nao_entra,Amostra de doente: não entra na aplicação (decisão de J. Coelho 17/12/2026); fica só no RAW,José Coelho,2026-12-17,
 "Lipoprotein (a), nmol/L",233,aprovado,"Lipoproteína a - Lp(a), em nmol/L desde a ronda 26/1 (série não comparável com mg/L); fica no L2.1 (LQ 2202)",José Coelho,2026-12-21,L2.1
+Ammonium-ion,783,aprovado,Amónia,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,

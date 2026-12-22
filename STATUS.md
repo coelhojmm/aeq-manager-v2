@@ -115,6 +115,8 @@ Actualizado: 2026-12-15
 - L77 (Basic blood count, LQ 4110) 2025 importado: extractor 1.2.0 (unidades x10⁹/l, fl, pg),
   um resultado por analisador (XR1/XR2/XR3 → CRL-511/512/513 pelo n.º de série), coluna
   Equipamento na tabela de resultados. Patient-MCV/MCH/MCHC aguardam decisão.
+- L4 (Ião amónio, LQ 2105) rondas 25/1–25/3 e 26/1–26/2: só configuração (programa e analito
+  Edeia 783); extractor 1.2.1 sem alterações. Testes golden com AEQ_REAL_PDF_DIR_L4.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
