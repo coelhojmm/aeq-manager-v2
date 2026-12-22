@@ -117,3 +117,26 @@ th .sub { text-transform:none; letter-spacing:0; }
 .heat-lg { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12px; color:var(--ink2); }
 .heat-lg span { display:inline-flex; gap:6px; align-items:center; }
 .heat-lg i { width:22px; height:14px; border-radius:3px; min-width:22px; box-sizing:border-box; cursor:default; }
+/* Pesquisa de analito no cabeçalho e cartões das últimas rondas (22/12/2026) */
+.find { position:relative; width:min(440px,100%); }
+.find > svg { position:absolute; left:12px; top:11px; pointer-events:none; }
+.find input { width:100%; height:40px; box-sizing:border-box; border:1px solid #8a9099; border-radius:8px; background:#fff; padding:0 42px 0 38px; font:15px inherit; font-family:inherit; color:inherit; }
+.find input:focus { outline:3px solid #9dc8f7; border-color:var(--link); }
+.find kbd { position:absolute; right:10px; top:8px; border:1px solid var(--line2); border-radius:4px; padding:0 7px; font:13px/22px inherit; color:var(--ink3); background:var(--bg); pointer-events:none; }
+.find-list { position:absolute; z-index:20; top:46px; left:0; right:0; background:#fff; border:1px solid var(--line2); border-radius:10px; box-shadow:0 12px 32px #0002; max-height:430px; overflow:auto; padding:6px; }
+.find-op { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 12px; padding:8px 10px; border-radius:6px; font-size:14px; cursor:pointer; }
+.find-op b { font-weight:600; } .find-op.on, .find-op:not(.off):hover { background:#eaf1fb; } .find-op.off { cursor:default; color:var(--ink3); }
+.find-h { padding:8px 10px 4px; font-size:12px; font-weight:600; color:var(--ink3); border-top:1px solid var(--line); }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; background:#8a9099; }
+.dot.ok { background:#2e9e44; } .dot.fail { background:#c62828; } .dot.warn { background:#d99000; }
+.facts { display:flex; flex-wrap:wrap; gap:4px 20px; font-size:13px; color:var(--ink2); } .facts b { color:var(--ink); font-weight:600; }
+.rounds { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr)); }
+.round { border:1px solid var(--line2); border-radius:10px; overflow:hidden; min-width:0; }
+.round-h { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 10px; padding:12px 14px; border-bottom:1px solid var(--line); }
+.round-h strong { font-size:18px; } .round-f { display:flex; flex-wrap:wrap; gap:4px 14px; padding:8px 14px; font-size:13px; }
+.round .t th { padding:7px; } .round .t td { padding:8px 7px; white-space:nowrap; } .round tbody .lnkbtn { color:inherit; }
+.t tbody tr.bad td { background:#fdf0f0; } .t tbody tr.bad.sel td { background:#eaf1fb; } .t tbody tr.bad td.bias { color:#9b1c1c; font-weight:700; }
+.etabar { display:block; position:relative; width:52px; height:14px; border-radius:3px; background:linear-gradient(#7fae87,#7fae87) center/1px 100% no-repeat #e3f5e6; }
+.etabar i { position:absolute; top:-1px; width:4px; height:16px; margin-left:-2px; border-radius:2px; background:var(--ink); }
+.etabar i.fail { background:#c62828; } .etabar i.warn { background:#d99000; }
+@media (max-width:600px) { .find kbd { display:none; } }

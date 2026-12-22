@@ -1,9 +1,10 @@
-// Estrutura da aplicação: sessão → cabeçalho (programa, ronda) → vistas.
+// Estrutura da aplicação: sessão → cabeçalho (pesquisa de analito, programa, ronda) → vistas.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, ApiError, type Me, type ResultRow, type Scheme } from './api'
 import { sortRounds } from './format'
 import { Login } from './views/Login'
 import { Analyte } from './views/Analyte'
+import { AnalyteSearch } from './views/AnalyteSearch'
 import { Equipment } from './views/Equipment'
 import { FailureWorkspace } from './views/FailureWorkspace'
 import { Overview } from './views/Overview'
@@ -64,6 +65,13 @@ export default function App() {
     else setError(err instanceof Error ? err.message : String(err))
   }
 
+  /** Abre o menu Analito a partir de qualquer sítio (pesquisa, Visão geral, Pareto). */
+  function openAnalyte(code: number) {
+    setFailure(null)
+    setAnalyte(code)
+    setView('analyte')
+  }
+
   const rounds = useMemo(() => sortRounds(rows.map(r => r.round_label)), [rows])
   const visible = useMemo(
     () => rows.filter(r => !round || r.round_label === round),
@@ -80,12 +88,21 @@ export default function App() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div className="eyebrow">AEQ Manager 2.0</div>
           <h1 style={{ margin: 0, fontSize: 26 }}>Avaliação Externa da Qualidade — Core</h1>
-          <div className="muted">{current ? `${current.provider} · ${current.code} ${current.name}` : 'Sem programas importados'}</div>
+          <div className="muted">{view === 'analyte' ? 'Todos os programas com resultados do analito' : current ? `${current.provider} · ${current.code} ${current.name}` : 'Sem programas importados'}</div>
         </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 440px', justifyContent: 'flex-end' }}>
+          <AnalyteSearch onPick={openAnalyte} version={version} />
+          <span className="muted">{me.nome} ({ROLE_LABEL[me.perfil]})</span>
+          <button className="btn sec" onClick={() => api.logout().finally(() => setMe(null))}>Sair</button>
+        </div>
+      </header>
+
+      {/* O menu Analito mostra todos os programas: aí estes selectores não se aplicam. */}
+      {view !== 'analyte' && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
           <div role="group" aria-label="Programa" style={{ display: 'flex' }}>
             {schemes.map(s => (
-              <button key={s.code} className={`seg ${s.code === scheme ? 'on' : ''}`} onClick={() => { setScheme(s.code); setRound(null); setAnalyte(null) }}>{s.code}</button>
+              <button key={s.code} className={`seg ${s.code === scheme ? 'on' : ''}`} onClick={() => { setScheme(s.code); setRound(null) }}>{s.code}</button>
             ))}
           </div>
           <div role="group" aria-label="Ronda" style={{ display: 'flex' }}>
@@ -94,10 +111,8 @@ export default function App() {
               <button key={r} className={`seg ${round === r ? 'on' : ''}`} onClick={() => setRound(r)}>{r}</button>
             ))}
           </div>
-          <span className="muted">{me.nome} ({ROLE_LABEL[me.perfil]})</span>
-          <button className="btn sec" onClick={() => api.logout().finally(() => setMe(null))}>Sair</button>
         </div>
-      </header>
+      )}
 
       <nav aria-label="Vistas" style={{ display: 'flex', gap: 4, borderBottom: '1px solid #d5d8de' }}>
         {VIEWS.map(v => (
@@ -110,16 +125,21 @@ export default function App() {
       {failure !== null && <FailureWorkspace key={failure} id={failure} me={me} onClose={() => setFailure(null)} onChanged={changed} />}
       {failure === null && view === 'overview' && (
         <Overview rows={visible} rounds={round ? [round] : rounds}
-          onPick={r => { setAnalyte(r.analyte_code); setView('analyte') }} onTreat={setFailure} />
+          onPick={r => openAnalyte(r.analyte_code)} onTreat={setFailure} />
       )}
       {failure === null && view === 'results' && <Results rows={visible} onTreat={setFailure} />}
-      {failure === null && view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} onTreat={setFailure} />}
+      {/* Fica montada (escondida) enquanto se trata uma falha, para manter as rondas e filtros escolhidos. */}
+      {view === 'analyte' && (
+        <div hidden={failure !== null}>
+          <Analyte analyte={analyte} me={me} onChanged={changed} onTreat={setFailure} version={version} onError={handle} />
+        </div>
+      )}
       {failure === null && view === 'reports' && <Reports me={me} onTreat={setFailure} />}
       {failure === null && view === 'sigma' && <Sigma />}
       {/* Fica montada (escondida) enquanto se trata uma falha, para voltar ao mesmo mapa e célula. */}
       {view === 'performance' && (
         <div hidden={failure !== null}>
-          <Performance onAnalyte={c => { setAnalyte(c); setView('analyte') }} onTreat={setFailure} version={version} />
+          <Performance onAnalyte={openAnalyte} onTreat={setFailure} version={version} />
         </div>
       )}
       {failure === null && view === 'equipment' && <Equipment me={me} />}

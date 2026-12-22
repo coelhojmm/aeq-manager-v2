@@ -1,11 +1,15 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import type { Me, ResultRow } from '../api'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { api, treatments, type Me, type ResultRow, type TreatmentDate } from '../api'
 import { row } from '../fixtures'
-import { Analyte } from './Analyte'
+import { Analyte, AnalyteDetail } from './Analyte'
 
-const show = (rows: ResultRow[], onTreat?: (id: number) => void) =>
-  render(<Analyte rows={rows} analyte={8} onAnalyte={() => {}} me={{} as Me} onChanged={() => {}} onTreat={onTreat} />)
-const table = () => screen.getByRole('table')
+const date = (scheme_code: string, round_label: string, treated_on: string | null): TreatmentDate =>
+  ({ scheme_code, round_label, treated_on, results: 2, reference_year: 2025, set_by: null, note: null, changes: 0 })
+
+const show = (rows: ResultRow[], onTreat?: (id: number) => void, dates: TreatmentDate[] = []) =>
+  render(<AnalyteDetail rows={rows} dates={dates} me={{} as Me} onChanged={() => {}} onTreat={onTreat} />)
+const table = () => screen.getByRole('table', { name: 'Resultados do analito' })
+const cards = () => screen.getAllByRole('article').map(a => a.getAttribute('aria-label'))
 const texts = () => within(table()).getAllByRole('row').slice(1).map(r => within(r).getAllByRole('cell').map(c => c.textContent))
 
 test('N, SDI e BIAS% são os do grupo usado como alvo', () => {
@@ -42,7 +46,7 @@ test('linha mais grossa só na passagem de uma ronda para a seguinte', () => {
 test('Equip. omite a marca «cobas» e guarda o texto do relatório na dica', () => {
   show([row({ instrument_declared: 'cobas e801', instrument_reported: 'cobas e801' })])
   expect(texts()[0][2]).toBe('e801')
-  expect(screen.getByTitle('No relatório: cobas e801')).toBeInTheDocument()
+  expect(within(table()).getByTitle('No relatório: cobas e801')).toBeInTheDocument()
 })
 
 test('Notas só aparece quando há notas; «Tratar falha» continua acessível', () => {
@@ -53,4 +57,58 @@ test('Notas só aparece quando há notas; «Tratar falha» continua acessível',
   expect(screen.getByTitle('Requer avaliação técnica')).toHaveTextContent('Aval. técnica')
   fireEvent.click(screen.getByRole('button', { name: 'Tratar falha' }))
   expect(onTreat).toHaveBeenCalledWith(1)
+})
+
+const five = ['25/1', '25/2', '25/3', '25/10', '25/11'].map((round_label, i) =>
+  row({ result_key_id: i + 1, round_label, outcome: i === 1 ? 'falha' : 'aceitavel' }))
+const fiveDates = five.map((r, i) => date('L2', r.round_label, `2025-0${i + 1}-10`))
+
+test('mostra as 3 últimas rondas e avisa que ficou uma falha de fora', () => {
+  show(five, undefined, fiveDates)
+  expect(cards()).toEqual(['L2 25/11', 'L2 25/10', 'L2 25/3'])
+  expect(screen.getByText(/falha: L2 25\/2/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Comprovativo PDF destas rondas' }))
+    .toHaveAttribute('href', '/api/relatorio-periodo.pdf?desde=2025-03-10&ate=2025-05-10&programa=L2&analito=8')
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar todas' }))
+  expect(cards()).toHaveLength(5)
+  expect(screen.queryByText(/Fora desta selecção/)).not.toBeInTheDocument()
+})
+
+test('avaliação técnica concluída mostra a decisão final e deixa de contar como pendente', () => {
+  show([row({ outcome: 'avaliacao_tecnica', final_outcome: 'aceitavel' })])
+  expect(within(screen.getByRole('article')).getByText('Aceitável')).toBeInTheDocument()
+})
+
+test('vários programas: junta as rondas, assinala a mudança de unidade e filtra', () => {
+  show([
+    row({ unit: 'mg/l', round_label: '25/4' }),
+    row({ result_key_id: 2, scheme_code: 'L2.1', unit: 'nmol/l', round_label: '26/1' }),
+  ], undefined, [date('L2', '25/4', '2025-12-20'), date('L2.1', '26/1', '2026-03-26'), date('L2.1', '26/2', null)])
+  expect(cards()).toEqual(['L2.1 26/1', 'L2 25/4'])
+  expect(screen.getByText(/A unidade mudou entre rondas \(nmol\/l e mg\/l\)/)).toBeInTheDocument()
+  expect(screen.getByText(/rondas mais recentes sem resultado deste analito: 26\/2/)).toBeInTheDocument()
+  expect(within(table()).getByRole('columnheader', { name: 'Prog.' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'L2' }))
+  expect(cards()).toEqual(['L2 25/4'])
+  expect(screen.queryByText(/A unidade mudou/)).not.toBeInTheDocument()
+})
+
+test('sem data de tratamento não há comprovativo e o motivo é dito', () => {
+  show([row()])
+  expect(screen.getByRole('button', { name: 'Comprovativo PDF' })).toBeDisabled()
+  expect(screen.getByText(/Sem data de tratamento, por isso fora do comprovativo: L2 25\/1/)).toBeInTheDocument()
+})
+
+test('ao trocar de analito nunca mostra os dados do anterior', async () => {
+  vi.spyOn(treatments, 'list').mockResolvedValue([])
+  const get = vi.spyOn(api, 'analyteResults').mockImplementation(c =>
+    c === 8 ? Promise.resolve([row()]) : new Promise<ResultRow[]>(() => {}))
+  const props = { me: {} as Me, onChanged: () => {} }
+  const { rerender } = render(<Analyte analyte={8} {...props} />)
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Colesterol total' })).toBeInTheDocument())
+  rerender(<Analyte analyte={9} {...props} />)
+  expect(screen.queryByRole('heading', { name: 'Colesterol total' })).not.toBeInTheDocument()
+  expect(screen.getByText('A carregar…')).toBeInTheDocument()
+  expect(get).toHaveBeenLastCalledWith(9)
+  vi.restoreAllMocks()
 })
