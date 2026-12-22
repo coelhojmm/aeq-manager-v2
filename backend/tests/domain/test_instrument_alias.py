@@ -22,3 +22,9 @@ def test_l5_corrige_c502_para_c702() -> None:
     shown, alias = ia.declared("LABQUALITY", "L5", "Bile acids", "cobas c502")
     assert shown == "c702"
     assert alias is not None and "cobas c502" in alias.note
+
+
+def test_l6_corrige_c502_para_c702() -> None:
+    shown, alias = ia.declared("LABQUALITY", "L6", "Angiotensin-converting enzyme", "cobas c502")
+    assert shown == "c702"
+    assert alias is not None and "cobas c502" in alias.note
