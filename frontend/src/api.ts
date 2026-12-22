@@ -29,6 +29,8 @@ export interface ResultRow {
   value_numeric: Decimal | null
   unit: string | null
   target_numeric: Decimal | null
+  /** Origem do valor-alvo do organizador (ex.: consenso_pares = média do peer group). */
+  target_type?: string | null
   /** Alvo do grupo usado na decisão (peer ou média de todos os métodos). */
   decision_target?: Decimal | null
   outcome: Outcome
