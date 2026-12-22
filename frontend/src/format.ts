@@ -1,11 +1,28 @@
 // Formatação para leitura (pt-PT). Trabalha sobre o texto decimal, sem passar por float:
 // "5.30" → "5,30"; "-0.06" → "−0,06" (sinal de menos tipográfico).
-import type { Outcome } from './api'
+import type { Outcome, ResultRow } from './api'
 
 export function dec(value: string | null | undefined, suffix = ''): string {
   if (value === null || value === undefined || value === '') return '—'
   const s = value.replace('.', ',').replace(/^-/, '−')
   return s + suffix
+}
+
+/** Literal publicado pelo organizador: "-" quer dizer «não publicado» (≠ 0); "<0.1" mantém-se. */
+export function lit(value: string | null | undefined): string {
+  return dec(value?.trim() === '-' ? null : value)
+}
+
+/** Como `dec`, com sinal explícito também nos positivos ("+1,9"); zero fica sem sinal. */
+export function signed(value: string | null | undefined): string {
+  const s = dec(value)
+  return /^\d/.test(s) && /[1-9]/.test(s) ? `+${s}` : s
+}
+
+/** Nome do analito sem as notas internas: «(componente do …)» e o texto após «;». Os outros
+ *  parênteses fazem parte do nome («Lp(a)», «(hs)», «(método directo)») e mantêm-se. */
+export function shortName(name: string): string {
+  return name.replace(/\s*\(componente [^()]*\)\s*$/, '').split(';')[0].trim() || name
 }
 
 /** Resultado como foi reportado: um valor censurado mostra o operador ("<0,5"). */
@@ -75,6 +92,24 @@ export function roundDec(value: string | null | undefined, places: number): stri
   const fp = places > 0 ? '.' + s.slice(s.length - places) : ''
   const out = ip + fp
   return /^[0.]+$/.test(out) ? out : sign + out
+}
+
+/** Onde está o alvo da decisão: na média do peer, na de todos, num valor independente ou em nenhum. */
+export type Reference = 'peer' | 'all' | 'independent' | null
+
+/**
+ * Lê a origem do alvo nos campos do servidor; nunca a deduz de duas médias serem iguais.
+ * Sem grupo com n ≥ 10, o alvo continua a ser o do peer (é contra ele que o BIAS foi publicado).
+ * Se o alvo do organizador não for o consenso do peer, ou não coincidir com a média publicada,
+ * é mostrado à parte, na coluna «Alvo».
+ */
+export function referenceOf(r: ResultRow): Reference {
+  const target = decisionTarget(r)
+  if (r.decision_group === 'todos') return 'all'
+  if (target === null) return null
+  if (r.target_type && r.target_type !== 'consenso_pares') return 'independent'
+  const mean = r.metrics_literal.peer?.x
+  return mean !== undefined && Number(mean) === Number(target) ? 'peer' : 'independent'
 }
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']

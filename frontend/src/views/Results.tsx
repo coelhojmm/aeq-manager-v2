@@ -1,93 +1,166 @@
-// Tabela de resultados: mostra SEMPRE contra quem se compara (peer ou "todos") e porquê.
+// Tabela de resultados: uma linha por resultado, peer e «todos» lado a lado em cada estatística.
+// O losango assinala a média usada como alvo na decisão (a escolha vem do servidor; aqui só se mostra).
+import { Fragment, useState } from 'react'
 import type { GroupLiteral, ResultRow } from '../api'
-import { dec, decisionTarget, OUTCOME, roundDec, shownValue } from '../format'
-import { instrumentLabel, instrumentTitle } from '../format'
+import { dec, decisionTarget, instrumentLabel, instrumentTitle, lit, OUTCOME, referenceOf, roundDec, shortName, shownValue, signed, type Reference } from '../format'
 
 // Valores calculados pela aplicação mostram-se arredondados (exacto no título da célula).
 function shown(value: string | null, origin: string | null, places: number): string {
-  return dec(origin === 'calculado' ? roundDec(value, places) : value)
+  return signed(origin === 'calculado' ? roundDec(value, places) : value)
 }
 
-function GroupChip({ row }: { row: ResultRow }) {
-  if (row.decision_group === 'peer') return <span className="chip">peer</span>
-  if (row.decision_group === 'todos') return <span className="chip all">todos</span>
-  // Analitos que o laboratório decidiu nunca comparar com «todos» (cTnI, RDW): assinalado.
-  const soPeer = row.comparison_flags.find(f => f.startsWith('Só frente ao peer group'))
-  if (soPeer) return <span className="chip peeronly" title={`${soPeer}. ${row.comparison_reason}`}>só peer</span>
-  return <span className="chip none">sem grupo válido</span>
+/** Aviso «só peer»: explica a escolha do grupo, não a dispersão; mostra-se no detalhe. */
+const ONLY_PEER = 'Só frente ao peer group'
+
+const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
+const FINAL_LABEL = { aceitavel: 'Aceitável', falha: 'Falha', nao_avaliavel: 'Não avaliável' }
+
+/** Valor comum a todas as linhas, ou null se variar ou faltar nalguma (então a coluna mantém-se). */
+function common(values: string[]): string | null {
+  const first = values[0]
+  return first && first !== '—' && values.every(v => v === first) ? first : null
 }
 
-/**
- * Estatísticas de um grupo de comparação numa só célula: média em cima, SD (CV%) e n por baixo.
- * O grupo usado na decisão fica a negrito; o outro a cinzento. Valores tal como publicados.
- */
-function GroupCell({ g, used, cv = false, flag = null }: {
-  g: GroupLiteral | null | undefined; used: boolean; cv?: boolean; flag?: string | null
+function Mean({ group, marked, weak, open, detailId, onToggle }: {
+  group: GroupLiteral | null | undefined; marked: boolean; weak: boolean
+  open: boolean; detailId: string; onToggle: () => void
 }) {
-  if (!g || (!g.x && !g.n)) return <td className="r num dim">—</td>
-  const parts = [g.sd ? `SD ${dec(g.sd)}` : null, cv && g.cv ? `CV ${dec(g.cv)}%` : null, g.n ? `n ${g.n}` : null]
-    .filter(Boolean).join(' · ')
+  const value = lit(group?.x)
+  if (!marked) return <>{value}</>
   return (
-    <td className={`r num grp ${used ? 'used' : 'dim'}`}>
-      <div>{dec(g.x ?? null)}{flag && <span title={flag}> ⚠</span>}</div>
-      <div className="sub">{parts}</div>
-    </td>
+    <button type="button" className="ref" aria-expanded={open} aria-controls={open ? detailId : undefined}
+      title="Alvo usado na decisão: ver grupo, n e motivo" onClick={onToggle}>
+      <span className="mark" aria-hidden="true">{weak ? '◇' : '◆'}</span>{value}
+    </button>
   )
 }
 
-const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
+/** Detalhe da referência: grupo, n e motivo tal como registados na decisão. */
+function ReferenceDetail({ r, reference }: { r: ResultRow; reference: Reference }) {
+  const { peer, all } = r.metrics_literal
+  const label = reference === 'all' ? 'todos os métodos'
+    : reference === 'peer' ? `peer group${peer?.label ? ` (${peer.label})` : ''}`
+      : reference === 'independent' ? 'valor atribuído pelo organizador' : 'sem alvo válido'
+  const n = reference === 'all' ? all?.n : peer?.n
+  const calculated = [
+    r.bias_origin === 'calculado' ? `BIAS% ${dec(r.bias_pct)}` : null,
+    r.sdi_origin === 'calculado' ? `SDI ${dec(r.sdi)}` : null,
+  ].filter(Boolean).join(' · ')
+  return (
+    <dl className="kv">
+      <dt>Alvo</dt><dd>{dec(decisionTarget(r))} — {label}{reference !== 'independent' && `, n = ${lit(n)}`}</dd>
+      <dt>Escolha do grupo</dt><dd>{r.comparison_reason}</dd>
+      <dt>Decisão</dt><dd>{r.justification}</dd>
+      {r.comparison_flags.length > 0 && <><dt>Avisos</dt><dd>{r.comparison_flags.join('; ')}</dd></>}
+      {calculated && <><dt>Calculado pela aplicação</dt><dd>{calculated}</dd></>}
+    </dl>
+  )
+}
 
 export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: number) => void }) {
-  // Vários resultados por amostra (um por equipamento): a coluna só aparece quando é útil.
+  const [openId, setOpenId] = useState<number | null>(null)
+  const references = rows.map(referenceOf)
+  // Uma ronda única mostra-se uma só vez, por cima da tabela. O equipamento fica sempre ao lado do
+  // resultado, mesmo quando é único: um ensaio pode ter mais do que um (José Coelho, 22/12/2026).
+  const round = common(rows.map(r => r.round_label))
   const withInstrument = rows.some(r => r.instrument || r.instrument_declared)
+  const withTarget = references.includes('independent')
+  const weakMark = rows.some((r, i) => references[i] === 'peer' && r.decision_group === null)
+  const calculated = rows.some(r => r.bias_origin === 'calculado' || r.sdi_origin === 'calculado')
+  const columns = 15 + (round ? 0 : 1) + (withInstrument ? 1 : 0) + (withTarget ? 1 : 0)
   return (
     <section className="card">
-      <h2>Resultados</h2>
-      <div className="muted">
-        "Frente a" indica o grupo usado na decisão: peer se n ≥ 10; senão "todos" (All methods) se n ≥ 10, com BIAS e SDI calculados pela aplicação.
-        Os valores do grupo não usado aparecem a cinzento.
+      <div className="res-head">
+        <h2>Resultados</h2>
+        {round && <span>Ronda <b>{round}</b></span>}
+      </div>
+      <div className="res-head muted">
+        <span><span className="mark">◆</span> Alvo usado na decisão</span>
+        {weakMark && <span><span className="mark">◇</span> Alvo do peer com n &lt; 10: decide só o BIAS%</span>}
+        {calculated && <span><i className="calc">c</i> Calculado pela aplicação</span>}
+        <details>
+          <summary>ⓘ Critérios de avaliação</summary>
+          O alvo é a média do peer group se n ≥ 10; senão a de todos os métodos (All methods) se n ≥ 10, com BIAS% e SDI
+          calculados pela aplicação. Alguns analitos (ex.: cTnI, RDW) comparam-se só com o peer group. Sem nenhum grupo
+          válido com n ≥ 10, decide só o BIAS%. ⚠ assinala avisos sobre a dispersão entre métodos (CV% &gt; 10%).
+          Carregue na média assinalada para ver o motivo registado em cada resultado.
+        </details>
       </div>
       <div className="scroll">
-        <table className="t">
+        <table className="t res">
           <thead>
             <tr>
-              <th>Analito</th><th>Ronda</th><th>Amostra</th>
-              {withInstrument && <th>Equipamento</th>}
-              <th className="r">Resultado</th><th className="r" title="Alvo do grupo usado na decisão: peer (alvo do organizador) ou «todos» (média de todos os métodos)">Alvo</th>
-              <th className="r" title="Média do peer group; por baixo, desvio-padrão e n">Peer group<div className="sub">média · SD · n</div></th>
-              <th className="r" title="Média de todos os métodos (All methods); por baixo, desvio-padrão, CV% e n">Todos os métodos<div className="sub">média · SD · CV% · n</div></th>
-              <th>Frente a</th>
-              <th className="r">BIAS%</th><th className="r">ETa%</th><th className="r">SDI</th>
-              <th>Decisão</th>
+              <th rowSpan={2} className="an">Analito</th>
+              {!round && <th rowSpan={2}>Ronda</th>}
+              <th rowSpan={2}>Amostra</th>
+              {withInstrument && <th rowSpan={2}>Equipamento</th>}
+              <th rowSpan={2} className="r" title="Resultado do laboratório">Lab.</th>
+              {withTarget && <th rowSpan={2} className="r" title="Valor atribuído independente das médias; «—» quando o alvo é a média assinalada">Alvo</th>}
+              <th colSpan={2} scope="colgroup" className="g">Média</th>
+              <th colSpan={2} scope="colgroup" className="g" title="Desvio-padrão">SD</th>
+              <th colSpan={2} scope="colgroup" className="g">CV%</th>
+              <th colSpan={2} scope="colgroup" className="g" title="Número de resultados do grupo, tal como publicado">n</th>
+              <th rowSpan={2} className="r b0">SDI</th><th rowSpan={2} className="r">BIAS%</th><th rowSpan={2} className="r">ETa%</th>
+              <th rowSpan={2}>Decisão</th>
+            </tr>
+            <tr>
+              {['Média', 'SD', 'CV%', 'n'].map(k => (
+                <Fragment key={k}>
+                  <th className="r b0" title="Peer group (mesmo método)">Peer</th>
+                  <th className="r" title="Todos os métodos (All methods)">Todos</th>
+                </Fragment>
+              ))}
             </tr>
           </thead>
           <tbody>
-            {rows.map(r => {
-              const peer = r.metrics_literal.peer, all = r.metrics_literal.all
-              const usePeer = r.decision_group === 'peer', useAll = r.decision_group === 'todos'
+            {rows.map((r, i) => {
+              const { peer, all } = r.metrics_literal
+              const reference = references[i], open = openId === r.result_key_id
+              const prev = rows[i - 1]
+              // O nome repete-se sempre (não se perde ao deslocar), mas esbatido dentro do grupo.
+              const repeated = prev?.analyte_code === r.analyte_code && prev.round_label === r.round_label
+              const cls = (group: 'peer' | 'all') => `r num${group === 'peer' ? ' b0' : ''}${reference === group ? '' : ' sec'}`
+              const cvFlags = r.comparison_flags.filter(f => !f.startsWith(ONLY_PEER)).join('; ')
+              const toggle = () => setOpenId(open ? null : r.result_key_id)
+              const detailId = `ref-${r.result_key_id}`
+              const mean = { weak: r.decision_group === null, open, detailId, onToggle: toggle }
               return (
-                <tr key={r.result_key_id} title={r.comparison_reason}>
-                  <td>{r.analyte_name}</td>
-                  <td>{r.round_label}</td>
-                  <td>{r.sample_label}</td>
-                  {withInstrument && (
-                    <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>
-                  )}
-                  <td className="r num">{shownValue(r)} <span className="dim">{r.unit ?? ''}</span></td>
-                  <td className="r num">{dec(decisionTarget(r))}</td>
-                  <GroupCell g={peer} used={usePeer} />
-                  <GroupCell g={all} used={useAll} cv
-                    flag={r.comparison_flags.length > 0 ? r.comparison_flags.join('; ') : null} />
-                  <td><GroupChip row={r} /></td>
-                  <td className="r num" title={r.bias_origin ? `BIAS ${r.bias_origin}: ${r.bias_pct}` : undefined}>
-                    {shown(r.bias_pct, r.bias_origin, 1)}{r.bias_origin === 'calculado' && <sup className="dim"> calc.</sup>}
-                  </td>
-                  <td className="r num">{dec(r.eta_pct)}</td>
-                  <td className="r num" title={r.sdi_origin ? `SDI ${r.sdi_origin}: ${r.sdi}` : undefined}>
-                    {shown(r.sdi, r.sdi_origin, 2)}{r.sdi_origin === 'calculado' && <sup className="dim"> calc.</sup>}
-                  </td>
-                  <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>{r.final_outcome && <span className="muted" title="Decisão final após avaliação técnica"> → {r.final_outcome === 'aceitavel' ? 'Aceitável' : r.final_outcome === 'falha' ? 'Falha' : 'Não avaliável'}</span>}{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}</td>
-                </tr>
+                <Fragment key={r.result_key_id}>
+                  <tr className={repeated ? undefined : 'first'}>
+                    <th scope="row" className={`an${repeated ? ' rep' : ''}`} title={r.analyte_name}>
+                      {shortName(r.analyte_name)}<div className="sub">{r.unit ?? '—'}</div>
+                    </th>
+                    {!round && <td>{r.round_label}</td>}
+                    <td>{r.sample_label}</td>
+                    {withInstrument && <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
+                    <td className="r num used">{shownValue(r)}</td>
+                    {withTarget && <td className={`r num${reference === 'independent' ? ' hit' : ' sec'}`}>
+                      {reference === 'independent'
+                        ? <Mean group={{ x: decisionTarget(r) ?? undefined }} marked {...mean} />
+                        : '—'}
+                    </td>}
+                    <td className={`${cls('peer')}${reference === 'peer' ? ' hit' : ''}`}><Mean group={peer} marked={reference === 'peer'} {...mean} /></td>
+                    <td className={`${cls('all')}${reference === 'all' ? ' hit' : ''}`}><Mean group={all} marked={reference === 'all'} {...mean} /></td>
+                    <td className={cls('peer')}>{lit(peer?.sd)}</td><td className={cls('all')}>{lit(all?.sd)}</td>
+                    <td className={cls('peer')}>{lit(peer?.cv)}</td>
+                    <td className={cls('all')}>{cvFlags && <span title={cvFlags}>⚠ </span>}{lit(all?.cv)}</td>
+                    <td className={cls('peer')}>{lit(peer?.n)}</td><td className={cls('all')}>{lit(all?.n)}</td>
+                    <td className="r num b0" title={r.sdi_origin ? `SDI ${r.sdi_origin}: ${r.sdi}` : undefined}>
+                      {shown(r.sdi, r.sdi_origin, 2)}<i className="calc">{r.sdi_origin === 'calculado' && 'c'}</i>
+                    </td>
+                    <td className="r num" title={r.bias_origin ? `BIAS ${r.bias_origin}: ${r.bias_pct}` : undefined}>
+                      {shown(r.bias_pct, r.bias_origin, 1)}<i className="calc">{r.bias_origin === 'calculado' && 'c'}</i>
+                    </td>
+                    <td className="r num">{dec(r.eta_pct)}</td>
+                    <td>
+                      <span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>
+                      {r.final_outcome && <span className="muted" title="Decisão final após avaliação técnica"> → {FINAL_LABEL[r.final_outcome]}</span>}
+                      {reference === null && <> <button type="button" className="lnkbtn" aria-expanded={open} aria-controls={open ? detailId : undefined} onClick={toggle}>Motivo</button></>}
+                      {onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}
+                    </td>
+                  </tr>
+                  {open && <tr className="detail" id={detailId}><td colSpan={columns}><ReferenceDetail r={r} reference={reference} /></td></tr>}
+                </Fragment>
               )
             })}
           </tbody>
