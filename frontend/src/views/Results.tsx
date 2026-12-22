@@ -60,10 +60,10 @@ function ReferenceDetail({ r, reference }: { r: ResultRow; reference: Reference 
 export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: number) => void }) {
   const [openId, setOpenId] = useState<number | null>(null)
   const references = rows.map(referenceOf)
-  // Ronda e equipamento iguais em todas as linhas mostram-se uma só vez, por cima da tabela.
+  // Uma ronda única mostra-se uma só vez, por cima da tabela. O equipamento fica sempre ao lado do
+  // resultado, mesmo quando é único: um ensaio pode ter mais do que um (José Coelho, 22/12/2026).
   const round = common(rows.map(r => r.round_label))
-  const instrument = common(rows.map(instrumentLabel))
-  const withInstrument = !instrument && rows.some(r => r.instrument || r.instrument_declared)
+  const withInstrument = rows.some(r => r.instrument || r.instrument_declared)
   const withTarget = references.includes('independent')
   const weakMark = rows.some((r, i) => references[i] === 'peer' && r.decision_group === null)
   const calculated = rows.some(r => r.bias_origin === 'calculado' || r.sdi_origin === 'calculado')
@@ -73,7 +73,6 @@ export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: n
       <div className="res-head">
         <h2>Resultados</h2>
         {round && <span>Ronda <b>{round}</b></span>}
-        {instrument && <span title={instrumentTitle(rows[0])}>Equipamento <b>{instrument}</b></span>}
       </div>
       <div className="res-head muted">
         <span><span className="mark">◆</span> Alvo usado na decisão</span>

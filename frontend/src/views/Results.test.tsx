@@ -77,13 +77,13 @@ test('alvo independente das médias aparece em coluna própria', () => {
   expect(referenceOf(row({ target_numeric: '5.30' }))).toBe('independent')
 })
 
-test('ronda e equipamento só ocupam coluna quando variam ou faltam', () => {
+test('ronda única sobe para o título; equipamento fica sempre junto do resultado', () => {
   const xr = { instrument: 'CRL-511', instrument_model: 'XR-10' }
   const { rerender } = render(<Results rows={[row(xr), row({ ...xr, result_key_id: 2, sample_label: 'S002' })]} />)
   expect(screen.queryByRole('columnheader', { name: 'Ronda' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('columnheader', { name: 'Equipamento' })).not.toBeInTheDocument()
+  expect(texts(body()[0]).slice(0, 3)).toEqual(['S001', 'CRL-511', '5,30'])
+  expect(texts(body()[1]).slice(0, 3)).toEqual(['S002', 'CRL-511', '5,30'])
   expect(screen.getAllByText('25/1')).toHaveLength(1)
-  expect(screen.getAllByText('CRL-511')).toHaveLength(1)
   rerender(<Results rows={[row(xr), row({ result_key_id: 2, round_label: '25/2' })]} />)
   expect(screen.getByRole('columnheader', { name: 'Ronda' })).toBeInTheDocument()
   expect(screen.getByRole('columnheader', { name: 'Equipamento' })).toBeInTheDocument()
