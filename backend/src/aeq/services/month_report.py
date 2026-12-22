@@ -120,6 +120,8 @@ def _round_sort(label: str) -> tuple[int, int, str]:
 def _group_stats(metrics: dict[str, Any], key: str) -> dict[str, Any]:
     g = (metrics or {}).get(key) or {}
     label = str(g.get("label") or "").split(" Copyright")[0].strip() or None  # ruído do PDF
+    if label and label.startswith("All methods"):  # nos relatórios curtos junta o «Report info»
+        label = "All methods"
     return {
         "grupo": label,
         "n": g.get("n"),

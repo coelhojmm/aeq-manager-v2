@@ -5,3 +5,4 @@ Myocardial markers,2541,L13,Marcadores Cardíacos e PCR de baixa concentração 
 Basic blood count,4110,L77,Contagem Celular em Sangue Total (A77 no nome dos ficheiros INSA),media_apos_exclusao_3sd,1,"Relatório Labquality: média após exclusão ±3SD da mediana; u = SEM (declarado no Report info)"
 Ammonium ion,2105,L4,Ião Amónio (A4 no nome dos ficheiros),media_apos_exclusao_3sd,1,"Relatório Labquality: média após exclusão ±3SD da mediana; u = SEM (declarado no Report info)"
 Bile acids,2520,L5,Ácidos Biliares (A5 no nome dos ficheiros),media_apos_exclusao_3sd,1,"Relatório Labquality: média após exclusão ±3SD da mediana; u = SEM (declarado no Report info)"
+Angiotensin convertase (ACE),2210,L6,Enzima Conversora de Angiotensina - ECA (A6 no nome dos ficheiros),media_apos_exclusao_3sd,1,"Relatório Labquality: média após exclusão ±3SD da mediana; u = SEM (declarado no Report info)"

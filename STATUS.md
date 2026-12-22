@@ -122,6 +122,12 @@ Actualizado: 2026-12-15
   frente a «todos». O relatório declara «cobas c502», fora de serviço desde 09/04/2024
   (CRL-301): mostra-se c702, confirmado em 22/12, e o RAW guarda o literal. Testes golden com
   AEQ_REAL_PDF_DIR_L5.
+- L6 (ECA, LQ 2210) rondas 25/1 e 26/1: só configuração (programa e analito Edeia 294);
+  extractor 1.2.1 sem alterações. Peer group com n de 1 a 4 e sem z publicado → avaliado frente a
+  «todos» (na 26/1 S001, n=1, a unidade U/l preenche-se com `normalizar-unidade`), com CV de todos acima de 10 % nas quatro amostras (45,5 % na 26/1 S001). O relatório
+  declara «cobas c502», fora de serviço desde 09/04/2024 (CRL-301): mostra-se c702,
+  confirmado em 22/12, e o RAW guarda o literal.
+  Testes golden com AEQ_REAL_PDF_DIR_L6.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
