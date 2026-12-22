@@ -11,7 +11,7 @@ Tudo fica acessível só no próprio computador (`127.0.0.1`); ninguém na rede 
    Num Mac M1/M2 escolher «Mac with Apple silicon». Abrir a aplicação e esperar que diga
    «Engine running». (Num computador da instituição pode ser preciso pedir à informática.)
 2. **O projecto** — no GitHub, botão verde «Code» → «Download ZIP». Descompactar, por exemplo,
-   em `Documentos/aeq-manager-v2`.
+   na pasta pessoal (`~/aeq-manager-v2`). Evitar `Documentos` se estiver sincronizada com o iCloud.
 3. **(Opcional) cópia inicial dos dados** — o ficheiro `aeq_dados.dump` (resultados L2, L15,
    L13 e L77 de 2025, catálogo e equipamentos). Copiá-lo para a pasta `dados/` do projecto.
    Sem ele, a aplicação arranca vazia.
@@ -58,7 +58,7 @@ entretanto (ex.: a sua conta) não apareceriam — ficam guardadas, mas noutra b
    o Terminal, **acrescente `/.` no fim**, escreva um espaço, arraste a pasta actual e carregue
    em Enter. Fica assim:
 
-       cp -R ~/Downloads/aeq-manager-v2-main/. ~/Documents/aeq-manager-v2
+       cp -R ~/Downloads/aeq-manager-v2-main/. ~/aeq-manager-v2
 
 4. Na pasta actual, corra `./arrancar.sh`. As imagens são reconstruídas e as migrações da base
    aplicadas automaticamente; os dados mantêm-se.
