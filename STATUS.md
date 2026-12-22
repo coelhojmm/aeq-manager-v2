@@ -128,6 +128,13 @@ Actualizado: 2026-12-15
   declara «cobas c502», fora de serviço desde 09/04/2024 (CRL-301): mostra-se c702,
   confirmado em 22/12, e o RAW guarda o literal.
   Testes golden com AEQ_REAL_PDF_DIR_L6.
+- L16 (PSA, LQ 2226) rondas 25/1–26/4: só configuração (Edeia 302 e 2302, os mesmos códigos do
+  L15; os dois programas são intencionais). PSA livre com n do peer de 5 a 11: com n < 10 avalia-se
+  frente a «todos». Testes golden com AEQ_REAL_PDF_DIR_L16.
+- L18 (Anticorpos anti-recetor da TSH, LQ 5913) rondas 25/1–26/2: Edeia 686. Extractor 1.3.0 lê
+  também as tabelas qualitativas (classe do laboratório, classes aceites, contagens) e guarda-as no
+  RAW. As amostras só qualitativas (25/1 S001 e 26/2 S002) não são projectadas nem avaliadas: falta
+  o critério qualitativo no motor. Testes golden com AEQ_REAL_PDF_DIR_L18.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas

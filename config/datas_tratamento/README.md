@@ -22,6 +22,6 @@ L77 rondas 3, 6, 9 e 11).
 L2.1 — Lp(a) em nmol/L, que vem no mesmo relatório — usa as mesmas datas). A data da 25/4 do
 L2 (20/12/2025) foi acrescentada a `2025.csv` na mesma altura.
 
-`2025_2026_L4.csv`, `2025_2026_L5.csv` e `2025_2026_L6.csv`: datas **provisórias** (decisão do responsável científico em 22/12/2026): é a
+`2025_2026_L4.csv`, `2025_2026_L5.csv`, `2025_2026_L6.csv`, `2025_2026_L16.csv` e `2025_2026_L18.csv`: datas **provisórias** (decisão do responsável científico em 22/12/2026): é a
 data de emissão impressa pela Labquality no rodapé de cada relatório, não a data em que o ensaio
 foi tratado. Ao substituí-las pelas reais, indicar o motivo em `nota`; o mês do relatório mensal muda.
