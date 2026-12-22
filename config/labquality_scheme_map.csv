@@ -4,3 +4,4 @@ Tumour Markers and Anti-Müllerian hormone,2700,L15,Marcadores Tumorais (A15 no 
 Myocardial markers,2541,L13,Marcadores Cardíacos e PCR de baixa concentração (A13 no nome dos ficheiros INSA),algoritmo_a_iso13528,1.25,"Relatório Labquality: n ≥ 12 no grupo → média robusta (Algoritmo A, ISO 13528), u = 1,25·SEM; 2–11 → média após exclusão ±3SD da mediana, u = SEM; n = 1 → sem alvo"
 Basic blood count,4110,L77,Contagem Celular em Sangue Total (A77 no nome dos ficheiros INSA),media_apos_exclusao_3sd,1,"Relatório Labquality: média após exclusão ±3SD da mediana; u = SEM (declarado no Report info)"
 Ammonium ion,2105,L4,Ião Amónio (A4 no nome dos ficheiros),media_apos_exclusao_3sd,1,"Relatório Labquality: média após exclusão ±3SD da mediana; u = SEM (declarado no Report info)"
+Bile acids,2520,L5,Ácidos Biliares (A5 no nome dos ficheiros),media_apos_exclusao_3sd,1,"Relatório Labquality: média após exclusão ±3SD da mediana; u = SEM (declarado no Report info)"

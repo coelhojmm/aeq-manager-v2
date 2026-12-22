@@ -117,6 +117,11 @@ Actualizado: 2026-12-15
   Equipamento na tabela de resultados. Patient-MCV/MCH/MCHC aguardam decisão.
 - L4 (Ião amónio, LQ 2105) rondas 25/1–25/3 e 26/1–26/2: só configuração (programa e analito
   Edeia 783); extractor 1.2.1 sem alterações. Testes golden com AEQ_REAL_PDF_DIR_L4.
+- L5 (Ácidos biliares, LQ 2520) rondas 25/1–25/2 e 26/1–26/2: só configuração (programa e analito
+  Edeia 792); extractor 1.2.1 sem alterações. Peer group com n=2 e sem z publicado → avaliado
+  frente a «todos». O relatório declara «cobas c502», fora de serviço desde 09/04/2024
+  (CRL-301, hoje c702): correcção do modelo mostrado aguarda decisão. Testes golden com
+  AEQ_REAL_PDF_DIR_L5.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
