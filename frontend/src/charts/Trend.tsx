@@ -18,11 +18,16 @@ export interface TrendPoint {
   highlight?: boolean
   /** Posição no eixo x (ronda) e nível/amostra dentro dela. */
   group?: string; level?: string
+  /** Troço da linha: pontos de troços diferentes (ex.: programas) não são unidos. */
+  run?: string
 }
 export interface Band { from: number; to: number; fill: string }
 
 interface Props {
   points: TrendPoint[]; bands: Band[]; limits?: number[]; yLabel: string; ariaLabel: string; minAbs: number
+  /** Rondas (``group``) a assinalar com uma barra azul no eixo x (as dos cartões do menu Analito);
+   *  não se sombreia a área, para não alterar a cor das faixas do critério. */
+  marked?: Set<string>
 }
 
 const W = 600, H = 260, L = 52, R = 584, T = 14, B = 214
@@ -40,7 +45,7 @@ function Marker({ shape, x, y, r, fill, cls }: { shape: Shape; x: number; y: num
   return <circle cx={x} cy={y} r={r} {...common} />
 }
 
-export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }: Props) {
+export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs, marked }: Props) {
   const [hover, setHover] = useState<TrendPoint | null>(null)
   const vals = points.map(p => p.value).filter((v): v is number => v !== null)
   const m = Math.max(minAbs, ...vals.map(Math.abs), ...limits.map(Math.abs)) * 1.1
@@ -76,7 +81,7 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
   const sx = (p: TrendPoint) => xs.get(p.key) ?? L
 
   // Linhas: no modo agrupado unem o mesmo nível (e série); senão, a mesma série.
-  const lineKey = (p: TrendPoint) => (grouped ? `${p.level ?? ''}|${p.series ?? ''}` : (p.series ?? ''))
+  const lineKey = (p: TrendPoint) => (grouped ? `${p.level ?? ''}|${p.series ?? ''}|${p.run ?? ''}` : (p.series ?? ''))
   const lines = [...new Set(points.map(lineKey))].map(k => {
     const pts = points.filter(p => lineKey(p) === k && p.value !== null)
     return { key: k, color: pts[0] ? colorOf(pts[0]) ?? '#9dc8f7' : '#9dc8f7', pts: pts.map(p => `${sx(p)},${sy(p.value as number)}`).join(' ') }
@@ -90,6 +95,10 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
         {bands.map((b, i) => (
           <rect key={i} x={L} width={R - L} y={sy(Math.min(m, b.to))} height={Math.max(0, sy(Math.max(-m, b.from)) - sy(Math.min(m, b.to)))} fill={b.fill} />
         ))}
+        {marked && groupCenters.filter(g => marked.has(g.label)).map(g => {
+          const gw = (R - L) / groupCenters.length
+          return <rect key={`sh${g.label}`} data-marked={g.label} x={g.x - gw / 2} y={B} width={gw} height={4} fill="#1b64be" />
+        })}
         {ticks.map(v => (
           <g key={v}>
             <line x1={L} x2={R} y1={sy(v)} y2={sy(v)} stroke={v === 0 ? '#9a9fa7' : '#eceef1'} />
@@ -106,7 +115,9 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs }:
           <polyline key={l.key} points={l.pts} fill="none" stroke={l.color} strokeOpacity={grouped || l.key ? 0.4 : 1} strokeWidth={grouped ? 1.5 : 2} />
         ))}
         {grouped && groupCenters.map(g => (
-          <text key={`x${g.label}`} x={g.x} y={B + 18} textAnchor="middle" fontSize="11" fill="#666">{g.label}</text>
+          <text key={`x${g.label}`} x={g.x} y={B + 18} textAnchor="middle" fontSize="11" fill="#666">
+            {g.label.split(' ').map((part, i) => <tspan key={i} x={g.x} dy={i ? 13 : 0}>{part}</tspan>)}
+          </text>
         ))}
         {points.map((p, i) => (
           <g key={p.key}>

@@ -210,6 +210,23 @@ def test_relatorio_mensal_json_e_excel(client: TestClient) -> None:
     assert "attachment" in x.headers["content-disposition"]
 
 
+def test_pesquisa_analitos(client: TestClient, conn: psycopg.Connection[Any]) -> None:
+    conn.execute(
+        "INSERT INTO aeq.scheme_analyte (scheme_id, edeia_code, parameter) "
+        "SELECT id, x.c, x.n FROM aeq.scheme, "
+        "(VALUES ('8', 'Colesterol'), ('1', 'Glicose')) x(c, n) "
+        "WHERE code = 'L2'"
+    )
+    idx = client.get("/api/pesquisa-analitos", headers=H).json()
+    [a] = idx["com_resultados"]
+    assert a["code"] == 8 and a["programas"] == ["L2"] and a["nomes_organizador"] == ["S-Chol"]
+    # Uma amostra em falha e outra aceitável: a ronda mostra a decisão mais grave.
+    assert a["ultima"] == {"programa": "L2", "ronda": "25/1", "decisao": "falha"}
+    # O colesterol já tem resultados: não aparece como «inscrito sem resultados».
+    assert idx["sem_resultados"] == [{"code": "1", "name": "Glicose", "programas": ["L2"]}]
+    assert client.get("/api/pesquisa-analitos").status_code == 401
+
+
 def test_relatorio_periodo_e_comprovativo(client: TestClient) -> None:
     client.post(
         "/api/datas-tratamento",

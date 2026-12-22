@@ -31,6 +31,7 @@ from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
 from aeq.services import (
+    analyte_search,
     auth,
     coverage,
     eqa_catalog_admin,
@@ -1163,6 +1164,12 @@ def analytes_with_results(conn: Conn, _: Reader) -> list[Any]:
         "FROM result_key rk JOIN analyte a ON a.code = rk.analyte_code "
         "JOIN scheme s ON s.id = rk.scheme_id GROUP BY a.code, a.name ORDER BY a.name",
     )
+
+
+@app.get("/api/pesquisa-analitos")
+def analyte_search_index(conn: Conn, _: Reader) -> dict[str, Any]:
+    """Índice da pesquisa do cabeçalho: analitos com resultados e inscritos sem resultados."""
+    return analyte_search.search_index(conn)
 
 
 @app.get("/api/relatorio-periodo")

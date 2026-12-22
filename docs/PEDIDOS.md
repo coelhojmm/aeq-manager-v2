@@ -68,6 +68,21 @@ Desenho recomendado (no separador «Desempenho (Pareto)», mesmo cálculo de `pe
 Limitação a explicitar no ecrã: N por célula é pequeno (2–8 respostas/ano por analito) — serve
 para localizar padrões persistentes (ex.: TnT 2025), não para comparar taxas entre células.
 
+## 7. Encontrar um analito em auditorias (pedido e desenho aprovados a 22/12/2026)
+Pedido: responder depressa a «mostre-me os 2 ou 3 últimos ensaios do analito X», pelo nome ou código
+Edeia, sem saber em que programa está.
+- **Pesquisa no cabeçalho**, em todos os menus (tecla `/`): nome, sigla, nome do organizador ou
+  código Edeia, sem acentos. Indica também os analitos inscritos sem resultados importados.
+- **Menu Analito** independente do programa: cartões das últimas 2, 3, 5 ou todas as rondas.
+  «Últimas N» = as N mais recentes pelo ano/número da ronda, em qualquer programa, com filtro.
+- **Avisos**: falhas ou avaliações técnicas pendentes fora da selecção; rondas mais recentes do
+  programa sem o analito; mudança de unidade; rondas sem data de tratamento.
+- **Comprovativo PDF** das rondas mostradas: é o relatório por período já existente, com o período
+  entre a primeira e a última data de tratamento. Se outra ronda cair nesse período, o ecrã di-lo.
+- O gráfico triângulo e a comparação entre equipamentos usam só o programa mais recente quando há
+  vários (a unidade pode diferir, ex.: Lp(a) em mg/l no L2 e nmol/l no L2.1).
+- Os rótulos de ronda têm de ser «AA/n»; outros formatos (ex.: UK NEQAS) exigem rever a ordenação.
+
 ## Outros pendentes já conhecidos
 - Gravar a avaliação entre equipamentos (< 2/3 ETa) e levá-la aos relatórios (hoje só no ecrã).
 - Registo de evolução dos casos (notas datadas).

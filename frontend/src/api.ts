@@ -54,6 +54,19 @@ export type Outcome = 'aceitavel' | 'falha' | 'pendente_eta' | 'nao_avaliavel' |
 
 export interface Scheme { id: number; code: string; name: string; provider: string; rounds: number; results: number }
 
+/** Índice da pesquisa de analitos do cabeçalho (22/12/2026). */
+export interface SearchAnalyte {
+  code: number; name: string; sigla: string | null
+  /** Nomes usados pelos organizadores («Leucocytes», «S-Chol»). */
+  nomes_organizador: string[]; programas: string[]
+  ultima: { programa: string; ronda: string; decisao: Outcome } | null
+}
+export interface SearchIndex {
+  com_resultados: SearchAnalyte[]
+  /** Inscritos num programa do catálogo, sem resultados importados. */
+  sem_resultados: { code: string; name: string; programas: string[] }[]
+}
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -83,6 +96,9 @@ export const api = {
   login: (username: string, password: string) => call<Me>('POST', '/api/sessao', { username, password }),
   logout: () => call<void>('DELETE', '/api/sessao'),
   schemes: () => call<Scheme[]>('GET', '/api/programas'),
+  /** Resultados de um analito em todos os programas (menu Analito). */
+  analyteResults: (analito: number) => call<ResultRow[]>('GET', `/api/resultados?analito=${analito}`),
+  searchIndex: () => call<SearchIndex>('GET', '/api/pesquisa-analitos'),
   results: (programa?: string) =>
     call<ResultRow[]>('GET', '/api/resultados' + (programa ? `?programa=${encodeURIComponent(programa)}` : '')),
 }
