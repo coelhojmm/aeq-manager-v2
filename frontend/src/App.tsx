@@ -116,7 +116,12 @@ export default function App() {
       {failure === null && view === 'analyte' && <Analyte rows={rows} analyte={analyte} onAnalyte={setAnalyte} me={me} onChanged={changed} onTreat={setFailure} />}
       {failure === null && view === 'reports' && <Reports me={me} onTreat={setFailure} />}
       {failure === null && view === 'sigma' && <Sigma />}
-      {failure === null && view === 'performance' && <Performance onAnalyte={c => { setAnalyte(c); setView('analyte') }} />}
+      {/* Fica montada (escondida) enquanto se trata uma falha, para voltar ao mesmo mapa e célula. */}
+      {view === 'performance' && (
+        <div hidden={failure !== null}>
+          <Performance onAnalyte={c => { setAnalyte(c); setView('analyte') }} onTreat={setFailure} version={version} />
+        </div>
+      )}
       {failure === null && view === 'equipment' && <Equipment me={me} />}
       {failure === null && view === 'programs' && <Programs me={me} />}
       {failure === null && view === 'records' && <Records me={me} scheme={scheme} rows={rows} onChanged={changed} onTreat={setFailure} />}

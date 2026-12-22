@@ -305,6 +305,37 @@ export const performanceApi = {
   xlsxUrl: (q: PerfQuery) => `/api/desempenho.xlsx?${perfQuery(q)}`,
 }
 
+// ---- Mapas de calor do Pareto (22/12/2026) ------------------------------------------------------
+export interface HeatFailure {
+  result_key_id: number; analito: string; programa: string; ronda: string; amostra: string; equipamento: string
+  bias_pct: string | null; eta_pct: string | null; sdi: string | null; causa: string | null
+}
+/** null = SEM DADOS (diferente de 0 falhas); n = 0 → só pendentes, não avaliáveis ou excluídos. */
+export type HeatCell = null | {
+  n: number; falhas: number; taxa_pct: string | null; ic95_pct: [string, string] | null
+  pendentes: number; nao_avaliaveis: number; outros_fora: number; nao_imputaveis: number
+  bias_eta_mediana: string | null; bias_eta_max: string | null; amostras_repetidas: boolean; resultados_falha: HeatFailure[]
+}
+export interface HeatAnalyte { codigo_edeia: number; analito: string; programas: string[]; total: HeatCell; celulas: HeatCell[] }
+export interface HeatArea { subarea: string; total: HeatCell; celulas: HeatCell[]; analitos: HeatAnalyte[] }
+export interface GlobalHeat {
+  versao: string; desde: string; ate: string; programas: string[]; colunas: string[]; total: HeatCell
+  analitos_avaliados: number; analitos_com_falha: number; subareas: HeatArea[]; ensaios_sem_data_tratamento: string[]
+}
+export interface AnnualLine { codigo_edeia: number; analito: string; programa: string; distinguir: boolean; unidades: string[]; total: HeatCell; celulas: HeatCell[] }
+export interface AnnualHeat {
+  versao: string; ensaios: { codigo: string; programas: string[] }[]; ensaio: string | null
+  anos: { ano: number; rondas: string[] }[]; linhas: AnnualLine[]; ensaios_sem_data_tratamento: string[]
+}
+export const heatApi = {
+  global: (q: { desde: string; ate: string; programas: string[] }) => {
+    const p = new URLSearchParams({ desde: q.desde, ate: q.ate })
+    q.programas.forEach(c => p.append('programa', c))
+    return call<GlobalHeat>('GET', `/api/mapa-calor/global?${p}`)
+  },
+  annual: (ensaio: string | null) => call<AnnualHeat>('GET', `/api/mapa-calor/anual${ensaio ? `?ensaio=${encodeURIComponent(ensaio)}` : ''}`),
+}
+
 // ---- Sigma AEQ por falhas do método (especificação de 18/12/2026) -------------------------------
 export interface SigmaValue {
   failures: number; opportunities: number; shift: number
