@@ -1,6 +1,6 @@
 // Tabela de resultados: uma linha por resultado, peer e «todos» lado a lado em cada estatística.
 // O losango assinala a média usada como alvo na decisão (a escolha vem do servidor; aqui só se mostra).
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { GroupLiteral, ResultRow } from '../api'
 import { dec, decisionTarget, instrumentLabel, instrumentTitle, lit, OUTCOME, referenceOf, shortName, shownMetric, shownValue, type Reference } from '../format'
 
@@ -52,7 +52,21 @@ function ReferenceDetail({ r, reference }: { r: ResultRow; reference: Reference 
   )
 }
 
-export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: number) => void }) {
+interface Props {
+  rows: ResultRow[]; onTreat?: (id: number) => void
+  /** Abre o menu Analito a partir do nome (22/12/2026). */
+  onAnalyte?: (r: ResultRow) => void
+  /** Resultado de onde se saiu para o menu Analito: ao voltar, a tabela abre nessa linha. */
+  returnTo?: number | null
+}
+
+export function Results({ rows, onTreat, onAnalyte, returnTo }: Props) {
+  const back = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    back.current?.scrollIntoView?.({ block: 'center' })
+    back.current?.focus({ preventScroll: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao entrar no menu
+  }, [])
   const [openId, setOpenId] = useState<number | null>(null)
   const references = rows.map(referenceOf)
   // Uma ronda única mostra-se uma só vez, por cima da tabela. O equipamento fica sempre ao lado do
@@ -123,7 +137,10 @@ export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: n
                 <Fragment key={r.result_key_id}>
                   <tr className={repeated ? undefined : 'first'}>
                     <th scope="row" className={`an${repeated ? ' rep' : ''}`} title={r.analyte_name}>
-                      {shortName(r.analyte_name)}<div className="sub">{r.unit ?? '—'}</div>
+                      {onAnalyte
+                        ? <button type="button" className="an-link" ref={returnTo === r.result_key_id ? back : undefined} tabIndex={repeated ? -1 : undefined}
+                            title={`${r.analyte_name}: ver todas as rondas no menu Analito`} onClick={() => onAnalyte(r)}>{shortName(r.analyte_name)}</button>
+                        : shortName(r.analyte_name)}<div className="sub">{r.unit ?? '—'}</div>
                     </th>
                     {!round && <td>{r.round_label}</td>}
                     <td>{r.sample_label}</td>

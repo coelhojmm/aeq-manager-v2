@@ -75,6 +75,9 @@ Edeia, sem saber em que programa está.
   código Edeia, sem acentos. Indica também os analitos inscritos sem resultados importados.
 - **Menu Analito** independente do programa: cartões das últimas 2, 3, 5 ou todas as rondas.
   «Últimas N» = as N mais recentes pelo ano/número da ronda, em qualquer programa, com filtro.
+- **Resultados → Analito**: o nome do analito na tabela Resultados é uma ligação. A ronda da linha
+  fica assinalada, e aparecem as rondas necessárias para a incluir. Para voltar basta o menu
+  Resultados, que mantém programa e ronda e abre na linha de onde se saiu (sem botão «Voltar»).
 - **Avisos**: falhas ou avaliações técnicas pendentes fora da selecção; rondas mais recentes do
   programa sem o analito; mudança de unidade; rondas sem data de tratamento.
 - **Comprovativo PDF** das rondas mostradas: é o relatório por período já existente, com o período

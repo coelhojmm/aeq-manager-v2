@@ -16,9 +16,9 @@ function EtaBar({ r }: { r: ResultRow }) {
   )
 }
 
-interface Props { rounds: Round[]; dates: Map<string, string | null>; showInst: boolean; selected: number | null; onSelect: (id: number) => void; onTreat?: (id: number) => void }
+interface Props { rounds: Round[]; dates: Map<string, string | null>; showInst: boolean; selected: number | null; onSelect: (id: number) => void; originKey?: string; onTreat?: (id: number) => void }
 
-export function RoundCards({ rounds, dates, showInst, selected, onSelect, onTreat }: Props) {
+export function RoundCards({ rounds, dates, showInst, selected, onSelect, originKey, onTreat }: Props) {
   return (
     <div className="rounds">
       {rounds.map(g => {
@@ -28,9 +28,9 @@ export function RoundCards({ rounds, dates, showInst, selected, onSelect, onTrea
         const units = [...new Set(g.rows.map(r => r.unit).filter(Boolean))].join(' / ')
         const toTreat = g.rows.filter(r => effective(r) === 'falha' || effective(r) === 'avaliacao_tecnica')
         return (
-          <article key={g.key} className="round" aria-label={`${g.scheme} ${g.label}`}>
+          <article key={g.key} className={`round ${g.key === originKey ? 'origin' : ''}`} aria-label={`${g.scheme} ${g.label}`}>
             <div className="round-h">
-              <span><strong>{g.label}</strong> <span className="muted">{g.scheme} · {treated ? treated.split('-').reverse().join('/') : 'sem data de tratamento'}{units && ` · ${units}`}</span></span>
+              <span><strong>{g.label}</strong> <span className="muted">{g.scheme} · {treated ? treated.split('-').reverse().join('/') : 'sem data de tratamento'}{units && ` · ${units}`}</span>{g.key === originKey && <> <span className="chip" title="Ronda de onde abriu este analito">origem</span></>}</span>
               <span className={`b ${OUTCOME[w].cls}`}>{w === 'avaliacao_tecnica' ? 'Aval. técnica' : OUTCOME[w].label}{w !== 'aceitavel' && g.rows.length > 1 && ` (${n} de ${g.rows.length})`}</span>
             </div>
             <div style={{ overflowX: 'auto' }}>

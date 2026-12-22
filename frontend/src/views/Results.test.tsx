@@ -98,3 +98,13 @@ test('«Tratar falha» e decisão final mantêm-se', () => {
   fireEvent.click(screen.getByText('Tratar falha'))
   expect(onTreat).toHaveBeenCalledWith(1)
 })
+
+test('o nome do analito abre o menu Analito com a ronda da linha; ao voltar, foca essa linha', () => {
+  const onAnalyte = vi.fn()
+  const rows = [row({ round_label: '25/1' }), row({ result_key_id: 2, round_label: '25/2' })]
+  render(<Results rows={rows} onAnalyte={onAnalyte} returnTo={2} />)
+  const links = screen.getAllByRole('button', { name: 'Colesterol total' })
+  expect(links[1]).toHaveFocus()
+  fireEvent.click(links[0])
+  expect(onAnalyte).toHaveBeenCalledWith(rows[0])
+})
