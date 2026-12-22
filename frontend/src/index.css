@@ -76,6 +76,9 @@ th .sub { text-transform:none; letter-spacing:0; }
 .rep-res td { padding:6px 8px; font-size:12px; }
 .rep-res td.ug { background:#fdf6d8; }
 .t.nosticky th { position:static; }
+/* Tabela por analito: colunas estreitas para caber ao lado do gráfico. */
+.t.compact th { padding:8px 7px; } .t.compact td { padding:7px; white-space:nowrap; }
+.t.compact tr.round-end td { border-bottom:2px solid #9aa1ab; }
 /* Tabela Resultados: cabeçalho de dois níveis e coluna Analito fixos; peer | todos lado a lado. */
 .res-head { display:flex; flex-wrap:wrap; gap:4px 18px; align-items:baseline; font-size:13px; }
 .res-head.muted { font-size:12px; }

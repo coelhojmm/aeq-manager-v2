@@ -2,12 +2,7 @@
 // O losango assinala a média usada como alvo na decisão (a escolha vem do servidor; aqui só se mostra).
 import { Fragment, useState } from 'react'
 import type { GroupLiteral, ResultRow } from '../api'
-import { dec, decisionTarget, instrumentLabel, instrumentTitle, lit, OUTCOME, referenceOf, roundDec, shortName, shownValue, signed, type Reference } from '../format'
-
-// Valores calculados pela aplicação mostram-se arredondados (exacto no título da célula).
-function shown(value: string | null, origin: string | null, places: number): string {
-  return signed(origin === 'calculado' ? roundDec(value, places) : value)
-}
+import { dec, decisionTarget, instrumentLabel, instrumentTitle, lit, OUTCOME, referenceOf, shortName, shownMetric, shownValue, type Reference } from '../format'
 
 /** Aviso «só peer»: explica a escolha do grupo, não a dispersão; mostra-se no detalhe. */
 const ONLY_PEER = 'Só frente ao peer group'
@@ -146,10 +141,10 @@ export function Results({ rows, onTreat }: { rows: ResultRow[]; onTreat?: (id: n
                     <td className={cls('all')}>{cvFlags && <span title={cvFlags}>⚠ </span>}{lit(all?.cv)}</td>
                     <td className={cls('peer')}>{lit(peer?.n)}</td><td className={cls('all')}>{lit(all?.n)}</td>
                     <td className="r num b0" title={r.sdi_origin ? `SDI ${r.sdi_origin}: ${r.sdi}` : undefined}>
-                      {shown(r.sdi, r.sdi_origin, 2)}<i className="calc">{r.sdi_origin === 'calculado' && 'c'}</i>
+                      {shownMetric(r.sdi, r.sdi_origin, 2)}<i className="calc">{r.sdi_origin === 'calculado' && 'c'}</i>
                     </td>
                     <td className="r num" title={r.bias_origin ? `BIAS ${r.bias_origin}: ${r.bias_pct}` : undefined}>
-                      {shown(r.bias_pct, r.bias_origin, 1)}<i className="calc">{r.bias_origin === 'calculado' && 'c'}</i>
+                      {shownMetric(r.bias_pct, r.bias_origin, 1)}<i className="calc">{r.bias_origin === 'calculado' && 'c'}</i>
                     </td>
                     <td className="r num">{dec(r.eta_pct)}</td>
                     <td>

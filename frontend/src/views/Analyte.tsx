@@ -6,12 +6,14 @@ import { EtaTriangle } from '../charts/EtaTriangle'
 import { etaOf } from '../charts/geometry'
 import { INSTRUMENT_COLORS, instrumentsOf } from '../charts/instruments'
 import { Trend, type TrendPoint } from '../charts/Trend'
-import { dec, decisionTarget, OUTCOME, roundDec, sortRounds, shownValue } from '../format'
+import { dec, decisionTarget, OUTCOME, referenceOf, roundDec, shownMetric, sortRounds, shownValue } from '../format'
 import { instrumentLabel, instrumentTitle } from '../format'
 import { InstrumentComparison } from './InstrumentComparison'
 import { ResultPanel } from './ResultPanel'
 
 const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
+/** Grupo a que se referem o alvo, o N, o SDI e o BIAS% da linha. */
+const GROUP_LABEL = { peer: 'peer', all: 'todos', independent: 'organiz.' }
 
 interface Props { rows: ResultRow[]; analyte: number | null; onAnalyte: (code: number) => void; me: Me; onChanged: () => void; onTreat?: (id: number) => void }
 
@@ -48,6 +50,11 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Pr
   })
   const unit = all.find(r => r.unit)?.unit ?? ''
   const showInst = all.some(r => r.instrument || r.instrument_declared)
+
+  const withNotes = ar.some(r => r.comment_count || r.case_count)
+  // Alvo do peer com n < 10 (sem grupo válido): mesmo losango vazio da tabela Resultados.
+  const isWeak = (r: ResultRow) => r.decision_group === null && referenceOf(r) === 'peer'
+  const calculated = ar.some(r => r.bias_origin === 'calculado' || r.sdi_origin === 'calculado')
 
   if (code === null) return <div className="card muted">Sem resultados.</div>
   return (
@@ -93,27 +100,61 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Pr
         </section>
       )}
       <div className="row">
-        <section className="card">
+        <section className="card" style={{ flex: '1 1 400px' }}>
           <h2>Gráfico triângulo do ETa</h2>
           <EtaTriangle rows={ar} eta={eta} rounds={rounds} unit={unit} />
         </section>
-        <section className="card">
+        <section className="card" style={{ flex: '1.5 1 640px' }}>
           <h2>Resultados do analito</h2>
-          <table className="t">
-            <thead><tr><th>Ronda</th><th>Amostra</th>{showInst && <th>Equipamento</th>}<th className="r">Resultado</th><th className="r" title="Alvo do grupo usado na decisão: peer (alvo do organizador) ou «todos» (média de todos os métodos)">Alvo</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
-            <tbody>
-              {ar.map(r => (
-                <tr key={r.result_key_id} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
-                  <td>{r.round_label}</td><td>{r.sample_label}</td>
-                  {showInst && <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
-                  <td className="r num">{shownValue(r)}</td><td className="r num">{dec(decisionTarget(r))}</td>
-                  <td>{r.decision_group ?? '—'}</td>
-                  <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span>{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={e => { e.stopPropagation(); onTreat(r.result_key_id) }}>Tratar falha</button></>}</td>
-                  <td className="muted">{r.comment_count ? `${r.comment_count} coment.` : ''}{r.case_count ? ` · ${r.case_count} caso(s)` : ''}</td>
+          <div style={{ overflowX: 'auto' }}>
+            <table className="t compact">
+              <thead>
+                <tr>
+                  <th>Ronda</th><th>Amostra</th>{showInst && <th title="Equipamento">Equip.</th>}
+                  <th className="r" title="Resultado do laboratório">Lab.</th>
+                  <th className="r" title="Alvo do grupo usado na decisão: peer (alvo do organizador) ou «todos» (média de todos os métodos)">Alvo</th>
+                  <th title="Grupo a que se referem o alvo, o N, o SDI e o BIAS%">Grupo</th>
+                  <th className="r" title="Número de resultados do grupo usado como alvo">N</th>
+                  <th className="r">SDI</th><th className="r">BIAS%</th>
+                  <th>Decisão</th>{withNotes && <th>Notas</th>}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {ar.map((r, i) => {
+                  const reference = referenceOf(r)
+                  // Linha mais grossa entre rondas (pedido de José Coelho, 22/12/2026).
+                  const roundEnd = i < ar.length - 1 && ar[i + 1].round_label !== r.round_label
+                  return (
+                    <tr key={r.result_key_id} className={roundEnd ? 'round-end' : undefined} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
+                      <td>{r.round_label}</td><td>{r.sample_label}</td>
+                      {showInst && <td title={instrumentTitle(r) ?? instrumentLabel(r)}>{instrumentLabel(r).replace(/^cobas\s+/i, '')}</td>}
+                      <td className="r num used">{shownValue(r)}</td>
+                      <td className="r num">{isWeak(r) && <span className="mark">◇</span>}{dec(decisionTarget(r))}</td>
+                      <td title={r.comparison_reason}>{reference ? GROUP_LABEL[reference] : '—'}</td>
+                      <td className="r num">{r.group_n ?? '—'}</td>
+                      <td className="r num" title={r.sdi_origin ? `SDI ${r.sdi_origin}: ${r.sdi}` : undefined}>
+                        {shownMetric(r.sdi, r.sdi_origin, 2)}{calculated && <i className="calc">{r.sdi_origin === 'calculado' && 'c'}</i>}
+                      </td>
+                      <td className="r num" title={r.bias_origin ? `BIAS ${r.bias_origin}: ${r.bias_pct}` : undefined}>
+                        {shownMetric(r.bias_pct, r.bias_origin, 1)}{calculated && <i className="calc">{r.bias_origin === 'calculado' && 'c'}</i>}
+                      </td>
+                      <td>
+                        <span className={`b ${OUTCOME[r.outcome].cls}`} title={OUTCOME[r.outcome].label}>{r.outcome === 'avaliacao_tecnica' ? 'Aval. técnica' : OUTCOME[r.outcome].label}</span>
+                        {onTreat && TREATABLE.has(r.outcome) && <> <button type="button" className="lnkbtn" title="Tratar falha" aria-label="Tratar falha" onClick={e => { e.stopPropagation(); onTreat(r.result_key_id) }}>Tratar</button></>}
+                      </td>
+                      {withNotes && <td className="muted" title={`${r.comment_count} comentário(s), ${r.case_count} caso(s)`}>{[r.comment_count ? `${r.comment_count} com.` : '', r.case_count ? `${r.case_count} caso${r.case_count > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</td>}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          {(ar.some(isWeak) || calculated) && (
+            <div className="res-head muted">
+              {ar.some(isWeak) && <span><span className="mark">◇</span> Alvo do peer com n &lt; 10: decide só o BIAS%</span>}
+              {calculated && <span><i className="calc">c</i> Calculado pela aplicação</span>}
+            </div>
+          )}
           <div className="muted">Clique numa linha para ver o detalhe e comentar.</div>
         </section>
       </div>
