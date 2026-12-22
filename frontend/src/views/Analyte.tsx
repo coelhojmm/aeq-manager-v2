@@ -120,10 +120,12 @@ export function Analyte({ rows, analyte, onAnalyte, me, onChanged, onTreat }: Pr
                 </tr>
               </thead>
               <tbody>
-                {ar.map(r => {
+                {ar.map((r, i) => {
                   const reference = referenceOf(r)
+                  // Linha mais grossa entre rondas (pedido de José Coelho, 22/12/2026).
+                  const roundEnd = i < ar.length - 1 && ar[i + 1].round_label !== r.round_label
                   return (
-                    <tr key={r.result_key_id} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
+                    <tr key={r.result_key_id} className={roundEnd ? 'round-end' : undefined} onClick={() => setSelected(r.result_key_id)} style={{ cursor: 'pointer', background: selected === r.result_key_id ? '#eef5fd' : undefined }}>
                       <td>{r.round_label}</td><td>{r.sample_label}</td>
                       {showInst && <td title={instrumentTitle(r) ?? instrumentLabel(r)}>{instrumentLabel(r).replace(/^cobas\s+/i, '')}</td>}
                       <td className="r num used">{shownValue(r)}</td>

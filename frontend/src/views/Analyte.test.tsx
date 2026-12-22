@@ -34,6 +34,11 @@ test('peer com n < 10 leva ◇; sem alvo, SDI e BIAS% ficam «—» e não zero'
   expect(texts()[1].slice(3, 8)).toEqual(['—', '—', '1', '—', '—'])
 })
 
+test('linha mais grossa só na passagem de uma ronda para a seguinte', () => {
+  show([row(), row({ result_key_id: 2, sample_label: 'S002' }), row({ result_key_id: 3, round_label: '25/2' }), row({ result_key_id: 4, round_label: '25/2', sample_label: 'S002' })])
+  expect(within(table()).getAllByRole('row').slice(1).map(r => r.className)).toEqual(['', 'round-end', '', ''])
+})
+
 test('Equip. omite a marca «cobas» e guarda o texto do relatório na dica', () => {
   show([row({ instrument_declared: 'cobas e801', instrument_reported: 'cobas e801' })])
   expect(texts()[0][2]).toBe('e801')
