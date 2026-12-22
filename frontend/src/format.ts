@@ -94,6 +94,11 @@ export function roundDec(value: string | null | undefined, places: number): stri
   return /^[0.]+$/.test(out) ? out : sign + out
 }
 
+/** SDI ou BIAS% com sinal; os calculados pela aplicação mostram-se arredondados (exacto no título da célula). */
+export function shownMetric(value: string | null, origin: string | null, places: number): string {
+  return signed(origin === 'calculado' ? roundDec(value, places) : value)
+}
+
 /** Onde está o alvo da decisão: na média do peer, na de todos, num valor independente ou em nenhum. */
 export type Reference = 'peer' | 'all' | 'independent' | null
 
