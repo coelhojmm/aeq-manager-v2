@@ -3,7 +3,7 @@
 Aplicação de gestão da Avaliação Externa da Qualidade (AEQ) de um laboratório clínico:
 receção de relatórios dos organizadores, extração, validação, avaliação, casos/CAPA e relatório mensal.
 
-Estado actual: importação Labquality (L2, L2.1, L4, L5, L6, L13, L15, L77), avaliação pelo critério do departamento,
+Estado actual: importação Labquality (L2, L2.1, L4, L5, L6, L13, L15, L16, L18, L77), avaliação pelo critério do departamento,
 registos/casos, API, interface web, relatório mensal, catálogo AEQ e equipamentos (ver `STATUS.md`).
 
 ## Usar a aplicação no seu computador

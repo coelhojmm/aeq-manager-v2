@@ -7,7 +7,9 @@ Layout suportado (versão ``labquality.lab_report.v1``), uma página por analito
     "<grupo do método>" e "All methods";
   * tabela de histórico: Round, Sample, x/xpt, Result, diff%, z-score. Desde 2025/2 (L13) a
     coluna Sample pode vir em duas linhas ("Specimen" / "S002"); a 2.ª linha só tem o código
-    da amostra e é lida em conjunto com a 1.ª (versão 1.1.0).
+    da amostra e é lida em conjunto com a 1.ª (versão 1.1.0);
+  * opcionalmente (L18), uma tabela qualitativa por amostra: contagens por método e classe, com as
+    classes aceites a verde e o resultado do laboratório assinalado por uma imagem (versão 1.3.0).
 
 O parser lê palavras com coordenadas (pdfplumber), associa cada valor à coluna cujo cabeçalho
 está alinhado com ele e guarda SEMPRE o texto literal, a página e a caixa (bbox) de origem.
@@ -30,7 +32,7 @@ import pdfplumber
 from pydantic import BaseModel, Field
 
 PARSER_ID = "labquality.lab_report"
-PARSER_VERSION = "1.2.1"
+PARSER_VERSION = "1.3.0"
 CONTRACT_VERSION = "1"
 
 _TITLE_RE = re.compile(
@@ -86,12 +88,25 @@ class HistoryRow(BaseModel):
     evidence: Evidence
 
 
+class QualitativeTable(BaseModel):
+    """Tabela qualitativa de uma amostra (literais). Contagens «-» ficam como impressas."""
+
+    sample_label: str
+    result_literal: str | None  # classe com a marca do laboratório; None se não houver marca única
+    method_literal: str | None  # linha (método) onde está a marca
+    accepted: list[str] = Field(default_factory=list)  # classes a verde na linha do laboratório
+    peer_counts: dict[str, str] = Field(default_factory=dict)
+    all_counts: dict[str, str] = Field(default_factory=dict)
+    evidence: Evidence
+
+
 class AnalytePage(BaseModel):
     page: int
     analyte_literal: str
     instrument_literal: str | None
     blocks: list[SampleBlock] = Field(default_factory=list)
     history: list[HistoryRow] = Field(default_factory=list)
+    qualitative: list[QualitativeTable] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -352,6 +367,102 @@ def _parse_history(
     return rows, header_line[0].top
 
 
+def _is_green(color: Any) -> bool:
+    if not isinstance(color, (tuple, list)) or len(color) != 3:
+        return False
+    red, green, blue = (float(c) for c in color)
+    return green > 0.9 and red < 0.9 and blue < 0.9
+
+
+def _covers(obj: Any, x: float, y: float) -> bool:
+    return bool(obj["x0"] <= x <= obj["x1"] and obj["top"] <= y <= obj["bottom"])
+
+
+def _parse_qualitative(
+    page: Any, lines: list[list[_Word]], page_no: int
+) -> tuple[list[QualitativeTable], list[str]]:
+    """Tabelas «Methodics | classe… | Total», uma por amostra.
+
+    As colunas vêm dos rectângulos do cabeçalho (os nomes das classes têm várias palavras). O
+    resultado do laboratório não é texto: é a única imagem dentro da tabela.
+    """
+    tables: list[QualitativeTable] = []
+    warnings: list[str] = []
+    for i, header in enumerate(lines):
+        if header[0].text != "Methodics" or header[-1].text != "Total":
+            continue
+        before = lines[i - 1] if i else []
+        sample = before[1].text if len(before) == 2 and before[0].text == "Sample" else ""
+        if not _SAMPLE_RE.match(sample):
+            warnings.append(f"Tabela qualitativa sem amostra identificada na página {page_no}")
+            continue
+        body = []
+        for line in lines[i + 1 :]:
+            body.append(line)
+            if line[0].text == "Total":
+                break
+        mid = (header[0].top + header[0].bottom) / 2
+        spans = sorted(
+            {
+                (round(float(c["x0"]), 1), round(float(c["x1"]), 1))
+                for c in page.rects
+                if c["top"] <= mid <= c["bottom"] and c["bottom"] - c["top"] < 40
+            }
+        )
+        columns = {
+            " ".join(w.text for w in header if x0 <= w.x0 < x1): (x0, x1) for x0, x1 in spans
+        }
+        columns.pop("Methodics", None)
+        if not body or body[-1][0].text != "Total" or "Total" not in columns:
+            warnings.append(f"Tabela qualitativa da amostra {sample} incompleta — não lida")
+            continue
+
+        def counts(
+            line: list[_Word], cols: dict[str, tuple[float, float]] = columns
+        ) -> dict[str, str]:
+            return {
+                name: next((w.text for w in reversed(line) if x0 <= w.x0 < x1), "")
+                for name, (x0, x1) in cols.items()
+            }
+
+        marks = [
+            ((m["x0"] + m["x1"]) / 2, (m["top"] + m["bottom"]) / 2)
+            for m in page.images
+            if header[0].bottom < (m["top"] + m["bottom"]) / 2 < body[-1][0].bottom
+        ]
+        classes = {k: v for k, v in columns.items() if k != "Total"}
+        table = QualitativeTable(
+            sample_label=sample,
+            result_literal=None,
+            method_literal=None,
+            all_counts=counts(body[-1]),
+            evidence=Evidence(page=page_no, bbox=_union_bbox(header + body[-1])),
+        )
+        tables.append(table)
+        if len(marks) != 1:
+            warnings.append(
+                f"Amostra {sample}: {len(marks)} marcas do laboratório na tabela qualitativa "
+                "(esperada 1) — resultado qualitativo não lido"
+            )
+            continue
+        x, y = marks[0]
+        own = min(body, key=lambda ln: abs((ln[0].top + ln[0].bottom) / 2 - y))
+        first_col = min(x0 for x0, _ in columns.values())
+        table.result_literal = next((c for c, (x0, x1) in classes.items() if x0 <= x < x1), None)
+        table.method_literal = " ".join(w.text for w in own if w.x0 < first_col)
+        table.peer_counts = counts(own)
+        table.accepted = [
+            c
+            for c, (x0, x1) in classes.items()
+            if any(
+                _is_green(r.get("non_stroking_color")) and _covers(r, (x0 + x1) / 2, y)
+                for r in page.rects
+            )
+        ]
+        table.evidence = Evidence(page=page_no, bbox=_union_bbox(own))
+    return tables, warnings
+
+
 def _assign_samples(page: AnalytePage) -> None:
     """Associa cada bloco de estatística a uma amostra da ronda actual.
 
@@ -441,6 +552,8 @@ def parse_pdf(path: Path) -> LabqualityReport:
             if not any(r.is_current_round for r in ap.history):
                 ap.warnings.append(f"Sem linhas da ronda actual {current} no histórico")
             _assign_samples(ap)
+            ap.qualitative, qual_warnings = _parse_qualitative(page, lines, page_no)
+            ap.warnings.extend(qual_warnings)
             report.pages.append(ap)
         if not report.pages:
             raise UnsupportedLayoutError("Nenhuma página de analito reconhecida")

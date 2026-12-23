@@ -11,6 +11,10 @@ Fluxo, numa só transacção (tudo ou nada):
      valores diferentes → nova versão + correction_event (nada é apagado).
   6. Entrada no audit_log.
 
+Resultados qualitativos (L18): ficam no RAW, na linha do resultado quantitativo da amostra. Uma
+amostra só com resultado qualitativo tem linha própria no RAW, não é projectada e gera um aviso:
+o critério qualitativo do departamento ainda não está no motor de avaliação.
+
 Linhas duplicadas para a mesma chave no mesmo documento (ex.: AMH com duas linhas por
 amostra): conta a PRIMEIRA linha de cada amostra (regra confirmada pelo responsável
 científico em 15/12/2026 para a AMH, ronda 25/1); as seguintes ficam no RAW, não são
@@ -38,6 +42,7 @@ from aeq.extraction.labquality import (
     GroupStats,
     HistoryRow,
     LabqualityReport,
+    QualitativeTable,
     SampleBlock,
     parse_pdf,
 )
@@ -79,6 +84,49 @@ def _stats(g: GroupStats | None) -> dict[str, str | None] | None:
         "n": g.n_literal,
         "unit": g.unit_literal,
     }
+
+
+def _qualitative(q: QualitativeTable | None) -> dict[str, Any] | None:
+    if q is None:
+        return None
+    return {
+        "result": q.result_literal,
+        "method": q.method_literal,
+        "accepted": q.accepted,
+        "peer": q.peer_counts,
+        "all": q.all_counts,
+    }
+
+
+def _import_qualitative_only(
+    conn: psycopg.Connection[Any], out: ImportReport, run_id: int, page: AnalytePage
+) -> None:
+    """Amostras da ronda sem resultado quantitativo (ex.: negativas): só RAW, com aviso."""
+    quantitative = {h.sample_label for h in page.history if h.is_current_round}
+    for q in page.qualitative:
+        if q.sample_label in quantitative:
+            continue
+        conn.execute(
+            "INSERT INTO raw_result (extraction_run_id, page, bbox, sample_label, "
+            "provider_analyte, comparison_group, result_literal, metrics_literal) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                run_id,
+                q.evidence.page,
+                list(q.evidence.bbox) if q.evidence.bbox else None,
+                q.sample_label,
+                page.analyte_literal,
+                q.method_literal,
+                q.result_literal,
+                Jsonb({"instrument": page.instrument_literal, "qualitative": _qualitative(q)}),
+            ),
+        )
+        out.raw_rows += 1
+        out.not_projected += 1
+        out.warnings.append(
+            f"{page.analyte_literal} {q.sample_label}: só resultado qualitativo "
+            f"({q.result_literal or 'não lido'}) — fica no RAW, sem avaliação"
+        )
 
 
 def _current_rows(page: AnalytePage) -> list[tuple[HistoryRow, SampleBlock | None]]:
@@ -194,6 +242,8 @@ def import_labquality_pdf(
             code = catalog.ensure_analyte_mapping(conn, page_scheme_id, entry) if entry else None
             if entry is None:
                 out.warnings.append(f"Analito sem mapeamento: '{page.analyte_literal}'")
+            qualitative = {q.sample_label: q for q in page.qualitative}
+            _import_qualitative_only(conn, out, run_id, page)
             for h, block in _current_rows(page):
                 peer = block.peer if block else None
                 raw = conn.execute(
@@ -223,6 +273,11 @@ def import_labquality_pdf(
                                 "outlier": bool(block and block.outlier_flag),
                                 "block_mapping": block.mapping if block else None,
                             }
+                            | (
+                                {"qualitative": _qualitative(qualitative[h.sample_label])}
+                                if h.sample_label in qualitative
+                                else {}
+                            )
                         ),
                     ),
                 ).fetchone()

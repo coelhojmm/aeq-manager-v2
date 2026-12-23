@@ -16,6 +16,7 @@ from lq_synth import make_file as _file
 from lq_synth import page as _page
 from lq_synth import report as _report
 
+from aeq.extraction.labquality import Evidence, QualitativeTable
 from aeq.services.importer import import_labquality_pdf
 
 
@@ -232,3 +233,32 @@ def test_programa_de_destino_inexistente_recusa(
         import_labquality_pdf(
             conn, _file(tmp_path, "a.pdf", b"A"), storage_dir=tmp_path, actor="t", report=rep
         )
+
+
+def _qualitative(sample: str, result: str | None) -> QualitativeTable:
+    return QualitativeTable(
+        sample_label=sample,
+        result_literal=result,
+        method_literal="Peer",
+        accepted=["Negative"],
+        peer_counts={"Negative": "39", "Total": "40"},
+        all_counts={"Negative": "76", "Total": "77"},
+        evidence=Evidence(page=1, bbox=(1.0, 2.0, 3.0, 4.0)),
+    )
+
+
+def test_qualitativos_ficam_no_raw(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
+    """Amostra só qualitativa: linha própria no RAW, com aviso, sem resultado projectado."""
+    pg = _page("S-Chol", [("S002", "5.20", "5.30")])
+    pg.qualitative = [_qualitative("S001", "Negative"), _qualitative("S002", "Positive")]
+    out = import_labquality_pdf(
+        conn, _file(tmp_path, "q.pdf", b"Q"), storage_dir=tmp_path, actor="t", report=_report([pg])
+    )
+    assert (out.raw_rows, out.projected, out.not_projected) == (2, 1, 1)
+    assert "S001: só resultado qualitativo (Negative)" in out.warnings[0]
+    rows = conn.execute(
+        "SELECT sample_label, result_literal, metrics_literal->'qualitative'->>'result' "
+        "FROM raw_result ORDER BY sample_label"
+    ).fetchall()
+    assert rows == [("S001", "Negative", "Negative"), ("S002", "5.30", "Positive")]
+    assert _count(conn, "v_result_current") == 1
