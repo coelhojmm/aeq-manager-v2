@@ -135,6 +135,11 @@ Actualizado: 2026-12-15
   também as tabelas qualitativas (classe do laboratório, classes aceites, contagens) e guarda-as no
   RAW. As amostras só qualitativas (25/1 S001 e 26/2 S002) não são projectadas nem avaliadas: falta
   o critério qualitativo no motor. Testes golden com AEQ_REAL_PDF_DIR_L18.
+- L32 (Leucograma 5-part, LQ 4233) rondas 25/1–25/4 e 26/1–26/3: extractor sem alterações; Edeia 368
+  e 100369–104369 (componentes do leucograma 369). Um resultado por analisador XR, atribuído pelo
+  n.º de série: CRL-511/512/513, excepto na 25/2 (CRL-513/514/515). A comparação entre equipamentos
+  passa a mostrar-se por programa (os leucócitos estão no L77 e no L32). Testes golden com
+  AEQ_REAL_PDF_DIR_L32.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas

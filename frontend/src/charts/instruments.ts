@@ -21,8 +21,9 @@ export function interInstrumentLimit(eta: number | null): number | null {
   return eta === null ? null : eta * INTER_INSTRUMENT_ETA_FRACTION
 }
 
-/** Cores categóricas fixas por equipamento (paleta de referência validada, slots 1–3). */
-export const INSTRUMENT_COLORS = ['#257de0', '#f47230', '#00b894', '#6a4ce2']
+/** Cores categóricas fixas por equipamento. Cinco, para os cinco XR do L32 (CRL-511 a CRL-515);
+ *  o conjunto foi validado para daltonismo, todos os pares. */
+export const INSTRUMENT_COLORS = ['#257de0', '#f47230', '#00b894', '#8e1b5b', '#3f5a14']
 
 /** Equipamentos distintos presentes nos resultados, por ordem do número interno. */
 export function instrumentsOf(rows: ResultRow[]): string[] {

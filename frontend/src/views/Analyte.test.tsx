@@ -119,3 +119,16 @@ test('vindo de uma ronda antiga, mostra as rondas necessárias para a incluir e 
   expect(within(screen.getByRole('article', { name: 'L2 25/2' })).getByText('origem')).toBeInTheDocument()
   expect(screen.getAllByText('origem')).toHaveLength(1)
 })
+
+test('comparação entre equipamentos: uma por programa, sem misturar rondas com o mesmo nome', () => {
+  const xr = (scheme_code: string, sample_label: string, insts: number[], base: number) => insts.map((n, i) =>
+    row({ result_key_id: base + i, scheme_code, sample_label, round_label: '25/3', instrument: `CRL-51${n}`, value_numeric: String(8 + i) }))
+  show([...xr('L77', 'S001', [1, 2, 3], 1), ...xr('L32', 'S004', [3, 4, 5], 10)])
+  expect(screen.getByRole('heading', { name: 'Programa L77' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Programa L32' })).toBeInTheDocument()
+  // Cada tabela só tem as colunas dos equipamentos com valores nesse programa.
+  const heads = screen.getAllByRole('table').filter(t => within(t).queryByText('Amplitude %'))
+    .map(t => within(t).getAllByRole('columnheader').map(h => h.textContent).filter(h => h?.startsWith('CRL')))
+  expect(heads).toEqual(expect.arrayContaining([['CRL-511', 'CRL-512', 'CRL-513'], ['CRL-513', 'CRL-514', 'CRL-515']]))
+  expect(heads).toHaveLength(2)
+})
