@@ -9,7 +9,12 @@ import { compareInstruments, INSTRUMENT_COLORS, interInstrumentLimit, type Sampl
 const fmt = (v: number, places = 1) =>
   v.toLocaleString('pt-PT', { minimumFractionDigits: places, maximumFractionDigits: places }).replace('-', '−')
 
-interface Props { rows: ResultRow[]; instruments: string[]; eta: number | null; unit: string }
+interface Props {
+  rows: ResultRow[]
+  /** Todos os equipamentos do analito: fixa a cor de cada um; só se mostram os que têm valores. */
+  instruments: string[]
+  eta: number | null; unit: string
+}
 
 const W = 1200, H = 280, L = 56, R = 1184, T = 16, B = 224
 
@@ -20,6 +25,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
   const color = (i: string) => INSTRUMENT_COLORS[instruments.indexOf(i) % INSTRUMENT_COLORS.length]
   if (data.length === 0) return <div className="muted">Não há amostras com resultado numérico em mais de um equipamento.</div>
 
+  const present = instruments.filter(i => data.some(d => d.values.some(v => v.instrument === i)))
   const m = Math.max(2, ...data.flatMap(d => d.values.map(v => Math.abs(v.dev_pct)))) * 1.15
   const sy = (v: number) => T + ((m - v) / (2 * m)) * (B - T)
   const step = (R - L) / data.length
@@ -42,7 +48,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
         é a amplitude (máx − mín). Não depende do valor-alvo do organizador.
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }} aria-label="Legenda dos equipamentos">
-        {instruments.map(i => (
+        {present.map(i => (
           <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
             <svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill={color(i)} /></svg>{i}
           </span>
@@ -81,7 +87,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
         <thead>
           <tr>
             <th>Ronda</th><th>Amostra</th>
-            {instruments.map(i => <th key={i} className="r">{i}</th>)}
+            {present.map(i => <th key={i} className="r">{i}</th>)}
             <th className="r">Média{unit ? ` (${unit})` : ''}</th>
             <th className="r">Maior desvio %</th><th className="r">Amplitude %</th>
             <th>{limit === null ? 'Critério' : `Critério: < ${fmt(limit, 2)}%`}</th>
@@ -91,7 +97,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
           {data.map(d => (
             <tr key={d.key}>
               <td>{d.round_label}</td><td>{d.sample_label}</td>
-              {instruments.map(i => {
+              {present.map(i => {
                 const v = d.values.find(x => x.instrument === i)
                 return <td key={i} className="r num">{v ? dec(v.row.value_numeric) : '—'}</td>
               })}

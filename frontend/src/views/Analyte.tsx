@@ -101,6 +101,8 @@ export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, 
     tip: `${r.round_label} ${r.sample_label}${r.instrument ? ` · ${r.instrument}` : ''}: BIAS ${dec(r.bias_origin === 'calculado' ? roundDec(r.bias_pct, 1) : r.bias_pct, '%')} · SDI ${dec(r.sdi_origin === 'calculado' ? roundDec(r.sdi, 2) : r.sdi)} · frente a ${r.decision_group ?? '—'}`,
   })
   const unit = triangleRows.find(r => r.unit)?.unit ?? ''
+  // Programas com equipamentos para comparar, do mais recente para o mais antigo.
+  const compared = [...new Set(roundsOf(all).map(g => g.scheme))].filter(p => instrumentsOf(all.filter(r => r.scheme_code === p)).length > 1)
   const showInst = all.some(r => r.instrument || r.instrument_declared)
 
   const withNotes = ar.some(r => r.comment_count || r.case_count)
@@ -203,7 +205,13 @@ export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, 
       {multi && (
         <section className="card">
           <h2>Comparação entre equipamentos</h2>
-          <InstrumentComparison rows={multiProg ? all.filter(r => r.scheme_code === allRounds[0].scheme) : all} instruments={instruments} eta={eta} unit={unit} />
+          {/* Por programa: a mesma ronda («25/3») existe em programas diferentes, com amostras diferentes. */}
+          {compared.map(p => (
+            <div key={p} style={{ marginBottom: 20 }}>
+              {multiProg && <h3 style={{ margin: '8px 0', fontSize: 15 }}>Programa {p}</h3>}
+              <InstrumentComparison rows={all.filter(r => r.scheme_code === p)} instruments={instruments} eta={eta} unit={all.find(r => r.scheme_code === p && r.unit)?.unit ?? ''} />
+            </div>
+          ))}
         </section>
       )}
       <div className="row">

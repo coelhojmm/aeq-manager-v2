@@ -50,3 +50,8 @@ Ammonium-ion,783,aprovado,Amónia,José Coelho (aplicação anterior: analitos_p
 Bile acids,792,aprovado,Ácidos Biliares,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
 Angiotensin-converting enzyme,294,aprovado,Enzima de Conversão da Angiotensina - ECA,José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
 TSHRAb,686,aprovado,"Receptor da TSH - TRAb, Ac.",José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -Lym,103369,aprovado,Linfócitos (componente do leucograma 369),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -Mon,104369,aprovado,Monócitos (componente do leucograma 369),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -Neutr,100369,aprovado,Neutrófilos (componente do leucograma 369),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -Eos,101369,aprovado,Eosinófilos (componente do leucograma 369),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,
+B -Baso,102369,aprovado,Basófilos (componente do leucograma 369),José Coelho (aplicação anterior: analitos_programa.csv),2026-12-16,

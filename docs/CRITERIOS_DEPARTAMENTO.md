@@ -102,7 +102,7 @@ O importador aplica esta regra desde 17/12/2026. Resultados do L15 importados an
 
 ## Comparação entre equipamentos (secção 4.1c; decisão de 2026-12-18)
 
-Quando a mesma amostra AEQ é medida em vários equipamentos (ex.: L77, analisadores CRL-511/512/513):
+Quando a mesma amostra AEQ é medida em vários equipamentos (ex.: L77 e L32, analisadores XR):
 
 - **Critério (José Coelho, 18/12/2026):** a diferença entre equipamentos deve ser **< 2/3 do ETa%**.
 - **Interpretação aplicada:** diferença = amplitude (máx − mín) em % da média dos equipamentos nessa
