@@ -215,7 +215,8 @@ export const reports = {
 }
 
 // Relatório por período / comprovativo por analito (primeira página normalizada).
-export interface PeriodQuery { desde: string; ate: string; programas: string[]; analitos: number[]; responsavel: string }
+export interface PeriodQuery { desde: string; ate: string; programas: string[]; analitos: number[]; responsavel: string
+  equipamentos: string[]; comentarios: number[]; finalidade: string; destinatario: string }
 export interface PeriodSummary {
   area: string; responsavel: string; elaborado_em: string; desde: string; ate: string
   programas: string[]; analitos_filtro: string[]
@@ -226,10 +227,18 @@ export interface PeriodSummary {
   nao_avaliaveis: number; por_avaliar: number; educativos: number; nao_submetidos: number; excluidos_ocorrencia: number
   ensaios_sem_data_tratamento: string[]; versao: string
 }
+export interface PeriodFailure {
+  result_key_id: number; analito: string; programa: string; ronda: string; amostra: string; equipamento: string | null
+  causa: string; subcategoria: string | null; imputavel_metodo: boolean; caso_id: number | null; estado_caso: string
+  tratamento: [string, string][]; comentarios_disponiveis: { id: number; texto: string; incluido: boolean }[]
+}
+export interface EquipmentOption { nome: string; modelo: string | null; programas: string[] }
 export interface PeriodReport {
   titulo: string; nota: string; primeira_pagina: [string, string][]; resumo: PeriodSummary
+  destaque: [string, string][]; indicadores: { titulo: string; itens: [string, string][]; alerta: boolean }[]
+  falhas: PeriodFailure[]
   resultados: { result_key_id: number; analito: string; programa: string; ronda: string; amostra: string; equipamento: string | null; decisao: string }[]
-  documentos: { programa: string; nome: string; sha256: string }[]
+  documentos: { id: number; programa: string; nome: string; sha256: string }[]
 }
 export interface AnalyteOption { code: number; name: string; programas: string[] }
 
@@ -237,6 +246,10 @@ export function periodQuery(q: PeriodQuery): string {
   const p = new URLSearchParams({ desde: q.desde, ate: q.ate })
   q.programas.forEach(c => p.append('programa', c))
   q.analitos.forEach(c => p.append('analito', String(c)))
+  q.equipamentos.forEach(e => p.append('equipamento', e))
+  q.comentarios.forEach(c => p.append('comentario', String(c)))
+  if (q.finalidade) p.set('finalidade', q.finalidade)
+  if (q.destinatario.trim()) p.set('destinatario', q.destinatario.trim())
   if (q.responsavel.trim()) p.set('responsavel', q.responsavel.trim())
   return p.toString()
 }
@@ -246,6 +259,7 @@ export const periodReports = {
   pdfUrl: (q: PeriodQuery) => `/api/relatorio-periodo.pdf?${periodQuery(q)}`,
   xlsxUrl: (q: PeriodQuery) => `/api/relatorio-periodo.xlsx?${periodQuery(q)}`,
   analytes: () => call<AnalyteOption[]>('GET', '/api/analitos-com-resultados'),
+  equipment: () => call<EquipmentOption[]>('GET', '/api/equipamentos-com-resultados'),
 }
 
 // ---- Relatório mensal (desenho aprovado a 20/12/2026) -----------------------------------------

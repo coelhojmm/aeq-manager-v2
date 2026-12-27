@@ -24,7 +24,7 @@ from typing import Annotated, Any
 from urllib.parse import quote
 
 import psycopg
-from fastapi import Cookie, FastAPI, HTTPException, Query, Request, Response
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.responses import Response as RawResponse
 from psycopg.rows import dict_row
@@ -1225,13 +1225,19 @@ def monthly_xlsx(
 # Relatório por período / comprovativo por analito (primeira página normalizada, 18/12/2026)
 # ---------------------------------------------------------------------------------------------
 def _period_report(
-    conn: psycopg.Connection[Any],
+    conn: Conn,
+    _: Reader,
     desde: date,
     ate: date,
-    programa: list[str] | None,
-    analito: list[int] | None,
-    responsavel: str | None,
+    programa: Annotated[list[str] | None, Query()] = None,
+    analito: Annotated[list[int] | None, Query()] = None,
+    equipamento: Annotated[list[str] | None, Query()] = None,
+    comentario: Annotated[list[int] | None, Query()] = None,
+    finalidade: str | None = None,
+    destinatario: str | None = None,
+    responsavel: str | None = None,
 ) -> dict[str, Any]:
+    """Parâmetros e cálculo comuns ao ecrã, ao PDF e ao Excel."""
     try:
         return preport.period_report(
             conn,
@@ -1239,15 +1245,22 @@ def _period_report(
             date_to=ate,
             scheme_codes=programa,
             analyte_codes=analito,
+            equipment=equipamento,
+            comment_ids=comentario,
+            purpose=finalidade,
+            recipient=destinatario,
             responsible=responsavel,
         )
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
+PeriodRep = Annotated[dict[str, Any], Depends(_period_report)]
+
+
 def _report_filename(rep: dict[str, Any], ext: str) -> str:
     s = rep["resumo"]
-    kind = "comprovativo_aeq" if s["analitos_filtro"] else "relatorio_aeq"
+    kind = "comprovativo_aeq" if preport_export.is_certificate(rep) else "relatorio_aeq"
     return f"{kind}_{s['desde']}_{s['ate']}.{ext}"
 
 
@@ -1262,6 +1275,12 @@ def analytes_with_results(conn: Conn, _: Reader) -> list[Any]:
     )
 
 
+@app.get("/api/equipamentos-com-resultados")
+def equipment_with_results(conn: Conn, _: Reader) -> list[Any]:
+    """Equipamentos com resultados importados (filtro do comprovativo)."""
+    return preport.equipment_options(conn)
+
+
 @app.get("/api/pesquisa-analitos")
 def analyte_search_index(conn: Conn, _: Reader) -> dict[str, Any]:
     """Índice da pesquisa do cabeçalho: analitos com resultados e inscritos sem resultados."""
@@ -1269,20 +1288,15 @@ def analyte_search_index(conn: Conn, _: Reader) -> dict[str, Any]:
 
 
 @app.get("/api/relatorio-periodo")
-def period_report_json(
-    conn: Conn,
-    _: Reader,
-    desde: date,
-    ate: date,
-    programa: Annotated[list[str] | None, Query()] = None,
-    analito: Annotated[list[int] | None, Query()] = None,
-    responsavel: str | None = None,
-) -> Any:
-    rep = _period_report(conn, desde, ate, programa, analito, responsavel)
+def period_report_json(rep: PeriodRep) -> Any:
     return _plain(
         {
             **rep,
             "primeira_pagina": preport_export.detail_lines(rep),
+            "destaque": preport_export.focus_items(rep),
+            "indicadores": [
+                {"titulo": t, "itens": i, "alerta": a} for t, i, a in preport_export.kpi_groups(rep)
+            ],
             "titulo": preport_export.title_of(rep),
             "nota": preport_export.exclusion_note(rep),
         }
@@ -1290,16 +1304,7 @@ def period_report_json(
 
 
 @app.get("/api/relatorio-periodo.pdf")
-def period_report_pdf(
-    conn: Conn,
-    user: Reader,
-    desde: date,
-    ate: date,
-    programa: Annotated[list[str] | None, Query()] = None,
-    analito: Annotated[list[int] | None, Query()] = None,
-    responsavel: str | None = None,
-) -> RawResponse:
-    rep = _period_report(conn, desde, ate, programa, analito, responsavel)
+def period_report_pdf(rep: PeriodRep, user: Reader) -> RawResponse:
     return RawResponse(
         preport_export.to_pdf(rep, generated_by=user.username),
         media_type="application/pdf",
@@ -1308,16 +1313,7 @@ def period_report_pdf(
 
 
 @app.get("/api/relatorio-periodo.xlsx")
-def period_report_xlsx(
-    conn: Conn,
-    user: Reader,
-    desde: date,
-    ate: date,
-    programa: Annotated[list[str] | None, Query()] = None,
-    analito: Annotated[list[int] | None, Query()] = None,
-    responsavel: str | None = None,
-) -> RawResponse:
-    rep = _period_report(conn, desde, ate, programa, analito, responsavel)
+def period_report_xlsx(rep: PeriodRep, user: Reader) -> RawResponse:
     return RawResponse(
         preport_export.to_xlsx(rep, generated_by=user.username),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

@@ -17,6 +17,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from typing import Any
+from xml.sax.saxutils import escape
 
 from aeq.services.period_report_export import _date, _safe
 
@@ -137,6 +138,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     body = ParagraphStyle("b", parent=base["Normal"], fontName=rs.FONT, fontSize=8, leading=10)
     small = ParagraphStyle("s", parent=body, fontSize=6.8, leading=8.2)
     tiny = ParagraphStyle("t", parent=body, fontSize=6.2, leading=7.4)
+    strong = ParagraphStyle("sb", parent=small, fontName=rs.FONT_BOLD)
     h2 = ParagraphStyle(
         "h2",
         parent=body,
@@ -153,10 +155,11 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     width = 273 * mm
 
     def P(text: Any, style: Any = small) -> Any:
-        return Paragraph(_safe(text), style)
+        # Escapado: um comentário com «<» ou «&» não pode ser lido como formatação.
+        return Paragraph(escape(_safe(text)), style)
 
     def H(text: str) -> Any:
-        return Paragraph(f"<b>{_safe(text)}</b>", tiny)
+        return Paragraph(f"<b>{escape(_safe(text))}</b>", tiny)
 
     def grid(data: list[list[Any]], widths: list[float], extra: list[Any] | None = None) -> Any:
         t = Table(data, colWidths=[w * mm for w in widths], repeatRows=1)
@@ -209,8 +212,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
             right=rep["mes_nome"],
             right_sub=f"{_date(rep['desde'])} a {_date(rep['ate'])}",
             meta=[
-                ("Elaborado em", _date(rep["elaborado_em"])),
-                ("Gerado por", generated_by),
+                ("Gerado em", f"{_date(rep['elaborado_em'])} por {generated_by}"),
                 ("Validado por", rep["validado_por"]),
             ],
         ),
@@ -268,7 +270,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     s = rep["resumo"]
     data.append(
         [
-            P("<b>Total</b>"),
+            P("Total", strong),
             *[P("")] * 5,
             P(sum(e["resultados_total"] for e in rep["ensaios"])),
             P(s["resultados_avaliados"]),
@@ -371,7 +373,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         ("falhas_sem_caso", "Falhas sem caso registado"),
     ):
         if pa[key]:
-            story.append(P(f"<b>{label}</b>", small))
+            story.append(P(label, strong))
             data = [
                 [
                     H(h)
@@ -725,7 +727,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
     for w in rep["avisos"]:
         ws.cell(row, 1, "Atenção: " + w).font = Font(name="Arial", size=10, color="9C5700")
         row += 1
-    ws.cell(row + 1, 1, f"Elaborado em {_date(rep['elaborado_em'])} (gerado por {generated_by})")
+    ws.cell(row + 1, 1, f"Gerado em {_date(rep['elaborado_em'])} por {generated_by}")
     ws.cell(row + 2, 1, f"Validado por: {rep['validado_por']}")
     ws.cell(row + 4, 1, f"{rep['versao']} - gerado em {datetime.now():%d/%m/%Y %H:%M}").font = Font(
         name="Arial", size=8, color="666666"

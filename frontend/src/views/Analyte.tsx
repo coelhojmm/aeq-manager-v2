@@ -112,7 +112,7 @@ export function AnalyteDetail({ version, rows: everything, origin, dates, me, on
   if (everything.length === 0) return <div className="card muted">Sem resultados.</div>
   const { analyte_code: code, analyte_name: name } = everything[0]
   const equipment = [...new Set(all.map(r => instrumentLabel(r).replace(/^cobas\s+/i, '')))].filter(i => i !== '—')
-  const proof = scope && { desde: scope.desde, ate: scope.ate, programas: scope.programas, analitos: [code], responsavel: '' }
+  const proof = scope && { desde: scope.desde, ate: scope.ate, programas: scope.programas, analitos: [code], responsavel: '', equipamentos: [], comentarios: [], finalidade: '', destinatario: '' }
   const proofNotes = [
     shownInst && 'todos os equipamentos',
     scope?.extra.length ? `também ${scope.extra.join(', ')}, tratada(s) no mesmo período` : '',

@@ -10,11 +10,30 @@ Pedido de José Coelho (18/12/2026). Menu «Relatórios → Período e comprovat
 - **Programas** e **analitos** opcionais (vazio = todos). Com analitos escolhidos o título passa a
   «Comprovativo de Avaliação Externa da Qualidade» (uso típico: auditorias de entidades externas).
 
-## Primeira página (itens pedidos)
-Área (`config/relatorios/cabecalho.json`: CORE), período, n.º de resultados avaliados, n.º de
-analitos avaliados, n.º de falhas (com repartição pela causa do caso ligado), falhas
-administrativas sem resultado, n.º de analitos com falha, % de falhas, data e responsável
-(por omissão José Coelho; pode ser indicado outro no pedido).
+## Desenho do PDF e do ecrã (27/12/2026)
+1. **Cabeçalho:** título, período, «Gerado em … por …» e responsável. Diz «gerado» e não
+   «elaborado» porque a data é a da emissão do documento, não a do tratamento dos dados.
+2. **Em destaque:** analitos, equipamentos, programas e, se indicados, finalidade e destinatário.
+3. **Indicadores** em três blocos. Substituem o quadro-resumo de 18/12, que ocupava a primeira
+   página; os totais completos continuam no Excel.
+4. **Falhas e respectivo tratamento:** todas as falhas do âmbito, com causa, justificação, acções,
+   impacto nos doentes e estado do caso. Uma falha sem caso aparece como «por tratar».
+5. **Resultados**, um bloco por analito, com o nome repetido em cada página.
+
+**Comentários.** São texto interno: só entram no PDF e no Excel os que o utilizador assinala no
+ecrã, um a um, para aquele documento (`comentario=ID`). Os responsáveis pelas acções não são
+impressos. A causa, a justificação, as acções e o impacto entram sempre: rever antes de enviar.
+
+**Finalidade e destinatário** (`PURPOSES` em `period_report.py`): só identificam o
+documento. Nunca alteram resultados nem escondem falhas. Num pedido de um doente usa-se o n.º do
+processo, nunca o nome. Não ficam guardados na base de dados.
+
+**Equipamentos.** O filtro usa o equipamento concreto (CRL-…) ou, quando não está resolvido, o
+modelo declarado pelo organizador; «cobas e801» e «e801» são o mesmo. Um resultado sem equipamento
+declarado não entra quando o filtro está activo.
+
+**SHA-256.** Saiu do PDF. No ecrã, «Documentos de origem» mostra a lista com ligação ao PDF original;
+o Excel mantém-na. Serve para mostrar que o relatório consultado é o que foi importado.
 
 ## Definições
 - Conta o **n.º de resultados**; mostra-se também o n.º de analitos distintos (José, 18/12).
@@ -47,8 +66,8 @@ administrativas sem resultado, n.º de analitos com falha, % de falhas, data e r
 
 ## Rastreabilidade (PDF e Excel)
 Cada resultado traz programa, ronda, data de tratamento, amostra, equipamento, valor, alvo, BIAS,
-ETa, SDI, grupo de comparação, decisão e justificação; no fim, a lista dos relatórios do
-organizador com SHA-256. Rodapé com versão do relatório, data/hora e utilizador.
+ETa, SDI, grupo de comparação, decisão e critério. A lista dos relatórios do organizador com
+SHA-256 está no ecrã e no Excel. Rodapé com versão do relatório, data/hora e utilizador.
 
 **Alvo mostrado (correcção de 18/12/2026).** A coluna «Alvo» é o valor de referência do grupo
 USADO na decisão (coluna «Frente a»), o mesmo contra o qual o BIAS% foi calculado:

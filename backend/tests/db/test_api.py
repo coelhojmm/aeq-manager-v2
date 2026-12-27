@@ -243,6 +243,10 @@ def test_relatorio_periodo_e_comprovativo(client: TestClient) -> None:
     code = rep["resultados"][0]["codigo_edeia"]
     comp = client.get("/api/relatorio-periodo", params={**q, "analito": code}, headers=H).json()
     assert comp["titulo"].startswith("Comprovativo")
+    assert comp["destaque"][0][0] == "Analito" and comp["indicadores"][1]["alerta"] is True
+    assert client.get("/api/equipamentos-com-resultados", headers=H).status_code == 200
+    bad = client.get("/api/relatorio-periodo", params={**q, "finalidade": "x"}, headers=H)
+    assert bad.status_code == 422
     [a] = client.get("/api/analitos-com-resultados", headers=H).json()
     assert a["code"] == code and a["programas"] == ["L2"]
     pdf = client.get("/api/relatorio-periodo.pdf", params={**q, "analito": code}, headers=H)

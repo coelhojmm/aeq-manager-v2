@@ -3,7 +3,12 @@
 Serve três usos com o mesmo cálculo:
   * relatório por período (mês, semestre, ano...) — filtros só por datas;
   * relatório por programa;
-  * **comprovativo de AEQ por analito** para auditorias externas — filtro por analito(s).
+  * **comprovativo de AEQ** para auditorias, clientes ou pedidos de esclarecimento — filtro por
+    analito(s) e/ou equipamento(s). A finalidade e o destinatário só identificam o documento:
+    nunca mudam os resultados nem escondem falhas.
+
+Falhas (27/12/2026): todas as do âmbito, com causa, justificação e acções do caso. Os comentários
+são texto interno: só entram no documento os escolhidos um a um (``comment_ids``).
 
 Período: a «Data tratamento» do ensaio (decisão de 16/12/2026), como no relatório mensal.
 Ensaios sem data de tratamento NÃO entram e são listados à parte, para não desaparecerem
@@ -37,10 +42,16 @@ from typing import Any
 import psycopg
 
 from aeq.services import instrument_alias
+from aeq.services.case_summary import (
+    cases_by_result,
+    comments_by_result,
+    failure_entry,
+    short_names,
+)
 from aeq.services.catalog import CONFIG_DIR
 from aeq.services.evaluator import decision_target
 
-REPORT_VERSION = "relatorio-periodo/1"
+REPORT_VERSION = "relatorio-periodo/2"
 HEADER_FILE = CONFIG_DIR / "relatorios" / "cabecalho.json"
 
 OUTCOME_LABEL = {
@@ -50,6 +61,14 @@ OUTCOME_LABEL = {
     "nao_avaliavel": "Não avaliável",
     "pendente_eta": "Sem ETa",
 }
+# Para que se emite o documento (escolha opcional no ecrã).
+PURPOSES = {
+    "auditoria": "Auditoria ou acreditação",
+    "cliente": "Informação a cliente",
+    "esclarecimento": "Reclamação ou pedido de esclarecimento",
+    "interno": "Uso interno",
+}
+RECIPIENT_MAX = 120
 CASE_BUCKET = {
     "analítica/metodológica": "analiticas",
     "administrativa/processual": "administrativas",
@@ -88,6 +107,10 @@ class Summary:
     ate: date
     programas: list[str]
     analitos_filtro: list[str]
+    equipamentos_filtro: list[str] = field(default_factory=list)
+    equipamentos: list[str] = field(default_factory=list)  # os que têm resultados no âmbito
+    finalidade: str | None = None
+    destinatario: str | None = None
     resultados_avaliados: int = 0
     analitos_avaliados: int = 0
     aceitaveis: int = 0
@@ -108,6 +131,46 @@ class Summary:
     versao: str = REPORT_VERSION
 
 
+def _equipment(
+    provider: str,
+    scheme: str,
+    provider_analyte: str | None,
+    metrics: dict[str, Any] | None,
+    internal_number: str | None,
+) -> str | None:
+    """Equipamento concreto (CRL-…) quando resolvido; senão o modelo declarado no relatório,
+    já com a correcção registada (ex.: «e602» → e801)."""
+    if internal_number:
+        return internal_number
+    reported = (metrics or {}).get("instrument")
+    model, _alias = instrument_alias.declared(provider, scheme, provider_analyte, reported)
+    # O organizador escreve «cobas e801» e «e801» para o mesmo módulo: um só nome, senão o filtro
+    # por equipamento deixava resultados de fora. O literal fica em «equipamento_relatorio».
+    return model.removeprefix("cobas ") if model else None
+
+
+def equipment_options(conn: psycopg.Connection[Any]) -> list[dict[str, Any]]:
+    """Equipamentos com resultados importados (filtro do comprovativo)."""
+    found: dict[str, dict[str, Any]] = {}
+    for provider, scheme, provider_analyte, metrics, number, model in conn.execute(
+        """
+        SELECT DISTINCT pv.code, s.code, rr.provider_analyte,
+               jsonb_build_object('instrument', rr.metrics_literal->'instrument'),
+               i.internal_number, i.model
+        FROM v_result_current r
+        JOIN scheme s ON s.id = r.scheme_id
+        JOIN provider pv ON pv.id = s.provider_id
+        JOIN raw_result rr ON rr.id = r.raw_result_id
+        LEFT JOIN instrument i ON i.id = r.instrument_id
+        """
+    ).fetchall():
+        name = _equipment(provider, scheme, provider_analyte, metrics, number)
+        if name:
+            e = found.setdefault(name, {"nome": name, "modelo": model, "programas": set()})
+            e["programas"].add(scheme)
+    return [{**e, "programas": sorted(e["programas"])} for _, e in sorted(found.items())]
+
+
 def period_report(
     conn: psycopg.Connection[Any],
     *,
@@ -115,12 +178,22 @@ def period_report(
     date_to: date,
     scheme_codes: list[str] | None = None,
     analyte_codes: list[int] | None = None,
+    equipment: list[str] | None = None,
+    purpose: str | None = None,
+    recipient: str | None = None,
+    comment_ids: list[int] | None = None,
     responsible: str | None = None,
     today: date | None = None,
 ) -> dict[str, Any]:
     """Resumo (primeira página) + linhas de resultados + documentos de origem."""
     if date_to < date_from:
         raise ValueError("A data final é anterior à data inicial")
+    if purpose and purpose not in PURPOSES:
+        raise ValueError("Finalidade desconhecida")
+    recipient = " ".join((recipient or "").split()) or None
+    if recipient and len(recipient) > RECIPIENT_MAX:
+        raise ValueError(f"Destinatário com mais de {RECIPIENT_MAX} caracteres")
+    equipment = [e.strip() for e in (equipment or []) if e.strip()]
     header = load_header()
     scheme_codes = [c.strip() for c in (scheme_codes or []) if c.strip()]
     analyte_codes = list(analyte_codes or [])
@@ -142,7 +215,7 @@ def period_report(
                r.status, r.operator, r.value_numeric, r.qualitative, r.unit, r.target_numeric,
                rr.metrics_literal, rr.provider_analyte,
                d.outcome, d.justification, d.comparison_group, d.bias_pct, d.eta_pct, d.sdi,
-               tr.final_outcome,
+               tr.final_outcome, tr.justification,
                EXISTS (SELECT 1 FROM round_event e
                         WHERE e.scheme_id = r.scheme_id AND e.round_label = r.round_label
                           AND (e.effect = 'excluir_ronda'
@@ -152,7 +225,7 @@ def period_report(
                   JOIN investigation_case ic ON ic.id = cr.case_id
                  WHERE cr.result_key_id = r.result_key_id
                  ORDER BY ic.id DESC LIMIT 1) AS case_category,
-               doc.original_name, doc.sha256
+               doc.id, doc.original_name, doc.sha256
         FROM v_result_current r
         JOIN scheme s ON s.id = r.scheme_id
         JOIN provider pv ON pv.id = s.provider_id
@@ -186,6 +259,8 @@ def period_report(
     out_rows: list[dict[str, Any]] = []
     documents: dict[str, dict[str, Any]] = {}
     analyte_names: dict[int, str] = {}
+    equipment_seen: dict[str, str | None] = {}
+    short = short_names(conn)
 
     for (
         key_id,
@@ -214,11 +289,18 @@ def period_report(
         eta,
         sdi,
         final_outcome,
+        final_text,
         excluded,
         category,
+        doc_id,
         doc_name,
         doc_sha,
     ) in rows:
+        used = _equipment(provider, code, provider_analyte, metrics, instrument)
+        if equipment and used not in equipment:
+            continue
+        if used:
+            equipment_seen[used] = instrument_model if instrument else None
         analyte_names[analyte_code] = analyte_name
         in_denominator = False  # resultado avaliado (entra no denominador da % de falhas)
         method_failure = False  # falha imputável ao método (técnica ou por classificar)
@@ -266,10 +348,8 @@ def period_report(
                     method_failure = True
                     summary.falhas += 1
                     failed_analytes.add(analyte_code)
-        documents.setdefault(doc_sha, {"nome": doc_name, "sha256": doc_sha, "programa": code})
-        reported = (metrics or {}).get("instrument")
-        declared_model, _alias = instrument_alias.declared(
-            provider, code, provider_analyte, reported
+        documents.setdefault(
+            doc_sha, {"id": doc_id, "nome": doc_name, "sha256": doc_sha, "programa": code}
         )
         out_rows.append(
             {
@@ -282,11 +362,10 @@ def period_report(
                 "amostra": sample,
                 "codigo_edeia": analyte_code,
                 "analito": analyte_name,
-                # Equipamento concreto (CRL-…) quando resolvido; senão o modelo declarado no
-                # relatório, já com a correcção registada (ex.: «e602» → e801).
-                "equipamento": instrument or declared_model,
+                "analito_curto": short.get(analyte_code, analyte_name),
+                "equipamento": used,
                 "equipamento_modelo": instrument_model,
-                "equipamento_relatorio": reported,
+                "equipamento_relatorio": (metrics or {}).get("instrument"),
                 "operador": operator,
                 "resultado": value,
                 "qualitativo": qualitative,
@@ -303,6 +382,7 @@ def period_report(
                 "no_denominador": in_denominator,
                 "falha_metodo": method_failure,
                 "justificacao": justification,
+                "decisao_final_texto": final_text if technical_final else None,
                 "causa": category,
                 "documento": doc_name,
                 "documento_sha256": doc_sha,
@@ -312,14 +392,13 @@ def period_report(
     summary.analitos_avaliados = len(evaluated_analytes)
     summary.analitos_com_falha = len(failed_analytes)
     summary.pct_falhas = pct(summary.falhas, summary.resultados_avaliados)
-    if analyte_codes:
-        names = {
-            c: n
-            for c, n in conn.execute(
-                "SELECT code, name FROM analyte WHERE code = ANY(%s)", [analyte_codes]
-            ).fetchall()
-        }
-        summary.analitos_filtro = [f"{names.get(c, '?')} ({c})" for c in analyte_codes]
+    summary.analitos_filtro = [f"{short.get(c, '?')} ({c})" for c in analyte_codes]
+    summary.equipamentos_filtro = equipment
+    summary.equipamentos = [
+        f"{name} ({model})" if model else name for name, model in sorted(equipment_seen.items())
+    ]
+    summary.finalidade = PURPOSES[purpose] if purpose else None
+    summary.destinatario = recipient
 
     # Falhas administrativas sem resultado (ex.: esquecimento no envio), por ensaio.
     admin_scope = ["TRUE"]
@@ -327,7 +406,7 @@ def period_report(
     if scheme_codes:
         admin_scope.append("s.code = ANY(%s)")
         admin_params.append(scheme_codes)
-    if not analyte_codes:  # num comprovativo por analito não se aplicam
+    if not analyte_codes and not equipment:  # num comprovativo não se aplicam
         admin_row = conn.execute(
             f"""
             SELECT count(*) FROM investigation_case ic
@@ -345,21 +424,53 @@ def period_report(
     # Ensaios no âmbito SEM data de tratamento: não entram e ficam assinalados.
     summary.ensaios_sem_data_tratamento = [
         f"{c} {rl}"
-        for c, rl in conn.execute(
-            f"""
-            SELECT DISTINCT s.code, r.round_label
+        for c, rl in dict.fromkeys(
+            (c, rl)
+            for c, rl, provider, provider_analyte, metrics, number in conn.execute(
+                f"""
+            SELECT s.code, r.round_label, pv.code, rr.provider_analyte, rr.metrics_literal,
+                   i.internal_number
             FROM v_result_current r JOIN scheme s ON s.id = r.scheme_id
+            JOIN provider pv ON pv.id = s.provider_id
+            JOIN raw_result rr ON rr.id = r.raw_result_id
+            LEFT JOIN instrument i ON i.id = r.instrument_id
             WHERE {where_scope}
               AND NOT EXISTS (SELECT 1 FROM v_round_treatment_current t
                                WHERE t.scheme_id = r.scheme_id
                                  AND t.round_label = r.round_label)
             ORDER BY 1, 2
             """,
-            params,
-        ).fetchall()
+                params,
+            ).fetchall()
+            if not equipment
+            or _equipment(provider, c, provider_analyte, metrics, number) in equipment
+        )
     ]
+
+    # Falhas do âmbito com o tratamento registado; comentários só os escolhidos.
+    failed = [r for r in out_rows if r["decisao"].startswith("Falha")]
+    keys = [r["result_key_id"] for r in failed]
+    cases, comments = cases_by_result(conn, keys), comments_by_result(conn, keys)
+    chosen = set(comment_ids or [])
+    failures: list[dict[str, Any]] = []
+    for r in failed:
+        available = comments.get(r["result_key_id"], [])
+        entry = failure_entry(
+            {
+                **r,
+                "analito": r["analito_curto"],
+                "caso": cases.get(r["result_key_id"]),
+                "comentarios": [c for c in available if c["id"] in chosen],
+            }
+        )
+        # Todos, com a escolha: só para o ecrã decidir quais entram (nunca para o PDF/Excel).
+        entry["comentarios_disponiveis"] = [
+            {"id": c["id"], "texto": c["texto"], "incluido": c["id"] in chosen} for c in available
+        ]
+        failures.append(entry)
     return {
         "resumo": asdict(summary),
         "resultados": out_rows,
+        "falhas": failures,
         "documentos": sorted(documents.values(), key=lambda d: (d["programa"], d["nome"])),
     }

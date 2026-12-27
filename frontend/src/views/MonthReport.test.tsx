@@ -27,7 +27,7 @@ test('rosto: indicadores, aviso de falhas sem caso, falhas com decisão e valida
   expect(within(rosto).getAllByText('6,7 %').length).toBeGreaterThan(0)
   expect(within(rosto).getByText(/sem caso registado/)).toBeInTheDocument()
   expect(within(rosto).getByText('Validado por').parentElement).toHaveTextContent('José Coelho')
-  expect(within(rosto).getByText('Gerado por').parentElement).toHaveTextContent('jc')
+  expect(within(rosto).getByText('Gerado em').parentElement).toHaveTextContent('20/12/2026 por jc')
   // Os nove indicadores continuam lá, agora em três blocos; o das falhas vem realçado.
   const falhas = within(rosto).getByRole('region', { name: 'Falhas' })
   expect(falhas).toHaveClass('alert')

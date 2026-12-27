@@ -2,11 +2,14 @@
 // O cálculo é todo do servidor (o mesmo para ecrã, PDF e Excel); aqui só se escolhe o âmbito,
 // se pré-visualiza a primeira página e se descarregam os ficheiros.
 import { useEffect, useState } from 'react'
-import { api, ApiError, periodReports, type AnalyteOption, type Me, type PeriodQuery, type PeriodReport as Rep, type Scheme } from '../api'
-import { dec } from '../format'
-import { ReportHeader } from './ReportHeader'
+import { api, ApiError, periodReports, type AnalyteOption, type EquipmentOption, type Me, type PeriodQuery, type PeriodReport as Rep, type Scheme } from '../api'
+import { KpiPanels, ReportHeader } from './ReportHeader'
 
 const dateLabel = (v: string) => v.slice(0, 10).split('-').reverse().join('/')
+const PURPOSES: [string, string][] = [
+  ['', 'Não indicar'], ['auditoria', 'Auditoria ou acreditação'], ['cliente', 'Informação a cliente'],
+  ['esclarecimento', 'Reclamação ou pedido de esclarecimento'], ['interno', 'Uso interno'],
+]
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
 /** Predefinições de período: anos recentes e o mês anterior. */
@@ -24,15 +27,17 @@ function presets(today: Date): { label: string; desde: string; ate: string }[] {
 
 export function PeriodReport({ me }: { me: Me }) {
   const [pre] = useState(() => presets(new Date()))
-  const [q, setQ] = useState<PeriodQuery>({ desde: pre[0].desde, ate: pre[0].ate, programas: [], analitos: [], responsavel: '' })
+  const [q, setQ] = useState<PeriodQuery>({ desde: pre[0].desde, ate: pre[0].ate, programas: [], analitos: [], responsavel: '', equipamentos: [], comentarios: [], finalidade: '', destinatario: '' })
   const [schemes, setSchemes] = useState<Scheme[]>([])
   const [analytes, setAnalytes] = useState<AnalyteOption[]>([])
+  const [equipment, setEquipment] = useState<EquipmentOption[]>([])
   const [search, setSearch] = useState('')
   const [rep, setRep] = useState<Rep | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     api.schemes().then(setSchemes).catch(() => setSchemes([]))
+    periodReports.equipment().then(setEquipment).catch(() => setEquipment([]))
     periodReports.analytes().then(setAnalytes).catch(() => setAnalytes([]))
   }, [])
 
@@ -48,6 +53,8 @@ export function PeriodReport({ me }: { me: Me }) {
   }, [q])
 
   const toggleScheme = (c: string) => setQ(v => ({ ...v, programas: v.programas.includes(c) ? v.programas.filter(x => x !== c) : [...v.programas, c] }))
+  const toggleEquipment = (n: string) => setQ(v => ({ ...v, equipamentos: v.equipamentos.includes(n) ? v.equipamentos.filter(x => x !== n) : [...v.equipamentos, n] }))
+  const toggleComment = (id: number) => setQ(v => ({ ...v, comentarios: v.comentarios.includes(id) ? v.comentarios.filter(x => x !== id) : [...v.comentarios, id] }))
   const addAnalyte = (c: number) => { setQ(v => (v.analitos.includes(c) ? v : { ...v, analitos: [...v.analitos, c] })); setSearch('') }
   const removeAnalyte = (c: number) => setQ(v => ({ ...v, analitos: v.analitos.filter(x => x !== c) }))
   const name = (c: number) => analytes.find(a => a.code === c)?.name ?? String(c)
@@ -63,8 +70,8 @@ export function PeriodReport({ me }: { me: Me }) {
       <section className="card">
         <h2>Relatórios e comprovativos</h2>
         <div className="muted">
-          Relatório por período (mensal, semestral, anual) ou comprovativo de AEQ de analitos concretos, por exemplo para auditorias
-          externas. O período conta pela data de tratamento de cada ensaio. Sem programas ou analitos escolhidos, entram todos.
+          Relatório por período (mensal, semestral, anual) ou comprovativo de AEQ de analitos ou equipamentos concretos, por exemplo
+          para auditorias e clientes. O período conta pela data de tratamento de cada ensaio. Sem escolhas, entram todos.
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'end' }}>
           <label className="fld">Desde
@@ -79,7 +86,7 @@ export function PeriodReport({ me }: { me: Me }) {
                 onClick={() => setQ(v => ({ ...v, desde: p.desde, ate: p.ate }))}>{p.label}</button>
             ))}
           </div>
-          <label className="fld" style={{ minWidth: 220 }}>Responsável pela elaboração
+          <label className="fld" style={{ minWidth: 220 }}>Responsável
             <input className="in" placeholder={s?.responsavel ?? 'José Coelho'} value={q.responsavel}
               onChange={e => setQ(v => ({ ...v, responsavel: e.target.value }))} />
           </label>
@@ -92,6 +99,16 @@ export function PeriodReport({ me }: { me: Me }) {
             ))}
           </div>
           {q.programas.length === 0 && <span className="muted">(todos)</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className="muted">Equipamentos</span>
+          <div role="group" aria-label="Equipamentos" style={{ display: 'flex', flexWrap: 'wrap' }}>
+            {equipment.map(e => (
+              <button key={e.nome} className={`seg ${q.equipamentos.includes(e.nome) ? 'on' : ''}`} aria-pressed={q.equipamentos.includes(e.nome)}
+                title={`${e.modelo ? `${e.modelo} · ` : ''}${e.programas.join(', ')}`} onClick={() => toggleEquipment(e.nome)}>{e.nome}</button>
+            ))}
+          </div>
+          {q.equipamentos.length === 0 && <span className="muted">(todos)</span>}
         </div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'start', flexWrap: 'wrap' }}>
           <label className="fld" style={{ minWidth: 320, position: 'relative' }}>Analitos (comprovativo)
@@ -118,6 +135,21 @@ export function PeriodReport({ me }: { me: Me }) {
             ))}
           </div>
         </div>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
+          <label className="fld" style={{ minWidth: 280 }}>Finalidade (opcional)
+            <select className="in" value={q.finalidade} onChange={e => setQ(v => ({ ...v, finalidade: e.target.value }))}>
+              {PURPOSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <label className="fld" style={{ minWidth: 320 }}>Destinatário ou referência (opcional)
+            <input className="in" maxLength={120} value={q.destinatario} onChange={e => setQ(v => ({ ...v, destinatario: e.target.value }))} />
+          </label>
+          <span className="muted" style={{ paddingBottom: 9 }}>
+            {q.finalidade === 'esclarecimento'
+              ? <strong>Se for um doente, use o n.º do processo ou da reclamação, nunca o nome.</strong>
+              : 'Só identificam o documento: não mudam os resultados nem as falhas mostradas.'}
+          </span>
+        </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <a className="btn" style={linkStyle} href={periodReports.pdfUrl(q)}>Exportar PDF</a>
           <a className="btn sec" style={linkStyle} href={periodReports.xlsxUrl(q)}>Exportar Excel</a>
@@ -127,41 +159,70 @@ export function PeriodReport({ me }: { me: Me }) {
 
       {rep && s && (
         <section className="card">
-          <ReportHeader title={rep.titulo} subtitle={`Área ${s.area} · primeira página`}
+          <ReportHeader title={rep.titulo} subtitle={`Área ${s.area}`}
             right={`${dateLabel(s.desde)} a ${dateLabel(s.ate)}`} rightSub="pela data de tratamento"
-            meta={[['Elaborado em', dateLabel(s.elaborado_em)], ['Gerado por', me.utilizador], ['Responsável', s.responsavel]]} />
-          <div className="rep-panels four">
-            <Tile label="Resultados avaliados" value={String(s.resultados_avaliados)} sub={`${s.analitos_avaliados} analito(s)`} />
-            <Tile label="Falhas do método" value={String(s.falhas)} sub={`+ ${s.falhas_nao_imputaveis} não imputável(eis) ao método`} alert={s.falhas > 0} />
-            <Tile label="Analitos com falha" value={String(s.analitos_com_falha)} sub={`de ${s.analitos_avaliados}`} alert={s.falhas > 0} />
-            <Tile label="Percentagem de falhas" value={s.pct_falhas === null ? '—' : dec(s.pct_falhas, '%')} sub="falhas do método ÷ resultados avaliados" alert={s.falhas > 0} />
-          </div>
+            meta={[['Gerado em', `${dateLabel(s.elaborado_em)} por ${me.utilizador}`], ['Responsável', s.responsavel]]} />
+          <dl className="rep-focus">
+            {rep.destaque.map(([k, v], i) => <div key={k} className={i < 2 ? 'main' : ''}><dt>{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+          <KpiPanels groups={rep.indicadores} />
+          <div className="muted">{rep.nota}</div>
           {s.ensaios_sem_data_tratamento.length > 0 && (
             <div className="b warn" role="note" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>
               Não incluídos por não terem data de tratamento: {s.ensaios_sem_data_tratamento.join(', ')}. Registe a data em «Relatório mensal».
             </div>
           )}
-          <table className="t" style={{ maxWidth: 720 }}>
-            <tbody>
-              {rep.primeira_pagina.map(([k, v]) => (
-                <tr key={k}><td style={{ paddingLeft: k.startsWith(' ') ? 28 : undefined }} className={k.startsWith(' ') ? 'muted' : ''}>{k.trim()}</td><td className="r num">{v}</td></tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="muted">{rep.nota}</div>
-          <div className="muted">{rep.resultados.length} resultado(s) e {rep.documentos.length} documento(s) de origem (com SHA-256) seguem nas páginas seguintes do PDF e no Excel.</div>
+          <h3 className="rep-h">Falhas e respectivo tratamento</h3>
+          {rep.falhas.length === 0 ? <div className="muted">Sem falhas no período e âmbito indicados.</div> : <>
+            <div className="muted">
+              A causa, a justificação e as acções do caso entram sempre no documento. Os comentários foram escritos para uso interno:
+              reveja-os e assinale só os que podem ser lidos pelo destinatário.
+            </div>
+            <div className="scroll">
+              <table className="t">
+                <thead><tr><th>Analito</th><th>Ensaio</th><th>Amostra</th><th>Equip.</th><th>Causa</th><th style={{ minWidth: 360 }}>Tratamento e comentários</th><th>Estado</th></tr></thead>
+                <tbody>
+                  {rep.falhas.map(f => (
+                    <tr key={f.result_key_id}>
+                      <td>{f.analito}</td><td>{f.programa} · {f.ronda}</td><td>{f.amostra}</td><td>{f.equipamento ?? '—'}</td>
+                      <td>{f.causa}{f.subcategoria ? ` (${f.subcategoria})` : ''}{f.imputavel_metodo ? '' : ' — não imputável ao método'}</td>
+                      <td style={{ whiteSpace: 'normal' }}>
+                        {f.tratamento.map(([k, v], i) => <div key={i}><strong>{k}:</strong> {v}</div>)}
+                        {f.tratamento.length === 0 && <span className="dim">Causa e justificação por registar.</span>}
+                        {f.comentarios_disponiveis.map(c => (
+                          <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'start', marginTop: 6 }}>
+                            <input type="checkbox" checked={q.comentarios.includes(c.id)} onChange={() => toggleComment(c.id)} aria-label={`Incluir o comentário: ${c.texto}`} />
+                            <span className={q.comentarios.includes(c.id) ? '' : 'dim'}>{c.texto}</span>
+                          </label>
+                        ))}
+                      </td>
+                      <td>{f.caso_id === null ? <span className="b warn">por tratar</span> : <span className="b na">{f.estado_caso}</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>}
+          <div className="muted">{rep.resultados.length} resultado(s) seguem no PDF, agrupados por analito, e no Excel.</div>
+          <details>
+            <summary>Documentos de origem ({rep.documentos.length}) e SHA-256</summary>
+            <p className="muted">
+              Relatórios do organizador de onde vieram estes resultados. O SHA-256 é a impressão digital de cada PDF: se o ficheiro mudar,
+              o código deixa de coincidir. Serve para mostrar, numa auditoria, que o relatório consultado é o que foi importado. Não vai no PDF.
+            </p>
+            <table className="t nosticky">
+              <thead><tr><th>Programa</th><th>Documento</th><th>SHA-256</th></tr></thead>
+              <tbody>
+                {rep.documentos.map(d => (
+                  <tr key={d.sha256}><td>{d.programa}</td>
+                    <td><a href={`/api/documentos/${d.id}/pdf`} target="_blank" rel="noopener">{d.nome}</a></td>
+                    <td className="mono" style={{ wordBreak: 'break-all' }}>{d.sha256}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </section>
       )}
-    </div>
-  )
-}
-
-function Tile({ label, value, sub, alert }: { label: string; value: string; sub: string; alert?: boolean }) {
-  return (
-    <div className={`rep-panel ${alert ? 'alert' : ''}`}>
-      <h3>{label}</h3>
-      <div className="v num">{value}</div>
-      <div className="l">{sub}</div>
     </div>
   )
 }

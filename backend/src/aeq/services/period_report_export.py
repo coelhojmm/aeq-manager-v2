@@ -3,17 +3,21 @@
 Os dois formatos consomem o MESMO dicionário de ``period_report`` (sem recalcular nada),
 para que ecrã, PDF e Excel mostrem os mesmos números.
 
-PDF: A4 horizontal. Página 1 com o quadro-resumo pedido a 18/12/2026; depois a tabela de
-resultados; no fim, a lista dos documentos de origem com SHA-256 (rastreabilidade para
-auditorias). Cabeçalho, cores e tipo de letra comuns ao relatório mensal: ``report_style``.
+PDF: A4 horizontal (desenho de 27/12/2026). Em destaque: analitos, equipamentos e período; depois
+os indicadores, as falhas com o tratamento registado e os resultados, um bloco por analito. A
+lista dos documentos de origem com SHA-256 está na aplicação e no Excel, não no PDF.
+Cabeçalho, cores e tipo de letra comuns ao relatório mensal: ``report_style``.
 """
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from typing import Any
+from xml.sax.saxutils import escape
 
 from aeq.services.report_style import safe_text
 
@@ -48,10 +52,15 @@ def _value(row: dict[str, Any]) -> str:
     return _safe(f"{prefix}{_num(row['resultado'])}")
 
 
+def is_certificate(rep: dict[str, Any]) -> bool:
+    """Comprovativo = há analitos ou equipamentos escolhidos; senão é um relatório por período."""
+    return bool(rep["resumo"]["analitos_filtro"] or rep["resumo"]["equipamentos_filtro"])
+
+
 def title_of(rep: dict[str, Any]) -> str:
     return (
         "Comprovativo de Avaliação Externa da Qualidade"
-        if rep["resumo"]["analitos_filtro"]
+        if is_certificate(rep)
         else "Relatório de Avaliação Externa da Qualidade"
     )
 
@@ -79,17 +88,104 @@ def summary_lines(rep: dict[str, Any]) -> list[tuple[str, str]]:
             str(s["falhas_administrativas_sem_resultado"]),
         ),
         ("Pendentes: requerem avaliação técnica", str(s["avaliacao_tecnica"])),
-        ("Elaborado em / por", f"{_date(s['elaborado_em'])} - {s['responsavel']}"),
+        ("Gerado em", _date(s["elaborado_em"])),
+        ("Responsável", s["responsavel"]),
     ]
 
 
 # Já estão no cabeçalho do PDF e do ecrã; no Excel, que não tem cabeçalho, ficam na lista.
-_IN_HEADER = {"Área", "Período", "Elaborado em / por"}
+_IN_HEADER = {"Área", "Período", "Gerado em", "Responsável"}
 
 
 def detail_lines(rep: dict[str, Any]) -> list[tuple[str, str]]:
     """Itens da primeira página que não estão no cabeçalho (PDF e ecrã)."""
     return [(k, v) for k, v in summary_lines(rep) if k not in _IN_HEADER]
+
+
+def kpi_groups(rep: dict[str, Any]) -> list[tuple[str, list[tuple[str, str]], bool]]:
+    """Indicadores em três blocos (título, itens, realçar), iguais no PDF e no ecrã."""
+    s = rep["resumo"]
+    fc = s["falhas_por_causa"]
+    several = s["analitos_avaliados"] > 1
+    results = [
+        ("Resultados avaliados", str(s["resultados_avaliados"])),
+        ("Aceitáveis", str(s["aceitaveis"])),
+    ]
+    failures = [
+        ("Falhas do método", str(s["falhas"])),
+        ("% falhas", "-" if s["pct_falhas"] is None else f"{_num(s['pct_falhas'])} %"),
+    ]
+    if several:  # com um só analito não acrescenta nada
+        results.append(("Analitos avaliados", str(s["analitos_avaliados"])))
+        failures.append(("Analitos com falha", str(s["analitos_com_falha"])))
+    admin = fc["administrativas"] + s["falhas_administrativas_sem_resultado"]
+    return [
+        ("Resultados", results, False),
+        ("Falhas", failures, s["falhas"] > 0),
+        (
+            "Contados à parte",
+            [
+                ("Pendentes (aval. técnica)", str(s["avaliacao_tecnica"])),
+                ("Não avaliáveis", str(s["nao_avaliaveis"])),
+                ("Falhas administrativas / externas", f"{admin} / {fc['externas']}"),
+            ],
+            False,
+        ),
+    ]
+
+
+def _by_model(equipment: list[str]) -> str:
+    """«CRL-511 (XR-10)», «CRL-512 (XR-10)» → «CRL-511, CRL-512 (XR-10)»."""
+    groups: dict[str, list[str]] = {}
+    for e in equipment:
+        name, _, model = e.partition(" (")
+        groups.setdefault(model.rstrip(")"), []).append(name)
+    return "; ".join(", ".join(n) + (f" ({m})" if m else "") for m, n in groups.items())
+
+
+def focus_items(rep: dict[str, Any]) -> list[tuple[str, str]]:
+    """O que o documento abrange, em destaque logo abaixo do cabeçalho (PDF e ecrã)."""
+    s = rep["resumo"]
+    names = list(dict.fromkeys(r["analito_curto"] for r in rep["resultados"]))
+    n_eq = len(s["equipamentos"])
+    if s["analitos_filtro"]:
+        names = [a.rpartition(" (")[0] for a in s["analitos_filtro"]]
+    if s["analitos_filtro"] or 0 < len(names) <= 3:
+        analytes = ", ".join(names)
+    else:
+        analytes = f"Todos ({len(names)})"
+    if s["equipamentos_filtro"]:
+        full = {e.partition(" (")[0]: e for e in s["equipamentos"]}
+        equipment = _by_model([full.get(f, f) for f in s["equipamentos_filtro"]])
+    else:
+        equipment = _by_model(s["equipamentos"]) if 0 < n_eq <= 4 else f"Todos ({n_eq})"
+    schemes: dict[str, set[str]] = {}
+    for r in rep["resultados"]:
+        schemes.setdefault(r["organizador"].title(), set()).add(r["programa"])
+    items = [
+        ("Analitos" if len(names) != 1 else "Analito", analytes),
+        ("Equipamentos" if n_eq != 1 else "Equipamento", equipment),
+        (
+            "Programas de AEQ",
+            "; ".join(f"{o} {', '.join(sorted(c))}" for o, c in sorted(schemes.items())) or "-",
+        ),
+    ]
+    if s["finalidade"]:
+        items.append(("Finalidade", s["finalidade"]))
+    if s["destinatario"]:
+        items.append(("Destinatário ou referência", s["destinatario"]))
+    return items
+
+
+def criterion_text(row: dict[str, Any]) -> str:
+    """Justificação do motor («|SDI| 1.19 ≤ 3.0») com vírgula decimal."""
+    return re.sub(r"(?<=\d)\.(?=\d)", ",", str(row["justificacao"] or row["contagem"]))
+
+
+def treatment_text(f: dict[str, Any]) -> list[tuple[str, str]]:
+    """Tratamento de uma falha: o que está no caso e os comentários escolhidos."""
+    lines = list(f["tratamento"]) + [("Comentário", c) for c in f["comentarios"]]
+    return lines or [("Tratamento", "causa e justificação ainda por registar.")]
 
 
 def exclusion_note(rep: dict[str, Any]) -> str:
@@ -114,44 +210,42 @@ def exclusion_note(rep: dict[str, Any]) -> str:
 # PDF
 # ---------------------------------------------------------------------------------------------
 def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
+    from itertools import groupby
+
     from reportlab.lib import colors
-    from reportlab.lib.enums import TA_LEFT
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import (
-        PageBreak,
-        Paragraph,
-        SimpleDocTemplate,
-        Spacer,
-        Table,
-        TableStyle,
-    )
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     from aeq.services import report_style as rs
 
     rs.register_fonts()
     s = rep["resumo"]
-    base = getSampleStyleSheet()
+    width = 273 * mm
     body = ParagraphStyle(
-        "b",
-        parent=base["Normal"],
-        fontName=rs.FONT,
-        fontSize=8.5,
-        leading=11,
-        alignment=TA_LEFT,
+        "b", parent=getSampleStyleSheet()["Normal"], fontName=rs.FONT, fontSize=8.5, leading=11
     )
-    small = ParagraphStyle("s", parent=body, fontSize=7, leading=8.6)
+    small = ParagraphStyle("s", parent=body, fontSize=7.5, leading=9)
+    strong = ParagraphStyle("sb", parent=small, fontName=rs.FONT_BOLD)
     h2 = ParagraphStyle(
         "h2",
         parent=body,
         fontName=rs.FONT_BOLD,
-        fontSize=11,
-        leading=14,
-        spaceBefore=6,
+        fontSize=12,
+        leading=15,
+        spaceBefore=8,
         spaceAfter=4,
         textColor=rs.NAVY,
     )
+    band_l = ParagraphStyle("bl", parent=body, fontName=rs.FONT_BOLD, fontSize=13, leading=16)
+    band_l.textColor = rs.NAVY
+    band_r = ParagraphStyle("br", parent=body, alignment=2, textColor=rs.INK2)
+
+    def P(text: Any, style: Any = small) -> Any:
+        # Escapado: um comentário com «<» ou «&» não pode ser lido como formatação.
+        return Paragraph(escape(_safe(text)), style)
+
     ink, line, soft = (
         colors.HexColor("#191919"),
         colors.HexColor("#d5d8de"),
@@ -185,166 +279,189 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     )
     story: list[Any] = [
         rs.ReportHeader(
-            273 * mm,
+            width,
             title=title_of(rep),
             subtitle=f"Área {s['area']}",
             right=f"{_date(s['desde'])} a {_date(s['ate'])}",
             right_sub="pela data de tratamento",
             meta=[
-                ("Elaborado em", _date(s["elaborado_em"])),
-                ("Gerado por", generated_by),
+                ("Gerado em", f"{_date(s['elaborado_em'])} por {generated_by}"),
                 ("Responsável", s["responsavel"]),
             ],
         ),
         Spacer(1, 3 * mm),
     ]
-    scope = []
-    if s["programas"]:
-        scope.append("Programas: " + ", ".join(s["programas"]))
-    if s["analitos_filtro"]:
-        scope.append("Analitos: " + "; ".join(s["analitos_filtro"]))
-    story.append(Paragraph(_safe(" | ".join(scope) or "Todos os programas e analitos"), body))
-    story.append(Spacer(1, 4 * mm))
-
-    lines = detail_lines(rep)
-    key_rows = {
-        "N.º total de resultados avaliados",
-        "N.º total de falhas do método",
-        "N.º total de analitos com falha",
-        "Percentagem total de falhas",
-    }
-    sub = ParagraphStyle(
-        "sub", parent=body, leftIndent=10 * mm, textColor=colors.HexColor("#4a4f57")
-    )
-    t = Table(
-        [
+    # Em destaque: a que analitos, equipamentos e programas se refere o documento.
+    items = focus_items(rep)
+    labels = ParagraphStyle("fl", parent=body, textColor=rs.INK2)
+    cells = []
+    for k, (label, value) in enumerate(items):
+        big = 16 if k < 2 else 11  # analitos e equipamentos são o assunto do documento
+        size = big if len(value) <= 32 else 11 if len(value) <= 160 else 8.5
+        cells.append(
             [
-                Paragraph(_safe(k.strip()), sub if k.startswith(" ") else body),
-                Paragraph(_safe(v), body),
+                P(label, labels),
+                P(
+                    value,
+                    ParagraphStyle(
+                        f"f{k}",
+                        parent=body,
+                        fontName=rs.FONT_BOLD,
+                        fontSize=size,
+                        leading=size * 1.2,
+                        textColor=rs.NAVY,
+                    ),
+                ),
             ]
-            for k, v in lines
-        ],
-        colWidths=[95 * mm, 70 * mm],
-        hAlign="LEFT",
+        )
+    weights = [2.0, 1.7, *([1.1] * (len(items) - 2))]
+    focus = Table([cells], colWidths=[width * w / sum(weights) for w in weights])
+    focus.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (0, 0), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+            ]
+        )
     )
-    style: list[Any] = [
-        ("GRID", (0, 0), (-1, -1), 0.4, line),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+    story += [
+        focus,
+        rs.KpiPanels(width, kpi_groups(rep)),
+        Spacer(1, 1.5 * mm),
+        P(exclusion_note(rep)),
     ]
-    for i, (k, _) in enumerate(lines):
-        if k in key_rows:
-            style += [
-                ("BACKGROUND", (0, i), (-1, i), soft),
-                ("FONTNAME", (0, i), (-1, i), rs.FONT_BOLD),
-            ]
-    t.setStyle(TableStyle(style))
-    story += [t, Spacer(1, 3 * mm), Paragraph(_safe(exclusion_note(rep)), small)]
     if s["ensaios_sem_data_tratamento"]:
         story.append(
-            Paragraph(
-                _safe(
-                    "Atenção: ensaios no âmbito sem data de tratamento (NÃO incluídos): "
-                    + ", ".join(s["ensaios_sem_data_tratamento"])
-                    + "."
-                ),
-                small,
+            P(
+                "Atenção: ensaios no âmbito sem data de tratamento (NÃO incluídos): "
+                + ", ".join(s["ensaios_sem_data_tratamento"])
+                + ".",
+                strong,
             )
         )
 
-    # Tabela de resultados
-    story += [PageBreak(), Paragraph("Resultados", h2)]
-    head = [
-        "Analito",
-        "Programa",
-        "Ronda",
-        "Tratado",
-        "Amostra",
-        "Equip.",
-        "Resultado",
-        "Unid.",
-        "Alvo*",
-        "BIAS %",
-        "ETa %",
-        "SDI",
-        "Frente a",
-        "Decisão",
-        "Justificação",
-    ]
-    data: list[list[Any]] = [[Paragraph(f"<b>{h}</b>", small) for h in head]]
-    for r in rep["resultados"]:
-        data.append(
-            [
-                Paragraph(_safe(f"{r['analito']} ({r['codigo_edeia']})"), small),
-                Paragraph(_safe(f"{r['organizador']} {r['programa']}"), small),
-                _safe(r["ronda"]),
-                _date(r["data_tratamento"]),
-                _safe(r["amostra"]),
-                _safe(r["equipamento"] or "-"),
-                _value(r),
-                Paragraph(_safe(r["unidade"] or ""), small),
-                _num(r["alvo"]),
-                _num(r["bias_pct"], 1),
-                _num(r["eta_pct"], 1),
-                _num(r["sdi"], 2),
-                _safe(r["frente_a"] or "-"),
-                Paragraph(_safe(r["decisao"]), small),
-                Paragraph(_safe(r["justificacao"] or r["contagem"]), small),
-            ]
+    def table(
+        data: list[list[Any]], widths: Sequence[float], extra: list[Any], head: int = 1
+    ) -> Any:
+        t = Table(data, colWidths=[w * mm for w in widths], repeatRows=head)
+        t.setStyle(
+            TableStyle(
+                [
+                    ("GRID", (0, head - 1), (-1, -1), 0.3, line),
+                    ("FONTNAME", (0, head), (-1, -1), rs.FONT),
+                    ("FONTSIZE", (0, head), (-1, -1), 7.5),
+                    ("LEADING", (0, head), (-1, -1), 9),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("TOPPADDING", (0, head - 1), (-1, -1), 2),
+                    ("BOTTOMPADDING", (0, head - 1), (-1, -1), 2.5),
+                    ("LEFTPADDING", (0, head - 1), (-1, -1), 3),
+                    ("RIGHTPADDING", (0, head - 1), (-1, -1), 3),
+                    ("BACKGROUND", (0, head - 1), (-1, head - 1), soft),
+                    ("TEXTCOLOR", (0, head), (-1, -1), ink),
+                    *extra,
+                ]
+            )
         )
-    widths = [36, 22, 13, 17, 15, 13, 18, 12, 14, 13, 12, 11, 14, 22, 41]  # = 273 mm
-    rt = Table(data, colWidths=[w * mm for w in widths], repeatRows=1)
-    rstyle: list[Any] = [
-        ("GRID", (0, 0), (-1, -1), 0.3, line),
-        ("FONTNAME", (0, 1), (-1, -1), rs.FONT),
-        ("FONTSIZE", (0, 1), (-1, -1), 7),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("BACKGROUND", (0, 0), (-1, 0), soft),
-        ("ALIGN", (6, 1), (11, -1), "RIGHT"),
-        ("TEXTCOLOR", (0, 0), (-1, -1), ink),
-    ]
-    for i, r in enumerate(rep["resultados"], start=1):
-        if r["decisao"].startswith("Falha"):
-            rstyle.append(("BACKGROUND", (13, i), (13, i), colors.HexColor("#fbe3e3")))
-    rt.setStyle(TableStyle(rstyle))
-    story.append(rt if rep["resultados"] else Paragraph("Sem resultados no âmbito.", body))
-    story.append(
-        Paragraph(
-            _safe(
-                "* Alvo = valor de referência do grupo usado na decisão (coluna «Frente a»): "
-                "«peer» = valor-alvo atribuído pelo organizador ao grupo do método; «todos» = "
-                "média de todos os métodos publicada pelo organizador (peer com n < 10). O BIAS% "
-                "é calculado contra este valor."
-            ),
-            small,
-        )
-    )
+        return t
 
-    # Documentos de origem
-    story += [Spacer(1, 5 * mm), Paragraph("Documentos de origem (relatórios do organizador)", h2)]
-    docs: list[list[Any]] = [
-        [
-            Paragraph("<b>Programa</b>", small),
-            Paragraph("<b>Documento</b>", small),
-            Paragraph("<b>SHA-256</b>", small),
+    red, amber = colors.HexColor("#fbe3e3"), colors.HexColor("#fdf0d5")
+
+    # Falhas e o seu tratamento, antes dos resultados: é o que o leitor externo procura.
+    story.append(P("Falhas e respectivo tratamento", h2))
+    if rep["falhas"]:
+        head = ["Analito", "Ensaio", "Amostra / equip.", "Resultado", "BIAS % / ETa %", "Causa"]
+        head += ["Justificação, acções e comentários", "Estado"]
+        data: list[list[Any]] = [[P(h, strong) for h in head]]
+        extra: list[Any] = []
+        for i, f in enumerate(rep["falhas"], start=1):
+            cause = str(f["causa"]) + (f" ({f['subcategoria']})" if f["subcategoria"] else "")
+            if not f["imputavel_metodo"]:
+                cause += " - não imputável ao método"
+            data.append(
+                [
+                    P(f["analito"], strong),
+                    P(f"{f['programa']} {f['ronda']}, {_date(f['data_tratamento'])}"),
+                    P(f"{f['amostra']} / {f['equipamento'] or '-'}"),
+                    P(f"{_value(f)} {f['unidade'] or ''}"),
+                    P(f"{_num(f['bias_pct'], 1)} / {_num(f['eta_pct'], 1)}"),
+                    P(cause),
+                    [
+                        Paragraph(f"<b>{escape(_safe(k))}:</b> {escape(_safe(v))}", small)
+                        for k, v in treatment_text(f)
+                    ],
+                    P(f["estado_caso"] if f["caso_id"] else "por tratar"),
+                ]
+            )
+            if f["caso_id"] is None:
+                extra.append(("BACKGROUND", (7, i), (7, i), amber))
+        story.append(table(data, [34, 28, 27, 22, 22, 32, 84, 24], extra))
+    else:
+        story.append(P("Sem falhas no período e âmbito indicados.", body))
+
+    # Resultados, um bloco por analito; o nome repete-se quando a tabela muda de página.
+    story.append(P("Resultados", h2))
+    if not rep["resultados"]:
+        story.append(P("Sem resultados no âmbito.", body))
+    head = ["Programa", "Ronda", "Tratado", "Amostra", "Equipamento", "Resultado", "Unidade"]
+    head += ["Alvo*", "BIAS %", "ETa %", "SDI", "Frente a", "Decisão", "Critério"]
+    period = f"{_date(s['desde'])} a {_date(s['ate'])}"
+    for _code, group in groupby(rep["resultados"], key=lambda r: r["codigo_edeia"]):
+        rows = list(group)
+        n, bad = len(rows), sum(1 for r in rows if r["falha_metodo"])
+        info = f"{period} · {n} resultado{'s' if n != 1 else ''} · " + (
+            f"{bad} falha{'s' if bad != 1 else ''}" if bad else "sem falhas do método"
+        )
+        title = P(rows[0]["analito_curto"], band_l)
+        data = [
+            [title, *[""] * 6, P(info, band_r), *[""] * 6],
+            [P(h, strong) for h in head],
         ]
-    ]
-    docs += [
-        [_safe(d["programa"]), Paragraph(_safe(d["nome"]), small), Paragraph(d["sha256"], small)]
-        for d in rep["documentos"]
-    ]
-    dt = Table(docs, colWidths=[22 * mm, 110 * mm, 140 * mm], repeatRows=1)
-    dt.setStyle(
-        TableStyle(
-            [
-                ("GRID", (0, 0), (-1, -1), 0.3, line),
-                ("FONTSIZE", (0, 0), (-1, -1), 7),
-                ("BACKGROUND", (0, 0), (-1, 0), soft),
-            ]
+        extra = [
+            ("SPAN", (0, 0), (6, 0)),
+            ("SPAN", (7, 0), (-1, 0)),
+            ("BACKGROUND", (0, 0), (-1, 0), rs.PANEL),
+            ("VALIGN", (0, 0), (-1, 0), "MIDDLE"),
+            ("BOTTOMPADDING", (0, 0), (-1, 0), 5),
+            ("ALIGN", (5, 2), (5, -1), "RIGHT"),
+            ("ALIGN", (7, 2), (10, -1), "RIGHT"),
+        ]
+        for i, r in enumerate(rows, start=2):
+            data.append(
+                [
+                    P(f"{r['organizador'].title()} {r['programa']}"),
+                    _safe(r["ronda"]),
+                    _date(r["data_tratamento"]),
+                    _safe(r["amostra"]),
+                    _safe(r["equipamento"] or "-"),
+                    _value(r),
+                    P(r["unidade"] or ""),
+                    _num(r["alvo"]),
+                    _num(r["bias_pct"], 1),
+                    _num(r["eta_pct"], 1),
+                    _num(r["sdi"], 2),
+                    _safe(r["frente_a"] or "-"),
+                    P(r["decisao"]),
+                    P(criterion_text(r)),
+                ]
+            )
+            if r["decisao"].startswith("Falha"):
+                extra.append(("BACKGROUND", (12, i), (12, i), red))
+            elif r["contagem"].startswith("pendente"):
+                extra.append(("BACKGROUND", (12, i), (12, i), amber))
+        widths = [28, 12, 18, 15, 22, 18, 17, 15, 14, 13, 12, 15, 26, 48]  # = 273 mm
+        story += [table(data, widths, extra, head=2), Spacer(1, 4 * mm)]
+    n_docs = len(rep["documentos"])
+    story.append(
+        P(
+            "* Alvo = valor de referência do grupo usado na decisão (coluna «Frente a»): «peer» = "
+            "valor-alvo atribuído pelo organizador ao grupo do método; «todos» = média de todos os "
+            "métodos publicada pelo organizador (peer com n < 10). O BIAS % é calculado contra "
+            f"este valor. Resultados extraídos de {n_docs} relatório(s) do organizador, "
+            "identificados e consultáveis na aplicação do laboratório."
         )
     )
-    story.append(dt)
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return buf.getvalue()
 
@@ -372,6 +489,12 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
         scope.append("Programas: " + ", ".join(s["programas"]))
     if s["analitos_filtro"]:
         scope.append("Analitos: " + "; ".join(s["analitos_filtro"]))
+    if s["equipamentos_filtro"]:
+        scope.append("Equipamentos: " + ", ".join(s["equipamentos_filtro"]))
+    if s["finalidade"]:
+        scope.append(f"Finalidade: {s['finalidade']}")
+    if s["destinatario"]:
+        scope.append(f"Destinatário ou referência: {s['destinatario']}")
     ws["A2"] = " | ".join(scope) or "Todos os programas e analitos"
     ws["A2"].font = font
     row = 4
@@ -448,6 +571,25 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
         wr.column_dimensions[get_column_letter(j)].width = max(10, min(40, len(h) + 6))
     wr.freeze_panes = "A2"
     wr.auto_filter.ref = wr.dimensions
+
+    wf = wb.create_sheet("Falhas")
+    fcols = ["Analito", "Programa", "Ronda", "Data tratamento", "Amostra", "Equipamento"]
+    fcols += ["Causa", "Imputável ao método", "Tratamento", "Estado"]
+    for j, h in enumerate(fcols, start=1):
+        c = wf.cell(1, j, h)
+        c.font, c.fill = bold, fill
+    for i, f in enumerate(rep["falhas"], start=2):
+        values = [f["analito"], f["programa"], f["ronda"], f["data_tratamento"], f["amostra"]]
+        values += [f["equipamento"], f["causa"], "sim" if f["imputavel_metodo"] else "não"]
+        values += ["\n".join(f"{k}: {v}" for k, v in treatment_text(f))]
+        values += [f["estado_caso"] if f["caso_id"] else "por tratar"]
+        for j, v in enumerate(values, start=1):
+            c = wf.cell(i, j, v)
+            c.font, c.alignment = font, Alignment(wrap_text=True, vertical="top")
+            if j == 4:
+                c.number_format = "DD/MM/YYYY"
+    for col, w in {"A": 26, "D": 15, "F": 16, "G": 26, "H": 18, "I": 80, "J": 20}.items():
+        wf.column_dimensions[col].width = w
 
     wd = wb.create_sheet("Documentos")
     for j, h in enumerate(["Programa", "Documento", "SHA-256"], start=1):

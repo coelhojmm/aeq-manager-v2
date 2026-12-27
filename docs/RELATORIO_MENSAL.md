@@ -23,7 +23,7 @@ coincidem com as do relatório por período, do Pareto e do quadro anual.
    Equip. / Comentário.
 
 ## Aspecto (27/12/2026)
-- **Cabeçalho** azul-escuro com o título, o mês e, na faixa de baixo, «Elaborado em», «Gerado por» e
+- **Cabeçalho** azul-escuro com o título, o mês e, na faixa de baixo, «Gerado em … por …» e
   «Validado por». Antes estes dados vinham no fim do rosto e podiam passar sozinhos para a 2.ª página.
 - **Indicadores** em três blocos: «Avaliação do mês», «Falhas» (a vermelho só quando há falhas do
   método) e «Contados à parte». São os mesmos nove valores, com as mesmas regras.

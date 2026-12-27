@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useState } from 'react'
 import { ApiError, monthReports, type Me, type MonthEnsaio, type MonthFailure, type MonthOption, type MonthReport as Rep, type MonthRow } from '../api'
 import { dec, roundDec } from '../format'
-import { ReportHeader } from './ReportHeader'
+import { KpiPanels, ReportHeader } from './ReportHeader'
 
 const d1 = (v: string | null | undefined) => dec(roundDec(v, 1))
 const d2 = (v: string | null | undefined) => dec(roundDec(v, 2))
@@ -86,24 +86,13 @@ export function MonthReport({ me, onTreat }: Props) {
         <section className="card" aria-label="Página de rosto">
           <ReportHeader title="Avaliação Externa da Qualidade" subtitle={`Relatório mensal · ${rep.area}`}
             right={rep.mes_nome} rightSub={`${dateLabel(rep.desde)} a ${dateLabel(rep.ate)}`}
-            meta={[['Elaborado em', dateLabel(rep.elaborado_em)], ['Gerado por', me.utilizador], ['Validado por', rep.validado_por]]} />
+            meta={[['Gerado em', `${dateLabel(rep.elaborado_em)} por ${me.utilizador}`], ['Validado por', rep.validado_por]]} />
           {/* Os mesmos três blocos do PDF (kpi_groups em month_report_export.py). */}
-          <div className="rep-panels">
-            {[
-              { title: 'Avaliação do mês', items: rep.indicadores.slice(0, 3), alert: false },
-              { title: 'Falhas', items: rep.indicadores.slice(3, 6), alert: s.falhas > 0 },
-              { title: 'Contados à parte', items: rep.indicadores.slice(6), alert: false },
-            ].map(g => (
-              <section key={g.title} className={`rep-panel ${g.alert ? 'alert' : ''}`} aria-label={g.title}>
-                <h3>{g.title}</h3>
-                <div className="rep-nums">
-                  {g.items.map(([label, value]) => (
-                    <div key={label}><div className="v num">{value}</div><div className="l">{label}</div></div>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
+          <KpiPanels groups={[
+            { titulo: 'Avaliação do mês', itens: rep.indicadores.slice(0, 3), alerta: false },
+            { titulo: 'Falhas', itens: rep.indicadores.slice(3, 6), alerta: s.falhas > 0 },
+            { titulo: 'Contados à parte', itens: rep.indicadores.slice(6), alerta: false },
+          ]} />
           <div className="muted">{rep.nota}</div>
           {rep.avisos.length > 0 && (
             <div className="rep-warn" role="status">

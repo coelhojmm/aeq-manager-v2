@@ -166,7 +166,7 @@ def test_pdf_e_excel(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
         capa, detalhe = doc.pages[0].extract_text(), doc.pages[1].extract_text()
         fontes = {c["fontname"] for c in doc.pages[0].chars}
     # Elaborado/validado no cabeçalho da 1.ª página, antes das tabelas (pedido de 27/12/2026).
-    assert "Elaborado em 27/12/2026" in capa and "Validado por José Coelho" in capa
+    assert "Gerado em 27/12/2026 por t" in capa and "Validado por José Coelho" in capa
     assert capa.index("Validado por") < capa.index("Ensaios tratados no mês")
     assert "ronda 25/1" in detalhe.splitlines()[0]
     assert all("SourceSans3" in f for f in fontes)  # letra incorporada no PDF
