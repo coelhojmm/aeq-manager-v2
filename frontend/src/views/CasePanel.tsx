@@ -1,176 +1,232 @@
-// Painel de um caso: hipóteses sugeridas (opcional), classificação, registo de evolução,
-// acções, requisitos de fecho e histórico. Usado em «Registos e acções» e no ecrã da falha.
+// Tratamento de uma falha num só cartão: causa, acções e conclusão. Não há «abrir caso»: o caso é
+// criado quando se guarda pela primeira vez. Usado na página do resultado e, para falhas
+// administrativas sem resultado, no menu «Tratamento».
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { ApiError, records, type CaseDetail, type Hypothesis } from '../api'
-import { ACTION_KIND, CATEGORIES, STATUS_LABEL, statusAllowed } from '../taxonomy'
+import { ApiError, records, type CaseDetail, type Hypothesis, type Me, type NextRound } from '../api'
+import { ACTION_KIND, ANALYTICAL, CATEGORIES, missingToClose, TREATMENT } from '../taxonomy'
+import { Timeline } from './Timeline'
 
+const WAITING = 'verificacao_eficacia'
 const when = (s: string) => new Date(s).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })
-const day = (s: string) => new Date(`${s}T00:00:00`).toLocaleDateString('pt-PT')
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="fld">{label}{children}</label>
 }
 
-export function CasePanel({ id, canWrite, onChanged, resultKeyId, author }: {
-  id: number; canWrite: boolean; onChanged: () => void
-  /** Resultado em análise: mostra as hipóteses de causa sugeridas para ele. */
+/** Resultados do mesmo analito nas rondas seguintes à falha, numa linha por ronda. */
+export function NextRounds({ rounds }: { rounds: NextRound[] }) {
+  if (rounds.length === 0) return <span className="muted">Ainda sem ronda seguinte importada.</span>
+  return (
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 6 }}>
+      {rounds.map(r => (
+        <span key={`${r.programa} ${r.ronda}`} className={`b ${r.falhas ? 'fail' : r.aceitaveis === r.resultados ? 'ok' : 'na'}`}
+          title={`${r.programa} ${r.ronda}: ${r.aceitaveis} aceitáveis e ${r.falhas} falhas em ${r.resultados} resultados`}>{r.ronda}: {r.aceitaveis} de {r.resultados} aceitáveis</span>
+      ))}
+    </span>
+  )
+}
+
+interface Props {
+  /** null = ainda por tratar (o caso cria-se ao guardar). */
+  c: CaseDetail | null
+  /** Resultado em tratamento e o texto que identifica o caso. */
   resultKeyId?: number
-  /** Nome de quem revê (marca a hipótese usada como ponto de partida). */
-  author?: string
-}) {
-  const [c, setC] = useState<CaseDetail | null>(null)
-  const [form, setForm] = useState<Record<string, string>>({})
-  const [action, setAction] = useState({ kind: 'correctiva', description: '', owner: '' })
+  description?: string
+  /** Outras falhas por tratar do mesmo analito e ronda, que podem ter a mesma causa. */
+  siblings?: { id: number; label: string }[]
+  hyps?: Hypothesis[]
+  me: Me
+  onChanged: () => void
+  onDirty?: (dirty: boolean) => void
+}
+
+const formOf = (c: CaseDetail | null) => ({
+  category: c?.category ?? '', subcategory: c?.subcategory ?? '', root_cause: c?.root_cause ?? '', patient_impact: c?.patient_impact ?? '',
+})
+
+export function CasePanel({ c, resultKeyId, description = '', siblings = [], hyps = [], me, onChanged, onDirty }: Props) {
+  const [form, setForm] = useState(formOf(c))
+  const emptyAction = { kind: 'correctiva', description: '', owner: me.nome, done: false }
+  const [action, setAction] = useState<typeof emptyAction | null>(null)
+  const [together, setTogether] = useState<number[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [note, setNote] = useState({ text: '', event_date: '' })
-  const [hyps, setHyps] = useState<Hypothesis[] | null>(null)
-
-  useEffect(() => {
-    if (resultKeyId === undefined) return
-    records.hypotheses(resultKeyId).then(setHyps).catch(() => setHyps([]))
-  }, [resultKeyId])
-
-  function useHypothesis(h: Hypothesis) {
-    const mark = `[Hipótese sugerida pela app (regra ${h.regra}: ${h.titulo}), revista por ${author ?? 'utilizador'}] `
-    const text = `${mark}${h.hipotese} Evidência: ${h.evidencia.join('; ')}.`
-    setForm(f => ({ ...f, root_cause: f.root_cause ? `${f.root_cause}\n${text}` : text }))
-  }
-
-  useEffect(() => {
-    records.case(id).then(x => {
-      setC(x)
-      setForm({ category: x.category ?? '', subcategory: x.subcategory ?? '', root_cause: x.root_cause ?? '', patient_impact: x.patient_impact ?? '', status: x.status })
-    }).catch(e => setError(msg(e)))
-  }, [id])
-
-  async function run(f: () => Promise<unknown>): Promise<boolean> {
-    setError(null)
-    try { await f(); onChanged(); return true } catch (e) { setError(msg(e)); return false }
-  }
-  if (!c) return <div className="card muted">{error ?? 'A carregar…'}</div>
-  const closed = c.status === 'fechado'
-  const editable = canWrite && !closed
+  const [busy, setBusy] = useState(false)
+  const closed = c?.status === 'fechado'
+  const editable = me.perfil !== 'leitura' && !closed
+  const accoes = c?.accoes ?? []
+  const missing = missingToClose(form, accoes)
+  const waiting = c?.status === WAITING
+  const causeMissing = !form.category || (form.category !== 'indeterminada' && !form.root_cause.trim())
   const subs = CATEGORIES[form.category] ?? []
+  const next = c?.rondas_seguintes ?? []
+
+  function change(over: Partial<typeof form>) {
+    const f = { ...form, ...over }
+    setForm(f)
+    onDirty?.(JSON.stringify(f) !== JSON.stringify(formOf(c)))
+  }
+
+  /** Guarda o formulário e devolve o caso (criado agora, se ainda não existia). */
+  async function save(): Promise<number> {
+    const fields = { category: form.category || undefined, subcategory: form.subcategory, root_cause: form.root_cause, patient_impact: form.patient_impact }
+    let id = c?.id
+    if (id === undefined) id = (await records.openCase({ description, result_key_ids: [resultKeyId!, ...together], ...fields })).id
+    else await records.updateCase(id, fields)
+    onDirty?.(false)
+    return id
+  }
+
+  async function run(f: () => Promise<unknown>) {
+    setError(null); setBusy(true)
+    try { await f() } catch (e) { setError(msg(e)) } finally { setBusy(false); onChanged() }
+  }
+
+  async function addAction(e: FormEvent) {
+    e.preventDefault()
+    await run(async () => {
+      const id = await save()
+      await records.addAction(id, action!)
+      setAction(null)
+    })
+  }
 
   return (
-    <section className="card" aria-label={`Caso ${c.id}`}>
-      <h2>Caso #{c.id} · {STATUS_LABEL[c.status]}</h2>
-      <div className="muted">{c.description} · aberto por {c.opened_by} em {when(c.opened_at)}{c.scheme_code ? ` · ensaio ${c.scheme_code} ${c.round_label}` : ''}{closed ? ` · fechado por ${c.closed_by} em ${when(c.closed_at!)}` : ''}</div>
-      {hyps !== null && <HypothesesCard hyps={hyps} onUse={editable ? useHypothesis : undefined} />}
-      <form onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => records.updateCase(id, {
-        status: form.status === 'fechado' ? undefined : form.status, category: form.category || undefined,
-        subcategory: form.subcategory || undefined, root_cause: form.root_cause || undefined, patient_impact: form.patient_impact || undefined })) }}
-        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
-        <Field label="Categoria (nível 1)">
-          <select className="in" disabled={!editable} value={form.category} onChange={e => setForm({ ...form, category: e.target.value, subcategory: '' })}>
-            <option value="">— por classificar —</option>
+    <section className="card" aria-label="Tratamento">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+        <h2>Tratamento</h2>
+        <span className={`b ${TREATMENT[!c ? 'por_tratar' : closed ? 'tratada' : waiting ? 'aguarda_ronda' : 'em_tratamento'].cls}`}>
+          {TREATMENT[!c ? 'por_tratar' : closed ? 'tratada' : waiting ? 'aguarda_ronda' : 'em_tratamento'].label}
+        </span>
+      </div>
+      {c && <div className="muted">Caso #{c.id} · iniciado por {c.opened_by} em {when(c.opened_at)}{closed && ` · concluído por ${c.closed_by} em ${when(c.closed_at!)}`}{c.resultados.length > 1 && ` · ${c.resultados.length} resultados tratados em conjunto`}</div>}
+      {c?.description && <div className="muted">{c.description}</div>}
+
+      <h3 className="step">1. Causa</h3>
+      {hyps.length > 0 && editable && <Hypotheses hyps={hyps} onUse={h => change({ root_cause: [form.root_cause, `[Hipótese sugerida pela app (regra ${h.regra}: ${h.titulo}), revista por ${me.nome}] ${h.hipotese} Evidência: ${h.evidencia.join('; ')}.`].filter(Boolean).join('\n') })} />}
+      <div className="form2">
+        <Field label="Categoria">
+          <select className="in" disabled={!editable} value={form.category} onChange={e => change({ category: e.target.value, subcategory: '' })}>
+            <option value="" disabled>Escolher…</option>
             {Object.keys(CATEGORIES).map(k => <option key={k}>{k}</option>)}
           </select>
         </Field>
-        <Field label="Subcategoria (proposta)">
-          <select className="in" disabled={!editable || subs.length === 0} value={form.subcategory} onChange={e => setForm({ ...form, subcategory: e.target.value })}>
+        <Field label="Subcategoria (opcional)">
+          <select className="in" disabled={!editable || subs.length === 0} value={form.subcategory} onChange={e => change({ subcategory: e.target.value })}>
             <option value="">—</option>{subs.map(s => <option key={s}>{s}</option>)}
           </select>
         </Field>
-        <Field label="Estado">
-          <select className="in" disabled={!editable} value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
-            {Object.entries(STATUS_LABEL).filter(([k]) => k !== 'fechado' || closed).map(([k, v]) => <option key={k} value={k} disabled={k !== c.status && !statusAllowed(k, c.accoes)}>{v}{k !== c.status && !statusAllowed(k, c.accoes) ? (k === 'accao_definida' ? ' (registe uma acção)' : ' (conclua uma acção)') : ''}</option>)}
-          </select>
-        </Field>
-        <Field label="Causa provável"><textarea className="in" rows={2} disabled={!editable} value={form.root_cause} onChange={e => setForm({ ...form, root_cause: e.target.value })} /></Field>
-        <Field label="Impacto nos doentes (obrigatório se analítica)"><textarea className="in" rows={2} disabled={!editable} value={form.patient_impact} onChange={e => setForm({ ...form, patient_impact: e.target.value })} /></Field>
-        {editable && <div style={{ alignSelf: 'end' }}><button className="btn" type="submit">Guardar classificação</button></div>}
-      </form>
+      </div>
+      <Field label="Causa provável e justificação"><textarea className="in" rows={3} disabled={!editable} value={form.root_cause} onChange={e => change({ root_cause: e.target.value })} /></Field>
+      {(form.category === ANALYTICAL || form.patient_impact) && (
+        <Field label="Impacto nos doentes"><textarea className="in" rows={2} disabled={!editable} value={form.patient_impact} onChange={e => change({ patient_impact: e.target.value })} /></Field>
+      )}
+      {!c && editable && siblings.length > 0 && (
+        <fieldset className="together">
+          <legend>Mesma causa? Tratar também em conjunto:</legend>
+          {siblings.map(s => (
+            <label key={s.id}><input type="checkbox" checked={together.includes(s.id)} onChange={e => setTogether(t => (e.target.checked ? [...t, s.id] : t.filter(x => x !== s.id)))} /> {s.label}</label>
+          ))}
+        </fieldset>
+      )}
 
-      <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Registo de evolução</h3>
-      {(c.notas ?? []).length === 0 && <div className="muted">Sem notas.</div>}
-      {(c.notas ?? []).map(n => (
-        <div key={n.id} style={{ borderLeft: '3px solid #d5d8de', paddingLeft: 8 }}>
-          <div style={{ fontSize: 13 }}>{n.text}</div>
-          <div className="muted">{n.event_date ? `${day(n.event_date)} · ` : ''}{n.author} · registado {when(n.created_at)}</div>
+      <h3 className="step">2. Acções</h3>
+      {accoes.length === 0 && <div className="muted">Sem acções registadas.{form.category && form.category !== ANALYTICAL && ' Nesta categoria não são obrigatórias.'}</div>}
+      {accoes.map(a => (
+        <div key={a.id} className="act">
+          <div><b>{ACTION_KIND[a.kind]}:</b> {a.description} <span className="muted">· {a.owner}</span></div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+            {a.done_at ? <span className="b ok">Concluída {when(a.done_at)}</span> : <span className="b warn">Por concluir</span>}
+            {!a.done_at && editable && <button type="button" className="btn sec sm" disabled={busy} onClick={() => run(() => records.doneAction(a.id, null))}>Marcar como concluída</button>}
+            {a.effective === true && <span className="b ok">Eficaz</span>}
+            {a.effective === false && <span className="b fail">Não eficaz</span>}
+            {a.done_at && a.effective === null && editable && <>
+              <span className="muted">Foi eficaz?</span>
+              <button type="button" className="btn sec sm" disabled={busy} onClick={() => run(() => records.verifyAction(a.id, true))}>Sim</button>
+              <button type="button" className="btn sec sm" disabled={busy} onClick={() => run(() => records.verifyAction(a.id, false))}>Não</button>
+            </>}
+          </div>
         </div>
       ))}
-      {editable && (
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => records.addNote(id, { text: note.text, event_date: note.event_date || undefined })).then(ok => { if (ok) setNote({ text: '', event_date: '' }) }) }}
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, alignItems: 'end' }}>
-          <Field label="Nova nota (ex.: contacto com o fabricante, troca de lote, resultado do CIQ)"><input className="in" required minLength={3} value={note.text} onChange={e => setNote({ ...note, text: e.target.value })} /></Field>
-          <Field label="Data do facto"><input className="in" type="date" value={note.event_date} onChange={e => setNote({ ...note, event_date: e.target.value })} /></Field>
-          <button className="btn sec" type="submit">Acrescentar nota</button>
+      {editable && !action && <div><button type="button" className="btn sec sm" onClick={() => setAction(emptyAction)}>+ Acção</button></div>}
+      {editable && action && (
+        <form onSubmit={addAction} className="act" aria-label="Nova acção">
+          <Field label="O que foi ou vai ser feito"><input className="in" required minLength={3} value={action.description} onChange={e => setAction({ ...action, description: e.target.value })} /></Field>
+          <div className="form2">
+            <Field label="Tipo"><select className="in" value={action.kind} onChange={e => setAction({ ...action, kind: e.target.value })}>{Object.entries(ACTION_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
+            <Field label="Responsável"><input className="in" required value={action.owner} onChange={e => setAction({ ...action, owner: e.target.value })} /></Field>
+          </div>
+          <label style={{ fontSize: 13 }}><input type="checkbox" checked={action.done} onChange={e => setAction({ ...action, done: e.target.checked })} /> Já está concluída</label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn sm" type="submit" disabled={busy}>Guardar acção</button>
+            <button className="btn sec sm" type="button" onClick={() => setAction(null)}>Cancelar</button>
+          </div>
         </form>
       )}
 
-      <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Acções</h3>
-      {c.accoes.length === 0 && <div className="muted">Sem acções.</div>}
-      {c.status === 'accao_definida' && c.accoes.length === 0 && <div role="alert" className="err">Estado «Acção definida» sem nenhuma acção registada: registe a acção ou corrija o estado.</div>}
-      {c.accoes.length > 0 && (
-        <table className="t" aria-label="Acções do caso">
-          <thead><tr><th>Tipo</th><th>Descrição</th><th>Responsável</th><th>Estado</th><th>Eficácia</th></tr></thead>
-          <tbody>{c.accoes.map(a => (
-            <tr key={a.id}>
-              <td>{ACTION_KIND[a.kind]}</td><td>{a.description}</td><td>{a.owner}</td>
-              <td>{a.done_at
-                ? <span className="b ok">Concluída {when(a.done_at)}</span>
-                : <>
-                    <span className="b warn">Por concluir</span>
-                    {editable && <> <button className="btn sec" style={{ minHeight: 28 }} onClick={() => run(() => records.doneAction(a.id, null))}>Marcar como concluída</button></>}
-                  </>}</td>
-              <td>{a.effective === true ? <span className="b ok">Eficaz</span>
-                : a.effective === false ? <span className="b fail">Não eficaz</span>
-                : !a.done_at ? <span className="dim">—</span>
-                : <>
-                    <span className="dim">por verificar</span>
-                    {editable && <> <button className="btn sec" style={{ minHeight: 28 }} onClick={() => run(() => records.verifyAction(a.id, true))}>Eficaz</button>
-                      {' '}<button className="btn sec" style={{ minHeight: 28 }} onClick={() => run(() => records.verifyAction(a.id, false))}>Não eficaz</button></>}
-                  </>}</td>
-            </tr>
-          ))}</tbody>
-        </table>
+      <h3 className="step">3. Conclusão</h3>
+      {c && c.resultados.length > 0 && <div style={{ fontSize: 13 }}>Rondas seguintes: <NextRounds rounds={next} /></div>}
+      {!closed && next.some(r => r.falhas === 0 && r.aceitaveis === r.resultados) && accoes.length > 0 && (
+        <div className="muted">Antes de concluir, confirme que essas amostras foram processadas depois da acção: a app não tem essa informação.</div>
       )}
-      {editable && (
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); run(() => records.addAction(id, action)) }} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, alignItems: 'end' }}>
-          <Field label="Tipo"><select className="in" value={action.kind} onChange={e => setAction({ ...action, kind: e.target.value })}>{Object.entries(ACTION_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
-          <Field label="Descrição"><input className="in" required minLength={3} value={action.description} onChange={e => setAction({ ...action, description: e.target.value })} /></Field>
-          <Field label="Responsável"><input className="in" required value={action.owner} onChange={e => setAction({ ...action, owner: e.target.value })} /></Field>
-          <button className="btn sec" type="submit">Adicionar acção</button>
-        </form>
-      )}
-      {editable && (
-        <div className="card" style={{ background: '#f7f8fa' }} aria-label="Requisitos para fechar o caso">
-          {(c.pendentes_fecho ?? []).length === 0
-            ? <div>Todos os requisitos de fecho estão cumpridos.</div>
-            : <><div><b>Para fechar o caso falta:</b></div>
-                <ul style={{ margin: '4px 0 8px 18px', padding: 0 }}>{(c.pendentes_fecho ?? []).map(x => <li key={x}>{x}</li>)}</ul>
-                <div className="muted">Uma acção correctiva só conta depois de «Marcar como concluída». A eficácia verifica-se depois e não é necessária para fechar.</div></>}
-          <div style={{ marginTop: 8 }}><button className="btn" disabled={(c.pendentes_fecho ?? []).length > 0} onClick={() => run(() => records.closeCase(id))}>Fechar caso</button></div>
+      {editable && <>
+        {missing.length > 0 && <div className="muted">Para concluir falta: {missing.join('; ')}.</div>}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" className="btn" disabled={busy || missing.length > 0} onClick={() => run(async () => records.closeCase(await save()))}>Concluir tratamento</button>
+          {waiting
+            ? <button type="button" className="btn sec" disabled={busy} onClick={() => run(async () => records.updateCase(await save(), { status: accoes.length ? 'accao_definida' : 'em_investigacao' }))}>Deixar de aguardar</button>
+            : <button type="button" className="btn sec" disabled={busy || causeMissing} title={causeMissing ? 'Registe primeiro a categoria e a causa' : undefined}
+                onClick={() => run(async () => records.updateCase(await save(), { status: WAITING }))}>Aguardar próxima ronda</button>}
+          <button type="button" className="btn sec" disabled={busy || (!form.category && !form.root_cause.trim())} onClick={() => run(save)}>Guardar e continuar depois</button>
+        </div>
+      </>}
+      {closed && me.perfil !== 'leitura' && resultKeyId !== undefined && (
+        <div className="muted">O tratamento concluído fica congelado; os comentários continuam a poder ser acrescentados e editados.{' '}
+          <button type="button" className="lnkbtn" disabled={busy} onClick={() => run(() => records.openCase({
+            description: `Reabertura do caso #${c.id}`, result_key_ids: c.resultados.map(r => r.result_key_id), category: c.category ?? undefined,
+            subcategory: c.subcategory ?? undefined, root_cause: c.root_cause ?? undefined, patient_impact: c.patient_impact ?? undefined }))}>Reabrir num novo caso</button>
         </div>
       )}
       {error && <div className="err" role="alert">{error}</div>}
-      <details>
-        <summary className="muted" style={{ cursor: 'pointer' }}>Histórico do caso ({c.historico.length} registos)</summary>
-        {c.historico.map((h, i) => (
-          <div key={i} className="muted">{when(h.at)} · {h.operation === 'INSERT' ? 'criação' : 'alteração'} · estado {String(h.snapshot.status)} · categoria {String(h.snapshot.category ?? '—')}</div>
-        ))}
-      </details>
     </section>
   )
 }
 
-/** Lista de hipóteses sugeridas por regras; ``onUse`` copia uma para a causa provável. */
-export function HypothesesCard({ hyps, onUse }: { hyps: Hypothesis[]; onUse?: (h: Hypothesis) => void }) {
+/** Caso sem resultado (ex.: não submissão): tratamento e cronologia, com notas no próprio caso. */
+export function CaseView({ id, me, onChanged, onDirty }: { id: number; me: Me; onChanged: () => void; onDirty?: (d: boolean) => void }) {
+  const [c, setC] = useState<CaseDetail | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    let live = true
+    records.case(id).then(x => { if (live) setC(x) }).catch(e => setError(msg(e)))
+    return () => { live = false }
+  }, [id, tick])
+  const changed = () => { setTick(t => t + 1); onChanged() }
+  if (!c) return <div className="card muted">{error ?? 'A carregar…'}</div>
   return (
-    <div className="card" style={{ background: '#f4f8fd' }} aria-label="Hipóteses sugeridas pela app">
-      <h3 style={{ margin: 0, fontSize: 13 }}>Hipóteses sugeridas pela app</h3>
+    <div className="ws">
+      <CasePanel c={c} me={me} onChanged={changed} onDirty={onDirty} />
+      <Timeline events={c.cronologia ?? []} canWrite={me.perfil !== 'leitura'} canAdd={c.status !== 'fechado'}
+        onSave={async t => { await records.addNote(id, t); changed() }} />
+    </div>
+  )
+}
+
+/** Hipóteses sugeridas por regras fixas; «usar» copia uma para a causa provável. */
+function Hypotheses({ hyps, onUse }: { hyps: Hypothesis[]; onUse: (h: Hypothesis) => void }) {
+  return (
+    <details className="hyps">
+      <summary>{hyps.length} hipótese(s) sugerida(s) pela app</summary>
       <div className="muted">Regras fixas sobre os dados do analito: apontam onde procurar, não confirmam a causa. Nada é gravado sem a sua revisão.</div>
-      {hyps.length === 0 && <div className="muted">Nenhuma regra disparou para este resultado.</div>}
       {hyps.map(h => (
         <div key={`${h.regra}-${h.titulo}`} style={{ borderLeft: '3px solid #9dc8f7', paddingLeft: 8, marginTop: 6 }}>
           <div><b>{h.titulo}</b> <span className="dim">· regra {h.regra}</span></div>
           <div style={{ fontSize: 13 }}>{h.hipotese}</div>
           <ul className="muted" style={{ margin: '2px 0 4px 18px', padding: 0 }}>{h.evidencia.map(e => <li key={e}>{e}</li>)}</ul>
-          {onUse && <button className="btn sec" style={{ minHeight: 28 }} type="button" onClick={() => onUse(h)}>Usar como ponto de partida</button>}
+          <button className="btn sec sm" type="button" onClick={() => onUse(h)}>Usar como ponto de partida</button>
         </div>
       ))}
-    </div>
+    </details>
   )
 }

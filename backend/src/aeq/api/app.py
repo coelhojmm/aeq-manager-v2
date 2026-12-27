@@ -31,6 +31,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
 from aeq.api.deps import COOKIE, Admin, Conn, Reader, Tech
+from aeq.domain.treatment import treatment_state
 from aeq.services import (
     analyte_search,
     auth,
@@ -45,6 +46,7 @@ from aeq.services import (
     report,
     sample_info,
     sigma_report,
+    treatment,
 )
 from aeq.services import month_report as mreport
 from aeq.services import month_report_export as mreport_export
@@ -128,7 +130,12 @@ SELECT d.result_key_id, s.code AS scheme_code, s.name AS scheme_name, d.round_la
        i.internal_number AS instrument, i.model AS instrument_model,
        r.provider_analyte, pv.code AS provider_code,
        (SELECT tr.final_outcome FROM v_technical_review_current tr
-         WHERE tr.decision_id = d.decision_id) AS final_outcome
+         WHERE tr.decision_id = d.decision_id) AS final_outcome,
+       (SELECT ic.status FROM case_result cr JOIN investigation_case ic ON ic.id = cr.case_id
+         WHERE cr.result_key_id = d.result_key_id AND ic.status <> 'fechado'
+         ORDER BY ic.id DESC LIMIT 1) AS open_case_status,
+       EXISTS (SELECT 1 FROM case_result cr JOIN investigation_case ic ON ic.id = cr.case_id
+         WHERE cr.result_key_id = d.result_key_id AND ic.status = 'fechado') AS has_closed_case
 FROM v_decision_current d
 JOIN scheme s ON s.id = d.scheme_id
 JOIN provider pv ON pv.id = s.provider_id
@@ -600,6 +607,9 @@ def _with_decision_target(row: dict[str, Any]) -> dict[str, Any]:
         row.get("decision_group"), row.get("target_numeric"), row.get("metrics_literal")
     )
     row["decision_target"] = None if v is None else str(v)
+    row["treatment"] = treatment_state(
+        row["outcome"], row["final_outcome"], row["open_case_status"], row["has_closed_case"]
+    )
     # Equipamento declarado no relatório (literal) e o modelo a mostrar, com correcção registada.
     reported = (row.get("metrics_literal") or {}).get("instrument")
     shown, alias = instrument_alias.declared(
@@ -703,6 +713,7 @@ def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
         "FROM result_comment c WHERE c.result_key_id = %s ORDER BY c.id",
         (result_key_id,),
     )
+    row["cronologia"] = _plain(treatment.timeline(conn, result_key_id=result_key_id))
     row["casos"] = _rows(
         conn,
         "SELECT ic.id, ic.status, ic.category, ic.subcategory, ic.opened_at "
@@ -734,6 +745,29 @@ def result_detail(conn: Conn, _: Reader, result_key_id: int) -> dict[str, Any]:
     origin["estado"] = documents.read_original(origin["sha256"], documents.storage_dir())[0]
     row["origem"] = origin
     return dict(row)
+
+
+@app.get("/api/tratamento")
+def treatment_list(conn: Conn, _: Reader, analito: int | None = None) -> dict[str, Any]:
+    """Lista única de tratamento, em todos os programas: resultados por tratar, em tratamento,
+    tratados ou comentados, e os respectivos casos. Com ``analito``: o histórico desse analito."""
+    rows = [
+        _with_decision_target(r)
+        for r in _rows(
+            conn,
+            f"{RESULT_SELECT} WHERE (d.outcome IN ('falha', 'avaliacao_tecnica') "
+            "OR EXISTS (SELECT 1 FROM result_comment c WHERE c.result_key_id = d.result_key_id) "
+            "OR EXISTS (SELECT 1 FROM case_result cr WHERE cr.result_key_id = d.result_key_id)) "
+            "AND (%s::int IS NULL OR d.analyte_code = %s) "
+            "ORDER BY s.code, d.round_label, a.name, d.sample_label, "
+            "i.internal_number NULLS FIRST",
+            (analito, analito),
+        )
+    ]
+    out: dict[str, Any] = _plain(treatment.work_items(conn, rows))
+    if analito is not None:
+        out["casos"] = [c for c in out["casos"] if c["result_key_ids"]]
+    return out
 
 
 @app.get("/api/documentos/{document_id}/pdf")
@@ -834,10 +868,12 @@ def case_detail(conn: Conn, _: Reader, case_id: int) -> dict[str, Any]:
     row["resultados"] = [_with_decision_target(r) for r in row["resultados"]]
     row["notas"] = _rows(
         conn,
-        "SELECT id, text, event_date, author, created_at FROM case_note "
+        "SELECT id, text, event_date, author, created_at FROM v_case_note_current "
         "WHERE case_id = %s ORDER BY coalesce(event_date, created_at::date), id",
         (case_id,),
     )
+    row["cronologia"] = _plain(treatment.timeline(conn, case_id=case_id))
+    row["rondas_seguintes"] = treatment.next_rounds(conn, row["resultados"])
     row["pendentes_fecho"] = (
         [] if row["status"] == "fechado" else records.closure_problems(conn, case_id)
     )
@@ -849,6 +885,7 @@ def case_detail(conn: Conn, _: Reader, case_id: int) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------------
 class CommentIn(BaseModel):
     text: str = Field(min_length=3)
+    event_date: date | None = None
     supersedes_id: int | None = None
 
 
@@ -868,6 +905,8 @@ class CaseIn(BaseModel):
     round_label: str | None = None
     category: str | None = None
     subcategory: str | None = None
+    root_cause: str | None = None
+    patient_impact: str | None = None
 
 
 class CaseUpdate(BaseModel):
@@ -885,6 +924,7 @@ class ActionIn(BaseModel):
     description: str = Field(min_length=3)
     owner: str
     due_date: date | None = None
+    done: bool = False
 
 
 class ActionDone(BaseModel):
@@ -904,6 +944,7 @@ def post_comment(conn: Conn, user: Tech, result_key_id: int, body: CommentIn) ->
         text=body.text,
         author=user.username,
         supersedes_id=body.supersedes_id,
+        event_date=body.event_date,
     )
     return {"id": cid}
 
@@ -936,6 +977,13 @@ def post_case(conn: Conn, user: Tech, body: CaseIn) -> dict[str, int]:
         category=body.category,
         subcategory=body.subcategory,
     )
+    records.update_case(
+        conn,
+        cid,
+        actor=user.username,
+        root_cause=body.root_cause,
+        patient_impact=body.patient_impact,
+    )
     return {"id": cid}
 
 
@@ -955,6 +1003,7 @@ def post_action(conn: Conn, user: Tech, case_id: int, body: ActionIn) -> dict[st
         description=body.description,
         owner=body.owner,
         due_date=body.due_date,
+        done=body.done,
     )
     return {"id": aid}
 
@@ -968,12 +1017,18 @@ def post_action_done(conn: Conn, user: Tech, action_id: int, body: ActionDone) -
 class NoteIn(BaseModel):
     text: str = Field(min_length=3)
     event_date: date | None = None
+    supersedes_id: int | None = None
 
 
 @app.post("/api/casos/{case_id}/notas", status_code=201)
 def post_case_note(conn: Conn, user: Tech, case_id: int, body: NoteIn) -> dict[str, int]:
     nid = records.add_case_note(
-        conn, case_id, author=user.username, text=body.text, event_date=body.event_date
+        conn,
+        case_id,
+        author=user.username,
+        text=body.text,
+        event_date=body.event_date,
+        supersedes_id=body.supersedes_id,
     )
     return {"id": nid}
 

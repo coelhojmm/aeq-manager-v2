@@ -179,13 +179,13 @@ def test_estado_coerente_com_as_accoes_e_lista_de_fecho(
     conn: psycopg.Connection[Any], tmp_path: Path
 ) -> None:
     """18/12/2026: «Acção definida» exige acção registada (e passa a sê-lo ao registar uma);
-    «Verificação de eficácia» exige acção concluída; a eficácia regista-se depois da conclusão;
-    closure_problems() diz o que falta para fechar."""
+    «Aguarda próxima ronda» exige categoria e causa (27/12/2026);
+    a eficácia regista-se depois da conclusão; closure_problems() diz o que falta para fechar."""
     rk = _failing_result(conn, tmp_path)
     cid = open_case(conn, author="JC", description="Falha", result_key_ids=[rk])
     with pytest.raises(RecordError, match="Acção definida"):
         update_case(conn, cid, actor="JC", status="accao_definida")
-    with pytest.raises(RecordError, match="concluída"):
+    with pytest.raises(RecordError, match="próxima ronda"):
         update_case(conn, cid, actor="JC", status="verificacao_eficacia")
     assert closure_problems(conn, cid) == ["categoria por definir"]
 

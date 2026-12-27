@@ -1,21 +1,25 @@
 import type { ResultRow } from '../api'
 import { DecisionScatter } from '../charts/DecisionScatter'
-import { OUTCOME } from '../format'
+import { instrumentLabel } from '../format'
+import { effective } from '../rounds'
+import { DecisionBadge, OpenResult } from './DecisionBadge'
 
-const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
 
 export function Overview({ rows, rounds, onPick, onTreat }: { rows: ResultRow[]; rounds: string[]; onPick: (r: ResultRow) => void; onTreat?: (id: number) => void }) {
   const count = (o: string) => rows.filter(r => r.outcome === o).length
   const evaluable = rows.length - count('nao_avaliavel') - count('pendente_eta')
   const vsAll = rows.filter(r => r.decision_group === 'todos').length
+  const treated = (o: string) => rows.filter(r => r.outcome === o && r.treatment === 'tratada').length
   const kpis = [
     { label: 'Resultados', value: rows.length, sub: `${rounds.length} ronda(s) · ${vsAll} frente a "todos"` },
     { label: 'Aceitáveis', value: count('aceitavel'), sub: `de ${evaluable} avaliáveis` },
-    { label: 'Falhas (critério do departamento)', value: count('falha'), sub: 'antes da classificação da causa' },
-    { label: 'Requer avaliação técnica', value: count('avaliacao_tecnica'), sub: 'grupo < 10 e |BIAS| > ETa' },
+    { label: 'Falhas (critério do departamento)', value: count('falha'), sub: count('falha') ? `${treated('falha')} já tratada(s)` : 'nenhuma' },
+    { label: 'Requer avaliação técnica', value: count('avaliacao_tecnica'), sub: count('avaliacao_tecnica') ? `${treated('avaliacao_tecnica')} já decidida(s)` : 'grupo < 10 e |BIAS| > ETa' },
     { label: 'Não avaliáveis / sem ETa', value: count('nao_avaliavel') + count('pendente_eta'), sub: 'faltam dados publicados ou ETa' },
   ]
-  const attention = rows.filter(r => r.outcome !== 'aceitavel')
+  // Só o que ainda pede trabalho: uma falha já tratada sai desta lista (continua contada em cima).
+  const attention = rows.filter(r => r.treatment && r.treatment !== 'tratada' && effective(r) !== 'aceitavel')
+  const done = rows.filter(r => r.treatment === 'tratada' && r.outcome !== 'aceitavel').length
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div className="kpis">
@@ -36,21 +40,22 @@ export function Overview({ rows, rounds, onPick, onTreat }: { rows: ResultRow[];
         <section className="card">
           <h2>A precisar de atenção</h2>
           {attention.length === 0
-            ? <div className="muted">Nenhum resultado fora de "aceitável" na selecção actual.</div>
+            ? <div className="muted">Nada por tratar na selecção actual.</div>
             : (
               <table className="t">
-                <thead><tr><th>Analito</th><th>Ronda</th><th>Amostra</th><th>Decisão</th><th>Motivo</th></tr></thead>
+                <thead><tr><th>Analito</th><th>Ronda</th><th>Amostra</th><th>Decisão e tratamento</th><th></th></tr></thead>
                 <tbody>
                   {attention.map(r => (
                     <tr key={r.result_key_id}>
-                      <td>{r.analyte_name}</td><td>{r.round_label}</td><td>{r.sample_label}</td>
-                      <td><span className={`b ${OUTCOME[r.outcome].cls}`}>{OUTCOME[r.outcome].label}</span>{onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}</td>
-                      <td className="muted">{r.justification}</td>
+                      <td>{r.analyte_name}</td><td>{r.round_label}</td><td>{r.sample_label}{(r.instrument || r.instrument_declared) && <div className="muted">{instrumentLabel(r)}</div>}</td>
+                      <td><DecisionBadge r={r} /><div className="muted">{r.justification}</div></td>
+                      <td>{onTreat && <OpenResult r={r} onOpen={onTreat} name={`${r.analyte_name} ${r.round_label} ${r.sample_label}`} />}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
+          {done > 0 && <div className="muted">{done} resultado(s) já tratado(s): ver em «Tratamento», separador «Concluídas».</div>}
         </section>
       </div>
     </div>

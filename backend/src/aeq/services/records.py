@@ -2,9 +2,10 @@
 
 Princípios (fatia C):
 
-* Tudo tem autor e data; nada se apaga. Um comentário editado é um comentário novo que
-  substitui o anterior; ocorrências de ensaio são imutáveis; cada alteração de um caso fica
-  em ``case_history`` (escrito por gatilho na base, não depende deste código).
+* Tudo tem autor e data; nada se apaga. Editar um comentário (ou uma nota de caso) cria uma
+  versão nova que substitui a anterior, com quem editou e quando; ocorrências de ensaio são
+  imutáveis; cada alteração de um caso fica em ``case_history``
+  (escrito por gatilho na base, não depende deste código).
 * Falha administrativa ≠ falha do método (I2): a classificação do caso decide o que conta.
   Causa desconhecida fica "indeterminada", nunca "analítica".
 * Cada operação escreve também em ``audit_log``.
@@ -28,6 +29,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from aeq.domain.taxonomy import FailureCategory
+from aeq.domain.treatment import WAITING_STATUS
 
 ROUND_EVENT_KINDS = ("amostras_danificadas", "transporte", "erro_organizador", "outra")
 ROUND_EVENT_EFFECTS = ("so_registo", "excluir_ronda", "excluir_analitos")
@@ -69,22 +71,33 @@ def add_result_comment(
     text: str,
     author: str,
     supersedes_id: int | None = None,
+    event_date: date | None = None,
 ) -> int:
-    """Acrescenta um comentário; ``supersedes_id`` marca-o como nova versão de outro."""
+    """Acrescenta um comentário; ``supersedes_id`` marca-o como nova versão de outro.
+
+    Qualquer resultado pode ser comentado, também os aceitáveis (27/12/2026).
+    """
+    if len(text.strip()) < 3:
+        raise RecordError("Comentário vazio")
     if supersedes_id is not None:
-        owner = _one(conn, "SELECT result_key_id FROM result_comment WHERE id=%s", (supersedes_id,))
-        if owner is None:
+        old = conn.execute(
+            "SELECT result_key_id, text, event_date FROM result_comment WHERE id=%s FOR UPDATE",
+            (supersedes_id,),
+        ).fetchone()
+        if old is None:
             raise RecordError(f"Comentário {supersedes_id} não existe")
-        if owner != result_key_id:
+        if old[0] != result_key_id:
             raise RecordError("Um comentário só pode substituir outro do mesmo resultado")
         if _one(conn, "SELECT id FROM result_comment WHERE supersedes_id=%s", (supersedes_id,)):
             raise RecordError(f"Comentário {supersedes_id} já foi substituído")
+        if (old[1], old[2]) == (text.strip(), event_date):
+            raise RecordError("Sem alterações a guardar")
     cid = int(
         _one(
             conn,
-            "INSERT INTO result_comment (result_key_id, text, author, supersedes_id) "
-            "VALUES (%s,%s,%s,%s) RETURNING id",
-            (result_key_id, text.strip(), author.strip(), supersedes_id),
+            "INSERT INTO result_comment (result_key_id, text, author, supersedes_id, event_date) "
+            "VALUES (%s,%s,%s,%s,%s) RETURNING id",
+            (result_key_id, text.strip(), author.strip(), supersedes_id, event_date),
         )
     )
     _audit(
@@ -177,12 +190,19 @@ def open_case(
     if (scheme_id is None) != (round_label is None):
         raise RecordError("Programa e ronda indicam-se em conjunto")
     cat = _category(category)
+    busy = conn.execute(
+        "SELECT ic.id FROM case_result cr JOIN investigation_case ic ON ic.id = cr.case_id "
+        "WHERE cr.result_key_id = ANY(%s) AND ic.status <> 'fechado' LIMIT 1",
+        (list(result_key_ids),),
+    ).fetchone()
+    if busy is not None:
+        raise RecordError(f"Resultado já em tratamento no caso {busy[0]}")
     case_id = int(
         _one(
             conn,
             "INSERT INTO investigation_case (opened_by, category, subcategory, description, "
             "scheme_id, round_label) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
-            (author, cat, subcategory, description.strip(), scheme_id, round_label),
+            (author, cat, subcategory or None, description.strip(), scheme_id, round_label),
         )
     )
     for rk in sorted(set(result_key_ids)):
@@ -212,25 +232,6 @@ def _open_status(conn: psycopg.Connection[Any], case_id: int) -> str:
     return str(status)
 
 
-def _check_status_preconditions(conn: psycopg.Connection[Any], case_id: int, status: str) -> None:
-    """O estado tem de corresponder ao que está registado (pedido de 18/12/2026): «Acção
-    definida» exige pelo menos uma acção registada; «Verificação de eficácia» exige pelo menos
-    uma acção concluída. Só se verifica quando o estado MUDA (casos antigos incoerentes podem
-    continuar a ser classificados; a interface assinala-os)."""
-    n_actions, n_done = conn.execute(
-        "SELECT count(*), count(done_at) FROM case_action WHERE case_id=%s", (case_id,)
-    ).fetchone() or (0, 0)
-    if status == "accao_definida" and not n_actions:
-        raise RecordError(
-            f"Caso {case_id}: «Acção definida» exige pelo menos uma acção registada "
-            "(registe a acção; o estado passa automaticamente)"
-        )
-    if status == "verificacao_eficacia" and not n_done:
-        raise RecordError(
-            f"Caso {case_id}: «Verificação de eficácia» exige pelo menos uma acção concluída"
-        )
-
-
 def update_case(
     conn: psycopg.Connection[Any],
     case_id: int,
@@ -244,13 +245,28 @@ def update_case(
     owner: str | None = None,
     due_date: date | None = None,
 ) -> None:
-    """Actualiza os campos indicados (None = manter). O histórico é escrito pela base."""
-    current = _open_status(conn, case_id)
+    """Actualiza os campos indicados (None = manter; texto vazio = retirar).
+
+    Só se grava o que mudou, para a cronologia não repetir campos iguais.
+    """
+    _open_status(conn, case_id)
     if status is not None and status not in CASE_STATUSES:
         raise RecordError(f"Estado inválido: {status} (para fechar use close_case)")
-    if status is not None and status != current:
-        _check_status_preconditions(conn, case_id, status)
-    fields = {
+    names = (
+        "status",
+        "category",
+        "subcategory",
+        "root_cause",
+        "patient_impact",
+        "owner",
+        "due_date",
+    )
+    row = conn.execute(
+        f"SELECT {', '.join(names)} FROM investigation_case WHERE id=%s FOR UPDATE", (case_id,)
+    ).fetchone()
+    assert row is not None  # verificado em _open_status
+    current = dict(zip(names, row, strict=True))
+    fields: dict[str, Any] = {
         "status": status,
         "category": _category(category),
         "subcategory": subcategory,
@@ -259,9 +275,17 @@ def update_case(
         "owner": owner,
         "due_date": due_date,
     }
-    changes = {k: v for k, v in fields.items() if v is not None}
+    changes: dict[str, Any] = {}
+    for name, value in fields.items():
+        if value is None:
+            continue
+        new = (value.strip() or None) if isinstance(value, str) else value
+        if new != current[name]:
+            changes[name] = new
     if not changes:
         return
+    if "status" in changes:
+        _check_status(conn, case_id, {**current, **changes})
     sets = ", ".join(f"{k}=%s" for k in changes)
     conn.execute(f"UPDATE investigation_case SET {sets} WHERE id=%s", (*changes.values(), case_id))
     _audit(
@@ -270,8 +294,26 @@ def update_case(
         "actualizar_caso",
         "investigation_case",
         case_id,
-        **{k: str(v) for k, v in changes.items()},
+        **{k: None if v is None else str(v) for k, v in changes.items()},
     )
+
+
+def _check_status(conn: psycopg.Connection[Any], case_id: int, new: dict[str, Any]) -> None:
+    """O estado tem de corresponder ao que está registado. «Acção definida» exige uma acção
+    (18/12/2026). «Aguarda próxima ronda» exige categoria e causa, mas não uma acção concluída:
+    há falhas em que só a ronda seguinte esclarece a causa (27/12/2026)."""
+    if new["status"] == "accao_definida" and not _one(
+        conn, "SELECT count(*) FROM case_action WHERE case_id=%s", (case_id,)
+    ):
+        raise RecordError(
+            f"Caso {case_id}: «Acção definida» exige pelo menos uma acção registada "
+            "(registe a acção; o estado passa automaticamente)"
+        )
+    if new["status"] == WAITING_STATUS:
+        if new["category"] is None:
+            raise RecordError("Para aguardar a próxima ronda, registe primeiro a categoria")
+        if new["category"] != FailureCategory.UNDETERMINED and not new["root_cause"]:
+            raise RecordError("Para aguardar a próxima ronda, registe primeiro a causa provável")
 
 
 def add_action(
@@ -283,7 +325,9 @@ def add_action(
     description: str,
     owner: str,
     due_date: date | None = None,
+    done: bool = False,
 ) -> int:
+    """Regista uma acção; ``done`` = já concluída (poupa um passo quando se regista depois)."""
     current = _open_status(conn, case_id)
     if kind not in ACTION_KINDS:
         raise RecordError(f"Tipo de acção inválido: {kind}")
@@ -310,6 +354,8 @@ def add_action(
             status="accao_definida",
             motivo="automático: acção registada",
         )
+    if done:
+        complete_action(conn, aid, actor=actor)
     return aid
 
 
@@ -368,20 +414,40 @@ def add_case_note(
     author: str,
     text: str,
     event_date: date | None = None,
+    supersedes_id: int | None = None,
 ) -> int:
-    """Acrescenta uma nota ao registo de evolução do caso (só de acrescento; caso aberto)."""
+    """Acrescenta uma nota ao caso aberto; ``supersedes_id`` marca-a como edição de outra."""
     _open_status(conn, case_id)
     if len(text.strip()) < 3:
         raise RecordError("Nota vazia")
+    if supersedes_id is not None:
+        old = conn.execute(
+            "SELECT case_id, text, event_date FROM case_note WHERE id=%s FOR UPDATE",
+            (supersedes_id,),
+        ).fetchone()
+        if old is None or old[0] != case_id:
+            raise RecordError(f"Nota {supersedes_id} não existe neste caso")
+        if _one(conn, "SELECT id FROM case_note WHERE supersedes_id=%s", (supersedes_id,)):
+            raise RecordError(f"Nota {supersedes_id} já foi substituída")
+        if (old[1], old[2]) == (text.strip(), event_date):
+            raise RecordError("Sem alterações a guardar")
     nid = int(
         _one(
             conn,
-            "INSERT INTO case_note (case_id, text, event_date, author) "
-            "VALUES (%s,%s,%s,%s) RETURNING id",
-            (case_id, text.strip(), event_date, author),
+            "INSERT INTO case_note (case_id, text, event_date, author, supersedes_id) "
+            "VALUES (%s,%s,%s,%s,%s) RETURNING id",
+            (case_id, text.strip(), event_date, author, supersedes_id),
         )
     )
-    _audit(conn, author, "nota_caso", "case_note", nid, case_id=case_id)
+    _audit(
+        conn,
+        author,
+        "nota_caso",
+        "case_note",
+        nid,
+        case_id=case_id,
+        supersedes_id=supersedes_id,
+    )
     return nid
 
 

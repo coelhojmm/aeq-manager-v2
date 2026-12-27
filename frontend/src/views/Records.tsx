@@ -1,95 +1,135 @@
-// Registos e acções: pendentes de classificação, casos (classificação, acções, fecho, histórico),
-// ocorrências/comentários por ensaio e falhas administrativas sem resultado.
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { ApiError, records, type CaseSummary, type Me, type Pending, type ResultRow, type RoundEvent } from '../api'
-import { OUTCOME, sortRounds } from '../format'
-import { CATEGORIES, EVENT_EFFECT, EVENT_KIND, STATUS_LABEL } from '../taxonomy'
-import { CasePanel } from './CasePanel'
+// Tratamento (27/12/2026): uma só lista de trabalho para todos os programas, separada pelo que falta
+// fazer. Cada linha abre a página do resultado, onde se comenta, classifica e conclui. As ocorrências
+// do ensaio e as falhas administrativas sem resultado ficam num separador próprio.
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { ApiError, records, type Me, type ResultRow, type RoundEvent, type Scheme, type Treatment, type WorkCase, type WorkList } from '../api'
+import { dec, instrumentLabel, roundDec, shortName, sortRounds } from '../format'
+import { compareRounds } from '../rounds'
+import { CATEGORIES, EVENT_EFFECT, EVENT_KIND, TREATMENT } from '../taxonomy'
+import { groupWork, lead } from '../work'
+import { CaseView, NextRounds } from './CasePanel'
+import { DecisionBadge, OpenResult } from './DecisionBadge'
 
 const when = (s: string) => new Date(s).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
+const normal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="fld">{label}{children}</label>
 }
 
-/** Resultado a abrir no ecrã da falha para um caso: o primeiro ligado que esteja em falha ou
- *  avaliação técnica (se conhecido na vista actual), senão o primeiro ligado. */
-function caseResult(ids: number[] | null | undefined, rows: ResultRow[]): number | undefined {
-  if (!ids || ids.length === 0) return undefined
-  const bad = new Set(rows.filter(r => r.outcome === 'falha' || r.outcome === 'avaliacao_tecnica').map(r => r.result_key_id))
-  return ids.find(id => bad.has(id)) ?? ids[0]
+type Tab = Treatment | 'comentados' | 'ensaio'
+const TABS: { id: Tab; label: string; hint: string }[] = [
+  { id: 'por_tratar', label: 'Por tratar', hint: 'Falhas sem causa registada e avaliações técnicas sem decisão final. Um comentário, só por si, não retira a falha desta lista: falta indicar a causa.' },
+  { id: 'em_tratamento', label: 'Em tratamento', hint: 'Já têm registo, mas ainda falta concluir.' },
+  { id: 'aguarda_ronda', label: 'Aguardam próxima ronda', hint: 'A coluna «Rondas seguintes» mostra os resultados do mesmo analito, no mesmo programa, assim que forem importados.' },
+  { id: 'tratada', label: 'Concluídas', hint: 'Falhas tratadas e avaliações técnicas já decididas.' },
+  { id: 'comentados', label: 'Só comentados', hint: 'Resultados com comentários e sem nada a tratar, incluindo os aceitáveis.' },
+  { id: 'ensaio', label: 'Ocorrências do ensaio', hint: '' },
+]
+
+interface Row { key: string; tab: Tab; r?: ResultRow; more: number; c?: WorkCase; note: string; scheme: string; round: string; search: string }
+
+function rowsOf(w: WorkList): Row[] {
+  const out: Row[] = groupWork(w).map(g => {
+    const r = lead(g)
+    const c = g.key.startsWith('c') ? g.c : undefined
+    const comment = g.results.flatMap(x => x.comentarios).at(-1)?.texto
+    const note = c?.root_cause || r.decisao_final_justificacao || comment || ''
+    return {
+      key: g.key, tab: c?.estado ?? r.treatment ?? 'comentados', r, more: g.results.length - 1, c, note, scheme: r.scheme_code, round: r.round_label,
+      search: normal([r.analyte_name, r.scheme_code, r.round_label, ...g.results.flatMap(x => [x.sample_label, x.instrument ?? '', ...x.comentarios.map(e => e.texto)]), c?.category ?? '', note].join(' ')),
+    }
+  })
+  for (const c of w.casos.filter(x => x.result_key_ids.length === 0)) {
+    out.push({ key: `c${c.id}`, tab: c.estado, more: 0, c, note: c.root_cause || c.description || '', scheme: c.scheme_code ?? '', round: c.round_label ?? '',
+      search: normal([c.scheme_code, c.round_label, c.category, c.description, c.root_cause].join(' ')) })
+  }
+  return out.sort((a, b) => compareRounds(b.round, a.round) || a.scheme.localeCompare(b.scheme, 'pt', { numeric: true }))
 }
 
-interface Props { me: Me; scheme: string | null; rows: ResultRow[]; onChanged: () => void; onTreat?: (id: number) => void }
+interface Props {
+  me: Me; work: WorkList | null; schemes: Scheme[]
+  /** Programa e resultados do separador «Ocorrências do ensaio». */
+  scheme: string | null; rows: ResultRow[]; onScheme: (code: string) => void
+  onChanged: () => void; onTreat: (id: number) => void; onDirty?: (dirty: boolean) => void
+}
 
-export function Records({ me, scheme, rows, onChanged, onTreat }: Props) {
+export function Records({ me, work, schemes, scheme, rows, onScheme, onChanged, onTreat, onDirty }: Props) {
   const canWrite = me.perfil !== 'leitura'
-  const [pending, setPending] = useState<Pending[]>([])
-  const [cases, setCases] = useState<CaseSummary[]>([])
+  const [tab, setTab] = useState<Tab>('por_tratar')
+  const [prog, setProg] = useState('')
+  const [text, setText] = useState('')
+  const [openCase, setOpenCase] = useState<number | null>(null)
   const [events, setEvents] = useState<RoundEvent[]>([])
-  const [open, setOpen] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => { setTick(t => t + 1); onChanged() }, [onChanged])
 
   useEffect(() => {
-    Promise.all([records.pending(), records.cases(), records.roundEvents(scheme ?? undefined)])
-      .then(([p, c, e]) => { setPending(p); setCases(c); setEvents(e) })
-      .catch(e => setError(msg(e)))
-  }, [scheme, tick])
+    if (tab !== 'ensaio') return
+    records.roundEvents(scheme ?? undefined).then(setEvents).catch(e => setError(msg(e)))
+  }, [scheme, tick, tab])
 
-  const rounds = sortRounds(rows.map(r => r.round_label))
-  const names = new Map(rows.map(r => [r.analyte_code, r.analyte_name]))
-  const admin = cases.filter(c => c.category === 'administrativa/processual')
-  const analytical = cases.filter(c => c.category === 'analítica/metodológica')
-
-  async function openFor(p: Pending) {
-    try {
-      const { id } = await records.openCase({ description: `${names.get(p.analyte_code) ?? p.analyte_code} ${p.round_label} ${p.sample_label}: ${OUTCOME[p.outcome].label}`, result_key_ids: [p.result_key_id] })
-      setOpen(id); refresh()
-    } catch (e) { setError(msg(e)) }
-  }
+  const everything = useMemo(() => (work ? rowsOf(work) : []), [work])
+  const programs = [...new Set(everything.map(x => x.scheme))].sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }))
+  const words = normal(text).split(/\s+/).filter(Boolean)
+  const filtered = everything.filter(x => (!prog || x.scheme === prog) && words.every(q => x.search.includes(q)))
+  const list = filtered.filter(x => x.tab === tab)
+  const withCase = tab !== 'por_tratar' && tab !== 'comentados'
+  const go = (t: Tab) => { setTab(t); setOpenCase(null) }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {error && <div className="err" role="alert">{error}</div>}
-      <div className="kpis">
-        <div className="card kpi"><div className="muted">Por classificar</div><div className="v num">{pending.length}</div><div className="muted">falhas / avaliação técnica sem caso</div></div>
-        <div className="card kpi"><div className="muted">Casos abertos</div><div className="v num">{cases.filter(c => c.status !== 'fechado').length}</div><div className="muted">de {cases.length}</div></div>
-        <div className="card kpi"><div className="muted">Falhas do método (analíticas)</div><div className="v num">{analytical.length}</div><div className="muted">só estas contam como falha do método</div></div>
-        <div className="card kpi"><div className="muted">Falhas administrativas</div><div className="v num">{admin.length}</div><div className="muted">registadas e contadas à parte</div></div>
+      <div role="group" aria-label="Estado do tratamento" style={{ display: 'flex', flexWrap: 'wrap' }}>
+        {TABS.map(t => (
+          <button key={t.id} className={`seg ${tab === t.id ? 'on' : ''}`} aria-pressed={tab === t.id} onClick={() => go(t.id)}>
+            {t.label}{t.id !== 'ensaio' && ` (${filtered.filter(x => x.tab === t.id).length})`}
+          </button>
+        ))}
       </div>
-      <div className="row">
-        <section className="card">
-          <h2>Por classificar</h2>
-          {pending.length === 0 ? <div className="muted">Nenhum resultado em falha ou em avaliação técnica sem caso aberto.</div> : (
-            <table className="t"><thead><tr><th>Programa</th><th>Ronda</th><th>Analito</th><th>Amostra</th><th>Decisão</th><th></th></tr></thead>
-              <tbody>{pending.map(p => (
-                <tr key={p.result_key_id}><td>{p.scheme_code}</td><td>{p.round_label}</td><td>{names.get(p.analyte_code) ?? p.analyte_code}</td><td>{p.sample_label}</td>
-                  <td><span className={`b ${OUTCOME[p.outcome].cls}`} title={p.justification}>{OUTCOME[p.outcome].label}</span></td>
-                  <td>{onTreat
-                    ? <button className="btn sec" style={{ minHeight: 28 }} onClick={() => onTreat(p.result_key_id)}>Tratar falha</button>
-                    : canWrite && <button className="btn sec" style={{ minHeight: 28 }} onClick={() => openFor(p)}>Abrir caso</button>}</td></tr>
-              ))}</tbody></table>
-          )}
+
+      {tab !== 'ensaio' && (
+        <section className="card" aria-label="Lista de tratamento">
+          <div className="toolbar">
+            <label className="fld">Programa<select className="in" value={prog} onChange={e => setProg(e.target.value)}><option value="">Todos</option>{programs.map(p => <option key={p}>{p}</option>)}</select></label>
+            <label className="fld">Procurar<input className="in" type="search" placeholder="analito, ronda, equipamento ou texto" style={{ minWidth: 280 }} value={text} onChange={e => setText(e.target.value)} /></label>
+          </div>
+          <div className="muted">{TABS.find(t => t.id === tab)!.hint}</div>
+          {work === null ? <div className="muted">A carregar…</div> : list.length === 0
+            ? <div className="muted">{text || prog ? 'Nada corresponde aos filtros.' : tab === 'por_tratar' ? 'Nada por tratar.' : 'Sem registos.'}</div>
+            : (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="t nosticky work">
+                  <thead><tr><th>Ensaio</th><th>Analito</th><th>Decisão</th><th className="r">BIAS%</th><th>{withCase ? 'Causa e justificação' : 'Comentário'}</th>{withCase && tab !== 'tratada' && <th>Falta</th>}{withCase && <th>Rondas seguintes</th>}<th></th></tr></thead>
+                  <tbody>{list.map(x => (
+                    <tr key={x.key}>
+                      <td><b>{x.scheme}</b> {x.round}</td>
+                      <td>{x.r ? <>{shortName(x.r.analyte_name)}<div className="muted">{x.r.sample_label}{(x.r.instrument || x.r.instrument_declared) && ` · ${instrumentLabel(x.r)}`}{x.more > 0 && ` e mais ${x.more} resultado(s)`}</div></> : <span className="muted">sem resultado</span>}</td>
+                      <td>{x.r ? <DecisionBadge r={x.r} short state={false} /> : '—'}</td>
+                      <td className="r num">{x.r ? dec(x.r.bias_origin === 'calculado' ? roundDec(x.r.bias_pct, 1) : x.r.bias_pct) : '—'}</td>
+                      <td className="note">{x.c && <div className="muted">{x.c.category ?? 'categoria por escolher'}</div>}<div className="clip" title={x.note}>{x.note || '—'}</div></td>
+                      {withCase && tab !== 'tratada' && <td className="muted">{x.c?.pendentes_fecho.length ? x.c.pendentes_fecho.join('; ') : 'nada: pode concluir'}</td>}
+                      {withCase && <td>{x.r ? <NextRounds rounds={x.c?.rondas_seguintes ?? []} /> : '—'}</td>}
+                      <td>{x.r ? <OpenResult r={x.r} onOpen={onTreat} name={`${shortName(x.r.analyte_name)} ${x.round} ${x.r.sample_label}`} />
+                        : <button type="button" className="btn sec sm" onClick={() => setOpenCase(x.c!.id)}>{TREATMENT[x.c!.estado].action}</button>}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
         </section>
-        <section className="card">
-          <h2>Casos</h2>
-          {cases.length === 0 ? <div className="muted">Sem casos.</div> : (
-            <table className="t"><thead><tr><th>#</th><th>Descrição</th><th>Categoria</th><th>Estado</th></tr></thead>
-              <tbody>{cases.map(c => (
-                <tr key={c.id} onClick={() => { const rk = caseResult(c.result_key_ids, rows); if (onTreat && rk) onTreat(rk); else setOpen(c.id) }} style={{ cursor: 'pointer', background: open === c.id ? '#eef5fd' : undefined }}>
-                  <td>{c.id}</td><td>{c.description}</td><td>{c.category ?? <span className="dim">por classificar</span>}</td><td>{STATUS_LABEL[c.status] ?? c.status}{c.status === 'accao_definida' && c.n_accoes === 0 && <span className="b fail" style={{ marginLeft: 6 }} title="Estado incoerente: nenhuma acção registada">sem acções</span>}</td></tr>
-              ))}</tbody></table>
-          )}
-        </section>
-      </div>
-      {open !== null && <CasePanel key={`${open}-${tick}`} id={open} canWrite={canWrite} onChanged={refresh} />}
-      <div className="row">
-        <RoundEvents scheme={scheme} rounds={rounds} analytes={[...names]} events={events} canWrite={canWrite} onChanged={refresh} />
-        {canWrite && scheme && <AdminFailure scheme={scheme} rounds={rounds} onCreated={id => { setOpen(id); refresh() }} />}
-      </div>
+      )}
+
+      {tab === 'ensaio' && <>
+        <div className="toolbar"><label className="fld">Programa<select className="in" value={scheme ?? ''} onChange={e => onScheme(e.target.value)}>{schemes.map(s => <option key={s.code} value={s.code}>{s.code} {s.name}</option>)}</select></label></div>
+        <div className="row" key={scheme}>
+          <RoundEvents scheme={scheme} rounds={sortRounds(rows.map(r => r.round_label))} analytes={[...new Map(rows.map(r => [r.analyte_code, r.analyte_name]))]} events={events} canWrite={canWrite} onChanged={refresh} />
+          {canWrite && scheme && <AdminFailure scheme={scheme} rounds={sortRounds(rows.map(r => r.round_label))} onCreated={id => { refresh(); setTab('em_tratamento'); setOpenCase(id) }} />}
+        </div>
+      </>}
+      {openCase !== null && <CaseView key={openCase} id={openCase} me={me} onChanged={refresh} onDirty={onDirty} />}
     </div>
   )
 }

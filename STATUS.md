@@ -140,6 +140,8 @@ Actualizado: 2026-12-15
   n.º de série: CRL-511/512/513, excepto na 25/2 (CRL-513/514/515). A comparação entre equipamentos
   passa a mostrar-se por programa (os leucócitos estão no L77 e no L32). Testes golden com
   AEQ_REAL_PDF_DIR_L32.
+- Tratamento de falhas revisto (27/12/2026): estado único por resultado, menu «Tratamento», comentários em
+  qualquer resultado e editáveis com registo (migração 0016). Ver `docs/TRATAMENTO_FALHAS.md`.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas

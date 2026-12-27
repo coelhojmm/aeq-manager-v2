@@ -1,42 +1,58 @@
-// Ecrã da falha (desenho aprovado a 18/12/2026): à esquerda o CONTEXTO do resultado (tendência
-// do BIAS por equipamento, triângulo ETa, comparação entre equipamentos, histórico do analito,
-// outros analitos do mesmo envio); à direita o CASO (hipóteses sugeridas, classificação,
-// registo de evolução, acções, requisitos de fecho). Abre-se a partir de qualquer vista.
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { api, ApiError, records, type Me, type ResultDetail, type ResultRow } from '../api'
+// Página de um resultado (27/12/2026; desenho original de 18/12). Serve para tratar uma falha e para
+// comentar qualquer resultado, também os aceitáveis. À esquerda, o desempenho do analito e as outras
+// falhas e comentários; à direita, o tratamento e a cronologia. Abre-se a partir de qualquer vista.
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { api, ApiError, records, type CaseDetail, type Hypothesis, type Me, type ResultDetail, type ResultRow } from '../api'
 import { EtaTriangle } from '../charts/EtaTriangle'
 import { etaOf } from '../charts/geometry'
 import { INSTRUMENT_COLORS, instrumentsOf } from '../charts/instruments'
 import { Trend, type TrendPoint } from '../charts/Trend'
 import { dec, decisionTarget, OUTCOME, roundDec, shownValue, sortRounds } from '../format'
+import { effective } from '../rounds'
 import { instrumentLabel, instrumentTitle } from '../format'
-import { CasePanel, HypothesesCard } from './CasePanel'
+import { AnalyteRecords } from './AnalyteRecords'
+import { CasePanel } from './CasePanel'
+import { DecisionBadge, OpenResult } from './DecisionBadge'
 import { InstrumentComparison } from './InstrumentComparison'
 import { SourceLink } from './SourceLink'
-import type { Hypothesis } from '../api'
+import { Timeline } from './Timeline'
 
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : String(e))
 const biasOf = (r: ResultRow) => (r.bias_origin === 'calculado' ? roundDec(r.bias_pct, 1) : r.bias_pct)
 
-interface Props { id: number; me: Me; onClose: () => void; onChanged: () => void }
+interface Props {
+  id: number; me: Me; onClose: () => void; onChanged: () => void
+  /** Abre outro resultado nesta página. */
+  onOpen: (id: number) => void
+  /** Resultados por tratar, pela ordem da lista (para o botão «Seguinte»). */
+  queue?: number[]
+  onDirty?: (dirty: boolean) => void
+}
 
-export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
+export function FailureWorkspace({ id, me, onClose, onChanged, onOpen, queue = [], onDirty }: Props) {
   const canWrite = me.perfil !== 'leitura'
   const [d, setD] = useState<ResultDetail | null>(null)
   const [rows, setRows] = useState<ResultRow[]>([])
-  const [hyps, setHyps] = useState<Hypothesis[] | null>(null)
+  const [hyps, setHyps] = useState<Hypothesis[]>([])
+  const [current, setCurrent] = useState<CaseDetail | null>(null)
+  const [treating, setTreating] = useState(false) // resultado aceitável em que se quis abrir um tratamento
+  // Texto por guardar em cada zona (tratamento, comentário).
+  const dirty = useRef({ caso: false, texto: false })
+  const mark = (zone: 'caso' | 'texto') => (v: boolean) => { dirty.current[zone] = v; onDirty?.(dirty.current.caso || dirty.current.texto) }
   const [error, setError] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const changed = () => { setTick(t => t + 1); onChanged() }
 
   useEffect(() => {
     let live = true
-    records.result(id).then(r => {
+    records.result(id).then(async r => {
+      const caseId = (r.casos.filter(c => c.status !== 'fechado').at(-1) ?? r.casos.at(-1))?.id
+      const c = caseId === undefined ? null : await records.case(caseId)
       if (!live) return
-      setD(r)
+      setCurrent(c); setD(r)
       return api.results(r.scheme_code).then(x => { if (live) setRows(x) })
     }).catch(e => setError(msg(e)))
-    records.hypotheses(id).then(h => { if (live) setHyps(h) }).catch(() => setHyps([]))
+    records.hypotheses(id).then(h => { if (live) setHyps(h) }).catch(() => {})
     return () => { live = false }
   }, [id, tick])
 
@@ -68,29 +84,31 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
     tip: `${r.round_label} ${r.sample_label}${r.instrument ? ` · ${r.instrument}` : ''}: BIAS ${dec(biasOf(r), '%')} · ${OUTCOME[r.outcome].label}`,
   }))
   const unit = d.unit ?? ''
-  const openCases = d.casos.filter(c => c.status !== 'fechado')
-  const caseId = (openCases.at(-1) ?? d.casos.at(-1))?.id ?? null
   const otherFails = sameRound.filter(r => r.outcome !== 'aceitavel')
-
-  async function openCase() {
-    if (!d) return
-    try {
-      await records.openCase({ description: `${d.analyte_name} ${d.scheme_code} ${d.round_label} ${d.sample_label}${d.instrument ? ` ${d.instrument}` : ''}: ${OUTCOME[d.outcome].label} (BIAS ${dec(biasOf(d), '%')})`, result_key_ids: [id] })
-      changed()
-    } catch (e) { setError(msg(e)) }
-  }
+  const siblings = all.filter(r => r.result_key_id !== id && r.round_label === d.round_label && r.outcome === 'falha' && r.treatment === 'por_tratar')
+    .map(r => ({ id: r.result_key_id, label: `${r.sample_label}${r.instrument ? ` · ${r.instrument}` : ''} (BIAS ${dec(biasOf(r), '%')})` }))
+  const evaluated = all.filter(r => r.outcome !== 'nao_avaliavel' && r.outcome !== 'pendente_eta')
+  const nFail = all.filter(r => effective(r) === 'falha').length
+  const isTech = d.outcome === 'avaliacao_tecnica'
+  // O tratamento mostra-se quando há falha (ou decisão final de falha) ou quando já existe um caso.
+  const showCase = current !== null || effective(d) === 'falha' || treating
+  const next = queue.filter(x => x !== id)
+  const title = `${d.analyte_name} ${d.scheme_code} ${d.round_label} ${d.sample_label}${d.instrument ? ` ${d.instrument}` : ''}`
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <section className="card" aria-label="Resultado em análise">
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div>
-            <div className="eyebrow">Tratar falha</div>
+            <div className="eyebrow">{d.treatment ? 'Tratamento do resultado' : 'Resultado'}</div>
             <h2 style={{ margin: '2px 0' }}>{d.analyte_name} · {d.scheme_code} {d.round_label} {d.sample_label}{d.instrument ? ` · ${d.instrument}` : ''}</h2>
-            <div><span className={`b ${OUTCOME[d.outcome].cls}`}>{OUTCOME[d.outcome].label}</span> <span className="muted">{d.justification}</span></div>
+            <div><DecisionBadge r={d} /> <span className="muted">{d.justification}</span></div>
             <SourceLink doc={d.origem} />
           </div>
-          <button className="btn sec" onClick={onClose}>← Voltar</button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn sec" onClick={onClose}>← Voltar</button>
+            {next.length > 0 && <button className="btn sec" onClick={() => onOpen(next[0])}>Seguinte por tratar ({next.length}) →</button>}
+          </div>
         </div>
         <div className="kpis" style={{ marginTop: 10 }}>
           <Kpi label="Resultado" v={`${shownValue(d)} ${unit}`} />
@@ -105,31 +123,22 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
           <section className="card">
             <h2>BIAS% do analito em todas as rondas</h2>
             <div className="muted">{eta === null ? 'Sem ETa definido.' : `Zona verde: |BIAS| ≤ ETa.`} O anel marca o resultado em análise.{multi ? ' Cada cor é um equipamento.' : ''}</div>
+            <div style={{ fontSize: 13 }}><b>{d.scheme_code}:</b> {evaluated.length} resultados em {roundsOfAnalyte.length} ronda(s), {nFail} falha(s) pelo critério.</div>
             <Trend points={points} minAbs={eta ? eta * 1.2 : 5} yLabel="BIAS %" ariaLabel="BIAS percentual do analito por resultado"
               bands={eta ? [{ from: -eta, to: eta, fill: '#e3f5e6' }] : []} limits={eta ? [eta, -eta] : []} />
           </section>
-          {multi && (
-            <section className="card">
-              <h2>Comparação entre equipamentos · ronda {d.round_label}</h2>
-              <InstrumentComparison rows={all.filter(r => r.round_label === d.round_label)} instruments={instruments} eta={eta} unit={unit} />
-            </section>
-          )}
+          <AnalyteRecords analyte={d.analyte_code} current={id} version={tick} onOpen={onOpen} />
           <section className="card">
-            <h2>Gráfico triângulo do ETa</h2>
-            <EtaTriangle rows={all} eta={eta} rounds={roundsOfAnalyte} unit={unit} highlightId={id} />
-          </section>
-          <section className="card">
-            <h2>Histórico do analito</h2>
+            <h2>Resultados do analito no {d.scheme_code}</h2>
             <div className="scroll">
-              <table className="t" aria-label="Histórico do analito">
-                <thead><tr><th>Ronda</th><th>Amostra</th>{showInst && <th>Equip.</th>}<th className="r">Resultado</th><th className="r">Alvo</th><th className="r">BIAS%</th><th>Frente a</th><th>Decisão</th><th>Notas</th></tr></thead>
+              <table className="t" aria-label="Resultados do analito">
+                <thead><tr><th>Ronda</th><th>Amostra</th>{showInst && <th>Equip.</th>}<th className="r">Resultado</th><th className="r">Alvo</th><th className="r">BIAS%</th><th>Frente a</th><th>Decisão</th></tr></thead>
                 <tbody>{all.map(r => (
                   <tr key={r.result_key_id} style={{ background: r.result_key_id === id ? '#eef5fd' : undefined, fontWeight: r.result_key_id === id ? 600 : undefined }}>
-                    <td>{r.round_label}</td><td>{r.sample_label}</td>{showInst && <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
+                    <td>{r.round_label}</td><td>{r.sample_label}</td>{showInst && <td style={{ whiteSpace: 'nowrap' }} title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
                     <td className="r num">{shownValue(r)}</td><td className="r num">{dec(decisionTarget(r))}</td><td className="r num">{dec(biasOf(r))}</td>
                     <td>{r.decision_group ?? '—'}</td>
-                    <td><span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>{r.final_outcome && <span className="muted"> → {FINAL_LABEL[r.final_outcome]}</span>}</td>
-                    <td className="muted">{r.comment_count ? `${r.comment_count} coment.` : ''}{r.case_count ? ` · ${r.case_count} caso(s)` : ''}</td>
+                    <td><DecisionBadge r={r} short /> {r.result_key_id !== id && <OpenResult r={r} onOpen={onOpen} name={`${r.round_label} ${r.sample_label}`} />}</td>
                   </tr>
                 ))}</tbody>
               </table>
@@ -145,23 +154,35 @@ export function FailureWorkspace({ id, me, onClose, onChanged }: Props) {
               </div>
             )}
           </section>
+          <details className="card">
+            <summary><b>Mais contexto</b> <span className="muted">{multi && 'comparação entre equipamentos e '}gráfico triângulo do ETa</span></summary>
+          {multi && (
+            <section className="card">
+              <h2>Comparação entre equipamentos · ronda {d.round_label}</h2>
+              <InstrumentComparison rows={all.filter(r => r.round_label === d.round_label)} instruments={instruments} eta={eta} unit={unit} />
+            </section>
+          )}
+          <section className="card">
+            <h2>Gráfico triângulo do ETa</h2>
+            <EtaTriangle rows={all} eta={eta} rounds={roundsOfAnalyte} unit={unit} highlightId={id} />
+          </section>
+          </details>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
-          {d.outcome === 'avaliacao_tecnica' && <FinalDecisionCard d={d} canWrite={canWrite} onChanged={changed} />}
-          {caseId !== null
-            ? <CasePanel key={`${caseId}-${tick}`} id={caseId} canWrite={canWrite} onChanged={changed} resultKeyId={id} author={me.nome} />
-            : (
-              <>
-                {hyps !== null && <HypothesesCard hyps={hyps} />}
-                <section className="card">
-                  <h2>Caso</h2>
-                  <div className="muted">Este resultado ainda não tem caso.</div>
-                  {canWrite && <div><button className="btn" onClick={openCase}>Abrir caso para esta falha</button></div>}
-                </section>
-              </>
-            )}
-          {d.casos.length > 1 && <div className="muted">Outros casos ligados: {d.casos.filter(c => c.id !== caseId).map(c => `#${c.id}`).join(', ')}</div>}
+          {isTech && <FinalDecisionCard d={d} canWrite={canWrite} onChanged={changed} />}
+          {showCase && <CasePanel c={current} resultKeyId={id} me={me} siblings={siblings} hyps={hyps}
+            description={`${title}: ${OUTCOME[d.outcome].label} (BIAS ${dec(biasOf(d), '%')})`} onChanged={changed} onDirty={mark('caso')} />}
+          <Timeline events={d.cronologia ?? []} canWrite={canWrite} onDirty={mark('texto')}
+            onSave={async (t, target) => {
+              if (target?.tipo === 'nota') await records.addNote(target.caso_id!, t)
+              else await records.comment(target?.result_key_id ?? id, t)
+              changed()
+            }} />
+          {!showCase && canWrite && !isTech && (
+            <div className="muted">Este resultado não precisa de tratamento. Se houve um problema a registar (ex.: erro de reporte),{' '}
+              <button type="button" className="lnkbtn" onClick={() => setTreating(true)}>abra um tratamento</button>.</div>
+          )}
         </div>
       </div>
     </div>

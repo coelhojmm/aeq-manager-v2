@@ -2,13 +2,11 @@
 // O losango assinala a média usada como alvo na decisão (a escolha vem do servidor; aqui só se mostra).
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { GroupLiteral, ResultRow } from '../api'
-import { dec, decisionTarget, instrumentLabel, instrumentTitle, lit, OUTCOME, referenceOf, shortName, shownMetric, shownValue, type Reference } from '../format'
+import { dec, decisionTarget, instrumentLabel, instrumentTitle, lit, referenceOf, shortName, shownMetric, shownValue, type Reference } from '../format'
+import { DecisionBadge, OpenResult } from './DecisionBadge'
 
 /** Aviso «só peer»: explica a escolha do grupo, não a dispersão; mostra-se no detalhe. */
 const ONLY_PEER = 'Só frente ao peer group'
-
-const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
-const FINAL_LABEL = { aceitavel: 'Aceitável', falha: 'Falha', nao_avaliavel: 'Não avaliável' }
 
 /** Valor comum a todas as linhas, ou null se variar ou faltar nalguma (então a coluna mantém-se). */
 function common(values: string[]): string | null {
@@ -165,10 +163,9 @@ export function Results({ rows, onTreat, onAnalyte, returnTo }: Props) {
                     </td>
                     <td className="r num">{dec(r.eta_pct)}</td>
                     <td>
-                      <span className={`b ${OUTCOME[r.outcome].cls}`} title={r.justification}>{OUTCOME[r.outcome].label}</span>
-                      {r.final_outcome && <span className="muted" title="Decisão final após avaliação técnica"> → {FINAL_LABEL[r.final_outcome]}</span>}
+                      <DecisionBadge r={r} />
                       {reference === null && <> <button type="button" className="lnkbtn" aria-expanded={open} aria-controls={open ? detailId : undefined} onClick={toggle}>Motivo</button></>}
-                      {onTreat && TREATABLE.has(r.outcome) && <> <button className="btn sec" style={{ minHeight: 26, padding: '0 8px' }} onClick={() => onTreat(r.result_key_id)}>Tratar falha</button></>}
+                      {onTreat && <> <OpenResult r={r} onOpen={onTreat} name={`${shortName(r.analyte_name)} ${r.round_label} ${r.sample_label}${withInstrument ? ` ${instrumentLabel(r)}` : ''}`} /></>}
                     </td>
                   </tr>
                   {open && <tr className="detail" id={detailId}><td colSpan={columns}><ReferenceDetail r={r} reference={reference} /></td></tr>}
