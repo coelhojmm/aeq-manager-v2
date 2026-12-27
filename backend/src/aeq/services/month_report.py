@@ -58,7 +58,7 @@ CASE_STATUS = {
     "aberto": "aberto",
     "em_investigacao": "em investigação",
     "accao_definida": "acção definida",
-    "verificacao_eficacia": "verificação de eficácia",
+    "verificacao_eficacia": "a aguardar a próxima ronda",
     "fechado": "fechado",
 }
 ACTION_KIND = {
@@ -272,7 +272,7 @@ def _case_info(conn: psycopg.Connection[Any], case_ids: list[int]) -> dict[int, 
             }
         )
     for cid, text, event_date, author in conn.execute(
-        "SELECT case_id, text, event_date, author FROM case_note "
+        "SELECT case_id, text, event_date, author FROM v_case_note_current "
         "WHERE case_id = ANY(%s) ORDER BY case_id, id",
         [case_ids],
     ).fetchall():

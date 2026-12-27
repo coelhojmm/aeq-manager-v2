@@ -1,35 +1,57 @@
-# Tratamento de falhas no contexto do analito (18/12/2026)
+# Tratamento de falhas e comentários
 
-Desenho aprovado por José Coelho a 18/12/2026. A proposta está num Claude Doc do projecto.
+Desenho inicial aprovado por José Coelho a 18/12/2026; revisto a 27/12/2026, a pedido dele, por estar
+completo mas pouco prático: os dados apareciam em vários sítios, uma falha comentada ou fechada
+continuava assinalada como no primeiro dia e só se comentava bem a partir da falha.
 
-## Ecrã da falha
-O ecrã abre-se com o botão «Tratar falha», disponível em Visão geral, Resultados, Analito e
-«Registos e acções». Também se abre clicando num caso ligado a resultados. O ecrã tem duas colunas.
+## Decisão e estado do tratamento são coisas diferentes
+A decisão do critério («Falha») é um facto e não muda. O **estado do tratamento** diz o que falta e é
+calculado num só sítio (`domain/treatment.py`), igual em todos os ecrãs:
 
-- **Contexto (esquerda):**
-  - cabeçalho do resultado (resultado, alvo do grupo usado, BIAS, ETa, SDI, n);
-  - BIAS% do analito em todas as rondas, com uma série por equipamento e um anel no resultado em análise;
-  - comparação entre equipamentos na ronda (< 2/3 ETa);
-  - triângulo ETa;
-  - histórico do analito;
-  - outros analitos do mesmo envio e equipamento.
-- **Caso (direita):**
-  - hipóteses sugeridas;
-  - classificação;
-  - registo de evolução;
-  - acções;
-  - o que falta para fechar.
+| Estado | Quando |
+| --- | --- |
+| Por tratar | falha sem caso; avaliação técnica sem decisão final |
+| Em tratamento | caso aberto |
+| Aguarda próxima ronda | caso aberto, à espera de confirmação (`verificacao_eficacia` na base) |
+| Tratada | caso fechado; avaliação técnica com decisão final que não é falha |
 
-## Registo de evolução (migração 0013, `case_note`)
-- As notas são datadas e só de acrescento: não se editam nem se apagam.
-- Uma nota pode ter a data do facto (por exemplo, o dia do contacto com o fabricante).
-- Não se acrescentam notas a um caso fechado.
+Um comentário, só por si, não dá uma falha por tratada: falta a causa. Em «Visão geral», «A precisar
+de atenção» mostra só o que não está tratado. As contagens dos relatórios, do Pareto e do sigma não mudam.
+
+## Menu «Tratamento» (antes «Registos e acções»)
+Uma lista para todos os programas, separada por estado, com pesquisa. Os resultados do mesmo caso
+ocupam uma linha. «Só comentados» junta os comentários em resultados sem nada a tratar. As ocorrências
+do ensaio e as falhas administrativas sem resultado têm separador próprio.
+
+## Página do resultado
+Abre-se com «Tratar», «Continuar», «Ver» ou, nos aceitáveis, «Comentar».
+
+- **Esquerda:** BIAS% em todas as rondas; outras falhas e comentários do analito em todos os
+  programas, primeiro os que estão em aberto; resultados do analito; mesmo envio; e, em «Mais
+  contexto», comparação entre equipamentos e triângulo ETa.
+- **Direita:** tratamento (causa, acções, conclusão) e cronologia. O caso cria-se ao guardar pela
+  primeira vez. Falhas do mesmo analito e ronda podem ser tratadas em conjunto.
+
+**Regras de fecho** (inalteradas): categoria; causa, salvo «indeterminada»; se analítica, impacto nos
+doentes e uma acção correctiva concluída.
+
+**Aguardar próxima ronda** exige categoria e causa. Já não exige uma acção concluída, porque há falhas
+que só a ronda seguinte esclarece. A app mostra os resultados do mesmo analito e programa nas rondas
+posteriores. Não sabe se as amostras foram processadas depois da acção: isso confirma-o quem conclui.
+
+## Comentários e cronologia (migração 0016)
+- Qualquer resultado pode ser comentado, em qualquer altura, mesmo com o caso fechado.
+- Editar cria uma versão nova. Ficam visíveis o autor original, quem editou, quando, e as versões anteriores.
+- Pode indicar-se a data do facto, se for diferente da do registo; é por ela que a cronologia ordena.
+- A cronologia junta comentários, notas do caso, decisões finais e alterações do caso (de `audit_log`).
+- As notas de caso (`case_note`) servem os casos sem resultado; editam-se enquanto o caso está aberto.
+- API: `GET /api/tratamento` (`?analito=` para um só analito) e `cronologia` no resultado e no caso.
 
 ## Hipóteses de causa (`services/hypotheses.py`, `GET /api/resultados/{id}/hipoteses`)
 - As regras são determinísticas. Cada hipótese mostra a regra e os números que a sustentam.
 - Nunca alteram a decisão nem o caso.
 - «Usar como ponto de partida» copia o texto para a causa provável com a marca «[Hipótese sugerida
-  pela app (regra N…), revista por <utilizador>]». Só fica gravado depois de «Guardar classificação».
+  pela app (regra N…), revista por <utilizador>]». Só fica gravado depois de guardar o tratamento.
 
 | # | Padrão | Hipótese |
 | --- | --- | --- |

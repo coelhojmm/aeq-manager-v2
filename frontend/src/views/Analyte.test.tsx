@@ -49,14 +49,15 @@ test('Equip. omite a marca «cobas» e guarda o texto do relatório na dica', ()
   expect(within(table()).getByTitle('No relatório: cobas e801')).toBeInTheDocument()
 })
 
-test('Notas só aparece quando há notas; «Tratar falha» continua acessível', () => {
+test('a tabela mostra o estado do tratamento e abre a página do resultado; os aceitáveis comentam-se', () => {
   const onTreat = vi.fn()
-  show([row({ outcome: 'avaliacao_tecnica', comment_count: 1, case_count: 2 })], onTreat)
-  expect(screen.getByRole('columnheader', { name: 'Notas' })).toBeInTheDocument()
-  expect(screen.getByText('1 com. · 2 casos')).toBeInTheDocument()
-  expect(screen.getByTitle('Requer avaliação técnica')).toHaveTextContent('Aval. técnica')
-  fireEvent.click(screen.getByRole('button', { name: 'Tratar falha' }))
-  expect(onTreat).toHaveBeenCalledWith(1)
+  show([row({ outcome: 'avaliacao_tecnica', treatment: 'por_tratar' }), row({ result_key_id: 2, sample_label: 'S002', comment_count: 2 }), row({ result_key_id: 3, sample_label: 'S003' })], onTreat)
+  const table = within(screen.getByRole('table', { name: 'Resultados do analito' }))
+  expect(table.getByText('Aval. técnica')).toBeInTheDocument()
+  expect(table.getByText('Por tratar')).toBeInTheDocument()
+  expect(table.getByRole('button', { name: /^Comentar: 25\/1 S003/ })).toBeInTheDocument()
+  fireEvent.click(table.getByRole('button', { name: /^2 coment\.: 25\/1 S002/ }))
+  expect(onTreat).toHaveBeenCalledWith(2)
 })
 
 const five = ['25/1', '25/2', '25/3', '25/10', '25/11'].map((round_label, i) =>

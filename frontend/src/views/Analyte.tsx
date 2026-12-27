@@ -7,14 +7,14 @@ import { EtaTriangle } from '../charts/EtaTriangle'
 import { etaOf } from '../charts/geometry'
 import { INSTRUMENT_COLORS, instrumentsOf } from '../charts/instruments'
 import { Trend, type TrendPoint } from '../charts/Trend'
-import { dec, decisionTarget, OUTCOME, referenceOf, roundDec, shortName, shownMetric, sortRounds, shownValue } from '../format'
+import { dec, decisionTarget, referenceOf, roundDec, shortName, shownMetric, sortRounds, shownValue } from '../format'
 import { instrumentLabel, instrumentTitle } from '../format'
+import { DecisionBadge, OpenResult } from './DecisionBadge'
 import { InstrumentComparison } from './InstrumentComparison'
 import { ResultPanel } from './ResultPanel'
 import { RoundCards } from './RoundCards'
 import { changedUnits, compareRounds, initialLast, keyOf, newerWithout, proofScope, roundsOf, worst, type Origin } from '../rounds'
 
-const TREATABLE = new Set(['falha', 'avaliacao_tecnica'])
 /** Grupo a que se referem o alvo, o N, o SDI e o BIAS% da linha. */
 const GROUP_LABEL = { peer: 'peer', all: 'todos', independent: 'organiz.' }
 
@@ -47,12 +47,12 @@ export function Analyte({ analyte, origin, me, onChanged, onTreat, version = 0, 
   const failed = error?.code === analyte ? <div className="err" role="alert">{error.text}</div> : null
   // Nunca mostrar os dados do analito anterior enquanto o novo carrega.
   if (data?.code !== analyte) return failed ?? <div className="card muted">A carregar…</div>
-  return <>{failed}<AnalyteDetail key={`${analyte}-${origin?.id ?? ''}`} origin={origin} rows={data.rows} dates={data.dates} me={me} onChanged={onChanged} onTreat={onTreat} /></>
+  return <>{failed}<AnalyteDetail key={`${analyte}-${origin?.id ?? ''}`} origin={origin} rows={data.rows} dates={data.dates} me={me} onChanged={onChanged} onTreat={onTreat} version={version} /></>
 }
 
-interface Props { rows: ResultRow[]; origin?: Origin | null; dates: TreatmentDate[]; me: Me; onChanged: () => void; onTreat?: (id: number) => void }
+interface Props { version?: number; rows: ResultRow[]; origin?: Origin | null; dates: TreatmentDate[]; me: Me; onChanged: () => void; onTreat?: (id: number) => void }
 
-export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, onTreat }: Props) {
+export function AnalyteDetail({ version, rows: everything, origin, dates, me, onChanged, onTreat }: Props) {
   // Resultado aberto e de onde foi aberto (o painel aparece junto do sítio do clique).
   const [open, setOpen] = useState<{ id: number; from: 'cards' | 'table' } | null>(null)
   const selected = open?.id ?? null
@@ -105,7 +105,6 @@ export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, 
   const compared = [...new Set(roundsOf(all).map(g => g.scheme))].filter(p => instrumentsOf(all.filter(r => r.scheme_code === p)).length > 1)
   const showInst = all.some(r => r.instrument || r.instrument_declared)
 
-  const withNotes = ar.some(r => r.comment_count || r.case_count)
   // Alvo do peer com n < 10 (sem grupo válido): mesmo losango vazio da tabela Resultados.
   const isWeak = (r: ResultRow) => r.decision_group === null && referenceOf(r) === 'peer'
   const calculated = ar.some(r => r.bias_origin === 'calculado' || r.sdi_origin === 'calculado')
@@ -180,7 +179,7 @@ export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, 
         <RoundCards originKey={origin ? keyOf(origin.scheme, origin.round) : undefined} rounds={shown} dates={treated} showInst={multi && shownInst === null} selected={selected} onSelect={id => setOpen({ id, from: 'cards' })} onTreat={onTreat} />
         <div className="muted">Clique numa linha para ver o detalhe. A data é a de tratamento. Barra verde: intervalo de −ETa a +ETa; o traço é o BIAS%, vermelho quando a decisão é falha.</div>
       </section>
-      <div ref={panel} hidden={open?.from !== 'cards'}>{open?.from === 'cards' && <ResultPanel key={open.id} id={open.id} me={me} onChanged={onChanged} />}</div>
+      <div ref={panel} hidden={open?.from !== 'cards'}>{open?.from === 'cards' && <ResultPanel key={open.id} id={open.id} me={me} onChanged={onChanged} onTreat={onTreat} version={version} />}</div>
       <div className="row">
         <section className="card">
           <h2>SDI por resultado</h2>
@@ -232,7 +231,7 @@ export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, 
                   <th title="Grupo a que se referem o alvo, o N, o SDI e o BIAS%">Grupo</th>
                   <th className="r" title="Número de resultados do grupo usado como alvo">N</th>
                   <th className="r">SDI</th><th className="r">BIAS%</th>
-                  <th>Decisão</th>{withNotes && <th>Notas</th>}
+                  <th>Decisão</th>
                 </tr>
               </thead>
               <tbody>
@@ -255,10 +254,9 @@ export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, 
                         {shownMetric(r.bias_pct, r.bias_origin, 1)}{calculated && <i className="calc">{r.bias_origin === 'calculado' && 'c'}</i>}
                       </td>
                       <td>
-                        <span className={`b ${OUTCOME[r.outcome].cls}`} title={OUTCOME[r.outcome].label}>{r.outcome === 'avaliacao_tecnica' ? 'Aval. técnica' : OUTCOME[r.outcome].label}</span>
-                        {onTreat && TREATABLE.has(r.outcome) && <> <button type="button" className="lnkbtn" title="Tratar falha" aria-label="Tratar falha" onClick={e => { e.stopPropagation(); onTreat(r.result_key_id) }}>Tratar</button></>}
+                        <DecisionBadge r={r} short />
+                        {onTreat && <> <OpenResult r={r} onOpen={onTreat} name={`${r.round_label} ${r.sample_label}`} /></>}
                       </td>
-                      {withNotes && <td className="muted" title={`${r.comment_count} comentário(s), ${r.case_count} caso(s)`}>{[r.comment_count ? `${r.comment_count} com.` : '', r.case_count ? `${r.case_count} caso${r.case_count > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}</td>}
                     </tr>
                   )
                 })}
@@ -274,7 +272,7 @@ export function AnalyteDetail({ rows: everything, origin, dates, me, onChanged, 
           <div className="muted">Clique numa linha para ver o detalhe e comentar.</div>
         </section>
       </div>
-      {open?.from === 'table' && <ResultPanel key={open.id} id={open.id} me={me} onChanged={onChanged} />}
+      {open?.from === 'table' && <ResultPanel key={open.id} id={open.id} me={me} onChanged={onChanged} onTreat={onTreat} version={version} />}
     </div>
   )
 }

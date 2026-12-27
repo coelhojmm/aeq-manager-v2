@@ -2,6 +2,7 @@
 // mais recente para a mais antiga, com a decisão mais grave no topo e uma linha por resultado.
 import type { ResultRow } from '../api'
 import { absNum, dec, decisionTarget, instrumentLabel, OUTCOME, shownMetric, shownValue } from '../format'
+import { TREATMENT } from '../taxonomy'
 import { effective, worst, type Round } from '../rounds'
 
 /** Posição do BIAS% no intervalo −ETa a +ETa (só desenho; a decisão vem do servidor). */
@@ -26,7 +27,7 @@ export function RoundCards({ rounds, dates, showInst, selected, onSelect, origin
         const n = g.rows.filter(r => effective(r) === w).length
         const treated = dates.get(g.key)
         const units = [...new Set(g.rows.map(r => r.unit).filter(Boolean))].join(' / ')
-        const toTreat = g.rows.filter(r => effective(r) === 'falha' || effective(r) === 'avaliacao_tecnica')
+        const toTreat = g.rows.filter(r => r.treatment && r.outcome !== 'aceitavel')
         return (
           <article key={g.key} className={`round ${g.key === originKey ? 'origin' : ''}`} aria-label={`${g.scheme} ${g.label}`}>
             <div className="round-h">
@@ -54,7 +55,7 @@ export function RoundCards({ rounds, dates, showInst, selected, onSelect, origin
             </div>
             {onTreat && toTreat.length > 0 && (
               <div className="round-f">
-                {toTreat.map(r => <button key={r.result_key_id} type="button" className="lnkbtn" onClick={() => onTreat(r.result_key_id)}>Tratar {r.sample_label}{showInst && ` ${instrumentLabel(r)}`}</button>)}
+                {toTreat.map(r => <button key={r.result_key_id} type="button" className="lnkbtn" onClick={() => onTreat(r.result_key_id)}>{TREATMENT[r.treatment!].action} {r.sample_label}{showInst && ` ${instrumentLabel(r)}`} <span className="muted">({TREATMENT[r.treatment!].label.toLowerCase()})</span></button>)}
               </div>
             )}
           </article>

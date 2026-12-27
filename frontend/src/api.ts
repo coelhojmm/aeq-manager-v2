@@ -48,7 +48,11 @@ export interface ResultRow {
   metrics_literal: { 'D%'?: string; z?: string; peer?: GroupLiteral | null; all?: GroupLiteral | null; instrument?: string }
   comment_count: number
   case_count: number
+  /** O que falta fazer (servidor: domain/treatment.py); null = nada a tratar. */
+  treatment?: Treatment | null
 }
+
+export type Treatment = 'por_tratar' | 'em_tratamento' | 'aguarda_ronda' | 'tratada'
 
 export type Outcome = 'aceitavel' | 'falha' | 'pendente_eta' | 'nao_avaliavel' | 'avaliacao_tecnica'
 
@@ -104,7 +108,28 @@ export const api = {
 }
 
 // ---- Detalhe, registos e casos -------------------------------------------------------------
-export interface Comment { id: number; text: string; author: string; created_at: string; supersedes_id: number | null; is_current: boolean }
+/** Uma entrada da cronologia: comentário, nota de caso, decisão final ou alteração do caso. */
+export interface TimelineEvent {
+  tipo: 'comentario' | 'nota' | 'decisao_final' | 'caso'
+  id: number; texto: string; autor: string; em: string
+  data_facto?: string | null
+  editado_por?: string | null; editado_em?: string | null
+  /** Versões anteriores, da original para a mais recente. */
+  versoes?: { texto: string; autor: string; em: string; data_facto: string | null }[]
+  editavel?: boolean
+  result_key_id?: number; caso_id?: number
+  /** Só nos comentários de outro resultado tratado no mesmo caso (ex.: «25/6 S002 CRL-511»). */
+  resultado?: string
+}
+/** Desempenho do mesmo analito numa ronda posterior à falha. */
+export interface NextRound { programa: string; ronda: string; resultados: number; aceitaveis: number; falhas: number }
+/** Resultado da lista de tratamento, com os comentários vigentes. */
+export interface WorkResult extends ResultRow { comentarios: TimelineEvent[]; decisao_final_justificacao: string | null }
+export interface WorkCase extends CaseSummary {
+  opened_by: string; result_key_ids: number[]; accoes: Action[]; pendentes_fecho: string[]
+  rondas_seguintes: NextRound[]; estado: Treatment
+}
+export interface WorkList { resultados: WorkResult[]; casos: WorkCase[] }
 export interface CaseSummary {
   id: number; status: string; category: string | null; subcategory: string | null; opened_at: string
   opened_by?: string; description?: string | null; scheme_code?: string | null; round_label?: string | null
@@ -116,11 +141,9 @@ export interface CaseDetail extends CaseSummary {
   resultados: ResultRow[]; accoes: Action[]
   /** O que falta para poder fechar (vazio = pode fechar). */
   pendentes_fecho?: string[]
-  historico: { at: string; operation: string; snapshot: Record<string, unknown> }[]
-  notas?: CaseNote[]
+  cronologia?: TimelineEvent[]
+  rondas_seguintes?: NextRound[]
 }
-/** Nota do registo de evolução do caso (só de acrescento). */
-export interface CaseNote { id: number; text: string; event_date: string | null; author: string; created_at: string }
 /** Hipótese de causa sugerida por regra (servidor: services/hypotheses.py). */
 export interface Hypothesis { regra: number; tipo: string; titulo: string; hipotese: string; evidencia: string[] }
 export interface TargetMeta {
@@ -130,31 +153,30 @@ export interface TargetMeta {
 }
 export interface SourceDoc { document_id: number; nome: string; sha256: string; pagina: number | null; estado: 'disponivel' | 'em_falta' | 'alterado' }
 export interface ResultDetail extends ResultRow {
-  comentarios: Comment[]; casos: CaseSummary[]; alvo: TargetMeta
+  cronologia?: TimelineEvent[]; casos: CaseSummary[]; alvo: TargetMeta
   /** PDF de onde foi extraído o valor vigente. */
   origem?: SourceDoc
   decisoes_finais?: FinalDecision[]
   decisoes: { id: number; version_no: number; outcome: Outcome; justification: string; eta_pct: Decimal | null; is_current: boolean; created_at: string; created_by: string; criteria_file: string; eta_file: string }[]
 }
 export interface FinalDecision { id: number; decision_id: number; final_outcome: 'aceitavel' | 'falha' | 'nao_avaliavel'; justification: string; reviewer: string; created_at: string; decisao_vigente: boolean }
-export interface Pending { result_key_id: number; scheme_code: string; round_label: string; sample_label: string; analyte_code: number; outcome: Outcome; justification: string }
 export interface RoundEvent { id: number; scheme_code: string; round_label: string; kind: string; effect: string; analyte_codes: number[] | null; text: string; author: string; created_at: string }
 
 export const records = {
   result: (id: number) => call<ResultDetail>('GET', `/api/resultados/${id}`),
-  comment: (id: number, text: string, supersedes_id?: number) =>
-    call<{ id: number }>('POST', `/api/resultados/${id}/comentarios`, { text, supersedes_id }),
-  pending: () => call<Pending[]>('GET', '/api/pendentes'),
-  cases: () => call<CaseSummary[]>('GET', '/api/casos'),
+  comment: (id: number, body: { text: string; event_date?: string; supersedes_id?: number }) =>
+    call<{ id: number }>('POST', `/api/resultados/${id}/comentarios`, body),
+  /** Lista única de tratamento (todos os programas) ou, com analito, o histórico desse analito. */
+  work: (analito?: number) => call<WorkList>('GET', '/api/tratamento' + (analito === undefined ? '' : `?analito=${analito}`)),
   case: (id: number) => call<CaseDetail>('GET', `/api/casos/${id}`),
-  openCase: (body: { description: string; result_key_ids?: number[]; scheme_code?: string; round_label?: string; category?: string; subcategory?: string }) =>
+  openCase: (body: { description: string; result_key_ids?: number[]; scheme_code?: string; round_label?: string; category?: string; subcategory?: string; root_cause?: string; patient_impact?: string }) =>
     call<{ id: number }>('POST', '/api/casos', body),
   updateCase: (id: number, body: Record<string, string | null | undefined>) => call<{ id: number }>('PATCH', `/api/casos/${id}`, body),
-  addAction: (id: number, body: { kind: string; description: string; owner: string; due_date?: string }) =>
+  addAction: (id: number, body: { kind: string; description: string; owner: string; due_date?: string; done?: boolean }) =>
     call<{ id: number }>('POST', `/api/casos/${id}/accoes`, body),
   doneAction: (id: number, effective: boolean | null) => call<{ id: number }>('POST', `/api/accoes/${id}/concluir`, { effective }),
   verifyAction: (id: number, effective: boolean) => call<{ id: number }>('POST', `/api/accoes/${id}/eficacia`, { effective }),
-  addNote: (id: number, body: { text: string; event_date?: string }) => call<{ id: number }>('POST', `/api/casos/${id}/notas`, body),
+  addNote: (id: number, body: { text: string; event_date?: string; supersedes_id?: number }) => call<{ id: number }>('POST', `/api/casos/${id}/notas`, body),
   hypotheses: (resultKeyId: number) => call<Hypothesis[]>('GET', `/api/resultados/${resultKeyId}/hipoteses`),
   finalDecision: (resultKeyId: number, outcome: string, justification: string) =>
     call<{ id: number }>('POST', `/api/resultados/${resultKeyId}/decisao-final`, { outcome, justification }),

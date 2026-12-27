@@ -93,9 +93,9 @@ test('ronda única sobe para o título; equipamento fica sempre junto do resulta
 
 test('«Tratar falha» e decisão final mantêm-se', () => {
   const onTreat = vi.fn()
-  render(<Results onTreat={onTreat} rows={[row({ outcome: 'avaliacao_tecnica', final_outcome: 'aceitavel' })]} />)
+  render(<Results onTreat={onTreat} rows={[row({ outcome: 'avaliacao_tecnica', treatment: 'tratada', final_outcome: 'aceitavel' })]} />)
   expect(screen.getByText('→ Aceitável')).toBeInTheDocument()
-  fireEvent.click(screen.getByText('Tratar falha'))
+  fireEvent.click(screen.getByRole('button', { name: /^Ver: Colesterol/ }))
   expect(onTreat).toHaveBeenCalledWith(1)
 })
 
