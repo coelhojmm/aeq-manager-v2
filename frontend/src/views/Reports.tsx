@@ -28,7 +28,7 @@ export function Reports({ me, onTreat }: { me: Me; onTreat: (resultKeyId: number
         ))}
       </div>
       {kind === 'mensal' && <MonthReport me={me} onTreat={onTreat} />}
-      {kind === 'periodo' && <PeriodReport />}
+      {kind === 'periodo' && <PeriodReport me={me} />}
       {kind === 'quadro' && <Monthly me={me} />}
     </div>
   )

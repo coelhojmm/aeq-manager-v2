@@ -22,6 +22,16 @@ coincidem com as do relatório por período, do Pareto e do quadro anual.
 8. O modelo do comentário à falha é a página 8 do relatório de 2023: tabela Analito / Amostra /
    Equip. / Comentário.
 
+## Aspecto (27/12/2026)
+- **Cabeçalho** azul-escuro com o título, o mês e, na faixa de baixo, «Gerado em … por …» e
+  «Validado por». Antes estes dados vinham no fim do rosto e podiam passar sozinhos para a 2.ª página.
+- **Indicadores** em três blocos: «Avaliação do mês», «Falhas» (a vermelho só quando há falhas do
+  método) e «Contados à parte». São os mesmos nove valores, com as mesmas regras.
+- Cada ensaio abre com uma faixa com o programa, a ronda e o mês; a tabela por baixo já não os repete.
+- Tipo de letra Source Sans 3 (licença SIL OFL) incorporado no PDF: vê-se igual em todos os leitores.
+- Cores e desenho em `services/report_style.py` (PDF) e `frontend/src/index.css` (ecrã), comuns ao
+  relatório por período.
+
 ## Página de rosto
 - **Faixa de indicadores:** ensaios tratados, resultados avaliados, analitos, falhas do método,
   % de falhas, analitos com falha, pendentes (avaliação técnica), não avaliáveis e falhas
@@ -35,7 +45,6 @@ coincidem com as do relatório por período, do Pareto e do quadro anual.
   (tipo, descrição, concluída ou por concluir), impacto nos doentes e comentários do resultado.
 - **Pendentes de meses anteriores:** casos em aberto, avaliações técnicas sem decisão final e
   falhas sem caso de ensaios tratados antes do mês.
-- **Elaborado em / Validado por.**
 
 ## Detalhe por ensaio
 Cabeçalho, características das amostras, resultados (todos e peer lado a lado), comparação

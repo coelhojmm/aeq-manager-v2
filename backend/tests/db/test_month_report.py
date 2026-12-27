@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import pdfplumber
 import psycopg
 import pytest
 from openpyxl import load_workbook
@@ -158,9 +159,17 @@ def test_caracteristicas_csv_simula_e_aplica(conn: psycopg.Connection[Any], tmp_
 
 def test_pdf_e_excel(conn: psycopg.Connection[Any], tmp_path: Path) -> None:
     _setup(conn, tmp_path)
-    rep = month_report(conn, **MARCO)
+    rep = month_report(conn, **MARCO, today=date(2026, 12, 27))
     pdf = month_report_export.to_pdf(rep, generated_by="t")
     assert pdf.startswith(b"%PDF") and len(pdf) > 3000
+    with pdfplumber.open(BytesIO(pdf)) as doc:
+        capa, detalhe = doc.pages[0].extract_text(), doc.pages[1].extract_text()
+        fontes = {c["fontname"] for c in doc.pages[0].chars}
+    # Elaborado/validado no cabeçalho da 1.ª página, antes das tabelas (pedido de 27/12/2026).
+    assert "Gerado em 27/12/2026 por t" in capa and "Validado por José Coelho" in capa
+    assert capa.index("Validado por") < capa.index("Ensaios tratados no mês")
+    assert "ronda 25/1" in detalhe.splitlines()[0]
+    assert all("SourceSans3" in f for f in fontes)  # letra incorporada no PDF
     wb = load_workbook(BytesIO(month_report_export.to_xlsx(rep, generated_by="t")))
     rosto = {r[0]: r[1] for r in wb["Rosto"].iter_rows(min_row=3, max_col=2, values_only=True)}
     assert rosto["Resultados avaliados"] == "3" and rosto["% falhas"] == "33,3 %"

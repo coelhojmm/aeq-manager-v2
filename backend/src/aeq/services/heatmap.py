@@ -23,7 +23,7 @@ from typing import Any
 
 import psycopg
 
-from aeq.services.month_report import short_names
+from aeq.services.case_summary import short_names
 from aeq.services.performance import instrument_label, wilson
 from aeq.services.period_report import pct, period_report
 from aeq.services.sigma_report import NO_AREA, subarea_map

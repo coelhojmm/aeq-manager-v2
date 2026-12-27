@@ -26,7 +26,13 @@ test('rosto: indicadores, aviso de falhas sem caso, falhas com decisão e valida
   const rosto = await screen.findByRole('region', { name: 'Página de rosto' })
   expect(within(rosto).getAllByText('6,7 %').length).toBeGreaterThan(0)
   expect(within(rosto).getByText(/sem caso registado/)).toBeInTheDocument()
-  expect(within(rosto).getByText('Validado por:').parentElement).toHaveTextContent('José Coelho')
+  expect(within(rosto).getByText('Validado por').parentElement).toHaveTextContent('José Coelho')
+  expect(within(rosto).getByText('Gerado em').parentElement).toHaveTextContent('20/12/2026 por jc')
+  // Os nove indicadores continuam lá, agora em três blocos; o das falhas vem realçado.
+  const falhas = within(rosto).getByRole('region', { name: 'Falhas' })
+  expect(falhas).toHaveClass('alert')
+  expect(within(falhas).getByText('Falhas do método').previousSibling).toHaveTextContent('4')
+  expect(within(rosto).getByRole('region', { name: 'Contados à parte' })).toHaveTextContent('Não avaliáveis')
   expect(screen.getByRole('link', { name: 'Descarregar PDF' })).toHaveAttribute('href', '/api/relatorio-mensal.pdf?ano=2025&mes=7')
   const tratar = within(rosto).getAllByRole('button', { name: 'Tratar' })[0]
   fireEvent.click(tratar)

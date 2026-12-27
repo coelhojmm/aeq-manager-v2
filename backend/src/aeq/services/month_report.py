@@ -24,7 +24,6 @@ Regras:
 from __future__ import annotations
 
 import calendar
-import re
 from collections import defaultdict
 from datetime import date, timedelta
 from decimal import Decimal
@@ -34,6 +33,12 @@ import psycopg
 
 from aeq.domain.comparison import bias_pct, sdi
 from aeq.services import sample_info
+from aeq.services.case_summary import (
+    cases_by_result,
+    comments_by_result,
+    failure_entry,
+    short_names,
+)
 from aeq.services.evaluator import dec
 from aeq.services.period_report import pct, period_report
 from aeq.services.sigma_report import NO_AREA, subarea_map
@@ -54,45 +59,8 @@ MONTHS_PT = (
     "novembro",
     "dezembro",
 )
-CASE_STATUS = {
-    "aberto": "aberto",
-    "em_investigacao": "em investigação",
-    "accao_definida": "acção definida",
-    "verificacao_eficacia": "a aguardar a próxima ronda",
-    "fechado": "fechado",
-}
-ACTION_KIND = {
-    "imediata": "imediata",
-    "correctiva": "correctiva",
-    "preventiva": "preventiva",
-    "verificacao": "verificação",
-}
 NON_IMPUTABLE = ("administrativa/processual", "externa ao laboratório")
 EPOCH = date(2000, 1, 1)
-
-
-_PAREN_NOTE = re.compile(r"\s*\([^()]*\)\s*$")
-
-
-def short_names(conn: psycopg.Connection[Any]) -> dict[int, str]:
-    """Nome curto para impressão, por código Edeia (correcção de 20/12/2026).
-
-    O nome do analito na aplicação traz por vezes notas internas (ex.: «RDW-CV (componente do
-    hemograma 503; confirmado pela tabela de ETa)», «Proteína C Reactiva; no L13 …»). Para o
-    relatório usa-se o nome oficial do catálogo CORE (Edeia) quando existe e está activo; senão
-    o nome da aplicação sem a nota final entre parênteses nem o texto depois de «;».
-    """
-    out: dict[int, str] = {}
-    for code, name, edeia in conn.execute(
-        "SELECT a.code, a.name, c.name FROM analyte a "
-        "LEFT JOIN core_analysis c ON c.edeia_code = a.code::text AND c.active"
-    ).fetchall():
-        if edeia and str(edeia).strip():
-            out[int(code)] = str(edeia).strip()
-            continue
-        short = _PAREN_NOTE.sub("", str(name)).split(";")[0].strip() or str(name)
-        out[int(code)] = short
-    return out
 
 
 def month_bounds(year: int, month: int) -> tuple[date, date]:
@@ -186,100 +154,6 @@ def _extras(conn: psycopg.Connection[Any], key_ids: list[int]) -> dict[int, dict
     return out
 
 
-def _comments(conn: psycopg.Connection[Any], key_ids: list[int]) -> dict[int, list[dict[str, Any]]]:
-    out: dict[int, list[dict[str, Any]]] = defaultdict(list)
-    if not key_ids:
-        return out
-    for kid, text, author, at in conn.execute(
-        """
-        SELECT c.result_key_id, c.text, c.author, c.created_at FROM result_comment c
-        WHERE c.result_key_id = ANY(%s)
-          AND NOT EXISTS (SELECT 1 FROM result_comment n WHERE n.supersedes_id = c.id)
-        ORDER BY c.result_key_id, c.id
-        """,
-        [key_ids],
-    ).fetchall():
-        out[kid].append({"texto": text, "autor": author, "em": at})
-    return out
-
-
-def _cases(conn: psycopg.Connection[Any], key_ids: list[int]) -> dict[int, dict[str, Any]]:
-    """Caso mais recente de cada resultado, com acções e notas de evolução."""
-    if not key_ids:
-        return {}
-    links = conn.execute(
-        """
-        SELECT DISTINCT ON (cr.result_key_id) cr.result_key_id, ic.id
-        FROM case_result cr JOIN investigation_case ic ON ic.id = cr.case_id
-        WHERE cr.result_key_id = ANY(%s)
-        ORDER BY cr.result_key_id, ic.id DESC
-        """,
-        [key_ids],
-    ).fetchall()
-    case_ids = sorted({cid for _, cid in links})
-    info = _case_info(conn, case_ids)
-    return {kid: info[cid] for kid, cid in links if cid in info}
-
-
-def _case_info(conn: psycopg.Connection[Any], case_ids: list[int]) -> dict[int, dict[str, Any]]:
-    if not case_ids:
-        return {}
-    cases: dict[int, dict[str, Any]] = {}
-    for (
-        cid,
-        status,
-        category,
-        subcategory,
-        root,
-        impact,
-        description,
-        owner,
-        opened_at,
-        closed_at,
-    ) in conn.execute(
-        "SELECT id, status, category, subcategory, root_cause, patient_impact, description, "
-        "owner, opened_at, closed_at FROM investigation_case WHERE id = ANY(%s)",
-        [case_ids],
-    ).fetchall():
-        cases[cid] = {
-            "id": cid,
-            "estado": CASE_STATUS.get(status, status),
-            "estado_codigo": status,
-            "causa": category,
-            "subcategoria": subcategory,
-            "causa_raiz": root,
-            "impacto_doentes": impact,
-            "descricao": description,
-            "responsavel": owner,
-            "aberto_em": opened_at,
-            "fechado_em": closed_at,
-            "accoes": [],
-            "notas": [],
-        }
-    for cid, kind, desc, owner, due, done, effective in conn.execute(
-        "SELECT case_id, kind, description, owner, due_date, done_at, effective "
-        "FROM case_action WHERE case_id = ANY(%s) ORDER BY case_id, id",
-        [case_ids],
-    ).fetchall():
-        cases[cid]["accoes"].append(
-            {
-                "tipo": ACTION_KIND.get(kind, kind),
-                "descricao": desc,
-                "responsavel": owner,
-                "prazo": due,
-                "concluida_em": done,
-                "eficaz": effective,
-            }
-        )
-    for cid, text, event_date, author in conn.execute(
-        "SELECT case_id, text, event_date, author FROM v_case_note_current "
-        "WHERE case_id = ANY(%s) ORDER BY case_id, id",
-        [case_ids],
-    ).fetchall():
-        cases[cid]["notas"].append({"texto": text, "data": event_date, "autor": author})
-    return cases
-
-
 def _round_events(conn: psycopg.Connection[Any]) -> dict[tuple[str, str], list[dict[str, Any]]]:
     out: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for code, rl, kind, effect, text, author, at in conn.execute(
@@ -290,54 +164,6 @@ def _round_events(conn: psycopg.Connection[Any]) -> dict[tuple[str, str], list[d
             {"tipo": kind, "efeito": effect, "texto": text, "autor": author, "em": at}
         )
     return out
-
-
-# ---------------------------------------------------------------------------------------------
-# Resumo de uma falha (linha da tabela «Falhas do mês e decisões»)
-# ---------------------------------------------------------------------------------------------
-def summarize_action(case: dict[str, Any] | None) -> str:
-    """Texto curto «justificação e acção decidida» a partir do caso."""
-    if case is None:
-        return ""
-    parts: list[str] = []
-    if case.get("causa_raiz"):
-        parts.append(str(case["causa_raiz"]))
-    for a in case.get("accoes", []):
-        state = "concluída" if a["concluida_em"] else "por concluir"
-        parts.append(f"Acção {a['tipo']}: {a['descricao']} ({state})")
-    if case.get("impacto_doentes"):
-        parts.append(f"Impacto nos doentes: {case['impacto_doentes']}")
-    return " · ".join(parts)
-
-
-def _failure_entry(row: dict[str, Any]) -> dict[str, Any]:
-    case = row.get("caso")
-    return {
-        "result_key_id": row["result_key_id"],
-        "subarea": row["subarea"],
-        "programa": row["programa"],
-        "ronda": row["ronda"],
-        "data_tratamento": row["data_tratamento"],
-        "analito": row["analito"],
-        "codigo_edeia": row["codigo_edeia"],
-        "amostra": row["amostra"],
-        "equipamento": row["equipamento"],
-        "resultado": row["resultado"],
-        "operador": row["operador"],
-        "qualitativo": row["qualitativo"],
-        "unidade": row["unidade"],
-        "bias_pct": row["bias_pct"],
-        "eta_pct": row["eta_pct"],
-        "sdi": row["sdi"],
-        "frente_a": row["frente_a"],
-        "imputavel_metodo": row["falha_metodo"],
-        "causa": (case or {}).get("causa") or "por classificar",
-        "subcategoria": (case or {}).get("subcategoria"),
-        "justificacao_accao": summarize_action(case),
-        "comentarios": [c["texto"] for c in row.get("comentarios", [])],
-        "caso_id": (case or {}).get("id"),
-        "estado_caso": (case or {}).get("estado") or "sem caso",
-    }
 
 
 def _inter_instrument(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -400,16 +226,15 @@ def month_report(
     rows = base["resultados"]
     key_ids = [r["result_key_id"] for r in rows]
     extras = _extras(conn, key_ids)
-    comments = _comments(conn, key_ids)
-    cases = _cases(conn, key_ids)
+    comments = comments_by_result(conn, key_ids)
+    cases = cases_by_result(conn, key_ids)
     events = _round_events(conn)
     samples = sample_info.current_map(conn)
     by_analyte, by_scheme = subarea_map(conn)
-    names = short_names(conn)
 
     for r in rows:
         r["analito_completo"] = r["analito"]
-        r["analito"] = names.get(r["codigo_edeia"], r["analito"])
+        r["analito"] = r.pop("analito_curto")
         r["subarea"] = by_analyte.get(
             (r["programa"], r["codigo_edeia"]), by_scheme.get(r["programa"], NO_AREA)
         )
@@ -479,7 +304,7 @@ def month_report(
                 ],
                 "resultados": g,
                 "comparacao_equipamentos": _inter_instrument(g),
-                "falhas_lista": [_failure_entry(r) for r in g if r["falha_criterio"]],
+                "falhas_lista": [failure_entry(r) for r in g if r["falha_criterio"]],
             }
         )
     ensaios.sort(key=lambda e: (e["subarea"], e["programa"], _round_sort(e["ronda"])))
@@ -552,7 +377,7 @@ def _previous_pending(
         return empty
     prev = period_report(conn, date_from=EPOCH, date_to=before, today=today)["resultados"]
     ids = [r["result_key_id"] for r in prev]
-    cases = _cases(conn, ids)
+    cases = cases_by_result(conn, ids)
     by_analyte, by_scheme = subarea_map(conn)
     names = short_names(conn)
 

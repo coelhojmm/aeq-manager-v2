@@ -3,9 +3,9 @@
 Consome o dicionário de ``month_report`` sem recalcular nada (ecrã, PDF e Excel coincidem).
 
 PDF:
-  * página de rosto — faixa de título, indicadores, avisos, ensaios do mês, falhas e decisões,
-    pendentes de meses anteriores, elaborado/validado (sem espaço para assinatura: decisão de
-    20/12/2026);
+  * página de rosto — cabeçalho com título, mês e elaborado/validado (sem espaço para assinatura:
+    decisão de 20/12/2026), indicadores, avisos, ensaios do mês, falhas e decisões, pendentes de
+    meses anteriores;
   * uma secção por ensaio/ronda — cabeçalho, características das amostras, resultados com
     «Todos» e «Peer» lado a lado (como em 2023; o grupo usado na decisão vem sombreado),
     comparação entre equipamentos, falhas e comentários, ocorrências, critério e rastreabilidade.
@@ -17,11 +17,9 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from typing import Any
+from xml.sax.saxutils import escape
 
 from aeq.services.period_report_export import _date, _safe
-
-GOLD = "#d4b106"  # faixa de título (cor do relatório de 2023)
-INK_TITLE = "#1f2a7a"
 
 
 def _n(value: Any, places: int | None = None) -> str:
@@ -74,6 +72,16 @@ def kpis(rep: dict[str, Any]) -> list[tuple[str, str]]:
     ]
 
 
+def kpi_groups(rep: dict[str, Any]) -> list[tuple[str, list[tuple[str, str]], bool]]:
+    """Os mesmos indicadores em três blocos; o das falhas é realçado quando há falhas."""
+    k = kpis(rep)
+    return [
+        ("Avaliação do mês", k[:3], False),
+        ("Falhas", k[3:6], rep["resumo"]["falhas"] > 0),
+        ("Contados à parte", k[6:], False),
+    ]
+
+
 def counting_note(rep: dict[str, Any]) -> str:
     s = rep["resumo"]
     return (
@@ -115,7 +123,6 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     from reportlab.lib.units import mm
     from reportlab.platypus import (
         CondPageBreak,
-        KeepTogether,
         PageBreak,
         Paragraph,
         SimpleDocTemplate,
@@ -124,43 +131,35 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         TableStyle,
     )
 
+    from aeq.services import report_style as rs
+
+    rs.register_fonts()
     base = getSampleStyleSheet()
-    body = ParagraphStyle("b", parent=base["Normal"], fontName="Helvetica", fontSize=8, leading=10)
+    body = ParagraphStyle("b", parent=base["Normal"], fontName=rs.FONT, fontSize=8, leading=10)
     small = ParagraphStyle("s", parent=body, fontSize=6.8, leading=8.2)
     tiny = ParagraphStyle("t", parent=body, fontSize=6.2, leading=7.4)
+    strong = ParagraphStyle("sb", parent=small, fontName=rs.FONT_BOLD)
     h2 = ParagraphStyle(
         "h2",
         parent=body,
-        fontName="Helvetica-Bold",
+        fontName=rs.FONT_BOLD,
         fontSize=10,
         leading=13,
         spaceBefore=5,
         spaceAfter=3,
-        textColor=colors.HexColor(INK_TITLE),
+        textColor=rs.NAVY,
     )
-    band_style = ParagraphStyle(
-        "band",
-        parent=body,
-        fontName="Helvetica-Bold",
-        fontSize=13,
-        leading=16,
-        alignment=1,
-        textColor=colors.HexColor(INK_TITLE),
-    )
-    kpi_num = ParagraphStyle(
-        "kn", parent=body, fontName="Helvetica-Bold", fontSize=15, leading=18, alignment=1
-    )
-    kpi_lbl = ParagraphStyle("kl", parent=small, alignment=1, textColor=colors.HexColor("#4a4f57"))
     line, soft = colors.HexColor("#d5d8de"), colors.HexColor("#f3f5f8")
     used = colors.HexColor("#fdf6d8")  # grupo usado na decisão
     red, amber = colors.HexColor("#fbe3e3"), colors.HexColor("#fdf0d5")
     width = 273 * mm
 
     def P(text: Any, style: Any = small) -> Any:
-        return Paragraph(_safe(text), style)
+        # Escapado: um comentário com «<» ou «&» não pode ser lido como formatação.
+        return Paragraph(escape(_safe(text)), style)
 
     def H(text: str) -> Any:
-        return Paragraph(f"<b>{_safe(text)}</b>", tiny)
+        return Paragraph(f"<b>{escape(_safe(text))}</b>", tiny)
 
     def grid(data: list[list[Any]], widths: list[float], extra: list[Any] | None = None) -> Any:
         t = Table(data, colWidths=[w * mm for w in widths], repeatRows=1)
@@ -177,29 +176,12 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         t.setStyle(TableStyle(st + (extra or [])))
         return t
 
-    def band(text: str, right: str) -> Any:
-        t = Table(
-            [[Paragraph(_safe(text), band_style), Paragraph(_safe(right), band_style)]],
-            colWidths=[width * 0.78, width * 0.22],
-        )
-        t.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(GOLD)),
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("TOPPADDING", (0, 0), (-1, -1), 4),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ]
-            )
-        )
-        return t
-
     buf = BytesIO()
     generated = datetime.now().strftime("%d/%m/%Y %H:%M")
 
     def footer(canvas: Any, doc: Any) -> None:
         canvas.saveState()
-        canvas.setFont("Helvetica", 6.5)
+        canvas.setFont(rs.FONT, 6.5)
         canvas.setFillColor(colors.HexColor("#666666"))
         canvas.drawString(
             12 * mm,
@@ -215,38 +197,34 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     doc = SimpleDocTemplate(
         buf,
         pagesize=landscape(A4),
-        leftMargin=12 * mm,
-        rightMargin=12 * mm,
-        topMargin=10 * mm,
-        bottomMargin=12 * mm,
+        leftMargin=12 * mm - rs.FRAME_PAD,
+        rightMargin=12 * mm - rs.FRAME_PAD,
+        topMargin=10 * mm - rs.FRAME_PAD,
+        bottomMargin=12 * mm - rs.FRAME_PAD,
         title=_safe(f"{rep['titulo']} - {rep['mes_nome']}"),
         author=_safe(rep["validado_por"]),
     )
     story: list[Any] = [
-        band(f"AVALIAÇÃO EXTERNA DA QUALIDADE - {rep['area']}", rep["mes_nome"]),
+        rs.ReportHeader(
+            width,
+            title="Avaliação Externa da Qualidade",
+            subtitle=f"Relatório mensal · {rep['area']}",
+            right=rep["mes_nome"],
+            right_sub=f"{_date(rep['desde'])} a {_date(rep['ate'])}",
+            meta=[
+                ("Gerado em", f"{_date(rep['elaborado_em'])} por {generated_by}"),
+                ("Validado por", rep["validado_por"]),
+            ],
+        ),
         Spacer(1, 3 * mm),
     ]
 
     # 1. Indicadores
-    k = kpis(rep)
-    kt = Table(
-        [
-            [Paragraph(_safe(v), kpi_num) for _, v in k],
-            [Paragraph(_safe(lb), kpi_lbl) for lb, _ in k],
-        ],
-        colWidths=[width / len(k)] * len(k),
-    )
-    kt.setStyle(
-        TableStyle(
-            [
-                ("BOX", (0, 0), (-1, -1), 0.4, line),
-                ("LINEBEFORE", (1, 0), (-1, -1), 0.4, line),
-                ("BACKGROUND", (3, 0), (5, -1), soft),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ]
-        )
-    )
-    story += [kt, Spacer(1, 1.5 * mm), P(counting_note(rep), tiny)]
+    story += [
+        rs.KpiPanels(width, kpi_groups(rep)),
+        Spacer(1, 1.5 * mm),
+        P(counting_note(rep), tiny),
+    ]
 
     if rep["avisos"]:
         at = Table([[P("Atenção: " + " ".join(rep["avisos"]), small)]], colWidths=[width])
@@ -292,12 +270,8 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     s = rep["resumo"]
     data.append(
         [
-            P("Total", tiny),
-            "",
-            "",
-            "",
-            "",
-            "",
+            P("Total", strong),
+            *[P("")] * 5,
             P(sum(e["resultados_total"] for e in rep["ensaios"])),
             P(s["resultados_avaliados"]),
             P(s["falhas"]),
@@ -308,14 +282,14 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         ]
     )
     extra: list[Any] = [
-        ("FONTNAME", (0, len(data) - 1), (-1, len(data) - 1), "Helvetica-Bold"),
+        ("FONTNAME", (0, len(data) - 1), (-1, len(data) - 1), rs.FONT_BOLD),
         ("BACKGROUND", (0, len(data) - 1), (-1, len(data) - 1), soft),
     ]
     for i, e in enumerate(rep["ensaios"], start=1):
         if e["falhas"]:
             extra.append(("BACKGROUND", (8, i), (8, i), red))
     if rep["ensaios"]:
-        story.append(grid(data, [28, 22, 12, 62, 13, 19, 18, 17, 15, 17, 17, 17, 16], extra))
+        story.append(grid(data, [25, 21, 10, 80, 11, 18, 17, 16, 13, 15, 16, 16, 15], extra))
     else:
         story.append(P("Sem ensaios tratados neste mês.", body))
 
@@ -399,7 +373,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         ("falhas_sem_caso", "Falhas sem caso registado"),
     ):
         if pa[key]:
-            story.append(P(f"<b>{label}</b>", small))
+            story.append(P(label, strong))
             data = [
                 [
                     H(h)
@@ -426,32 +400,15 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
                 )
             story.append(grid(data, [30, 22, 80, 20, 25, 96]))
 
-    # 5. Elaboração e validação (sem espaço para assinatura — decisão de 20/12/2026)
-    vt = Table(
-        [
-            [
-                P(
-                    f"<b>Elaborado em:</b> {_date(rep['elaborado_em'])} "
-                    f"(gerado por {generated_by})",
-                    body,
-                ),
-                P(f"<b>Validado por:</b> {rep['validado_por']}", body),
-            ]
-        ],
-        colWidths=[width / 2, width / 2],
-    )
-    vt.setStyle(
-        TableStyle(
-            [("BOX", (0, 0), (-1, -1), 0.4, line), ("LINEBEFORE", (1, 0), (1, 0), 0.4, line)]
-        )
-    )
-    story += [Spacer(1, 3 * mm), KeepTogether([vt])]
-
     # ---- Detalhe por ensaio ----
     for e in rep["ensaios"]:
         story += [
             PageBreak(),
-            band(f"AVALIAÇÃO EXTERNA DA QUALIDADE - {rep['area']}", rep["mes_nome"]),
+            rs.SectionHeader(
+                width,
+                title=f"{e['programa']} · {e['programa_nome']} · ronda {e['ronda']}",
+                right=f"Avaliação Externa da Qualidade · {rep['area']} · {rep['mes_nome']}",
+            ),
             Spacer(1, 2 * mm),
         ]
         hdr = [
@@ -459,10 +416,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
                 H(h)
                 for h in [
                     "Subárea",
-                    "Cód.",
                     "Organizador",
-                    "Programa",
-                    "Ronda",
                     "Tratado em",
                     "Avaliados",
                     "Falhas",
@@ -472,10 +426,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
             ],
             [
                 P(e["subarea"], body),
-                P(e["programa"], body),
                 P(e["organizador"], body),
-                P(e["programa_nome"], body),
-                P(e["ronda"], body),
                 P(_date(e["data_tratamento"]), body),
                 P(e["avaliados"], body),
                 P(e["falhas"], body),
@@ -483,7 +434,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
                 P(e["nao_avaliaveis"], body),
             ],
         ]
-        story.append(grid(hdr, [30, 14, 26, 84, 15, 22, 21, 19, 21, 21]))
+        story.append(grid(hdr, [60, 60, 33, 30, 30, 30, 30]))
 
         # Características das amostras
         story.append(Paragraph("Amostras", h2))
@@ -584,7 +535,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         story.append(
             grid(
                 data,
-                [32, 12, 14, 13, 15, 9, 13, 10, 10, 11, 24, 8, 13, 10, 10, 11, 11, 10, 27],
+                [37, 12, 14, 13, 15, 9, 13, 10, 10, 11, 29, 8, 13, 10, 10, 11, 11, 10, 27],
                 extra,
             )
         )
@@ -776,7 +727,7 @@ def to_xlsx(rep: dict[str, Any], *, generated_by: str) -> bytes:
     for w in rep["avisos"]:
         ws.cell(row, 1, "Atenção: " + w).font = Font(name="Arial", size=10, color="9C5700")
         row += 1
-    ws.cell(row + 1, 1, f"Elaborado em {_date(rep['elaborado_em'])} (gerado por {generated_by})")
+    ws.cell(row + 1, 1, f"Gerado em {_date(rep['elaborado_em'])} por {generated_by}")
     ws.cell(row + 2, 1, f"Validado por: {rep['validado_por']}")
     ws.cell(row + 4, 1, f"{rep['versao']} - gerado em {datetime.now():%d/%m/%Y %H:%M}").font = Font(
         name="Arial", size=8, color="666666"
