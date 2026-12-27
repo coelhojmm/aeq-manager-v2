@@ -2,9 +2,11 @@
 // O cálculo é todo do servidor (o mesmo para ecrã, PDF e Excel); aqui só se escolhe o âmbito,
 // se pré-visualiza a primeira página e se descarregam os ficheiros.
 import { useEffect, useState } from 'react'
-import { api, ApiError, periodReports, type AnalyteOption, type PeriodQuery, type PeriodReport as Rep, type Scheme } from '../api'
+import { api, ApiError, periodReports, type AnalyteOption, type Me, type PeriodQuery, type PeriodReport as Rep, type Scheme } from '../api'
 import { dec } from '../format'
+import { ReportHeader } from './ReportHeader'
 
+const dateLabel = (v: string) => v.slice(0, 10).split('-').reverse().join('/')
 const iso = (d: Date) => d.toISOString().slice(0, 10)
 
 /** Predefinições de período: anos recentes e o mês anterior. */
@@ -20,7 +22,7 @@ function presets(today: Date): { label: string; desde: string; ate: string }[] {
   ]
 }
 
-export function PeriodReport() {
+export function PeriodReport({ me }: { me: Me }) {
   const [pre] = useState(() => presets(new Date()))
   const [q, setQ] = useState<PeriodQuery>({ desde: pre[0].desde, ate: pre[0].ate, programas: [], analitos: [], responsavel: '' })
   const [schemes, setSchemes] = useState<Scheme[]>([])
@@ -125,12 +127,14 @@ export function PeriodReport() {
 
       {rep && s && (
         <section className="card">
-          <h2>{rep.titulo} — primeira página</h2>
-          <div className="row" style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
+          <ReportHeader title={rep.titulo} subtitle={`Área ${s.area} · primeira página`}
+            right={`${dateLabel(s.desde)} a ${dateLabel(s.ate)}`} rightSub="pela data de tratamento"
+            meta={[['Elaborado em', dateLabel(s.elaborado_em)], ['Gerado por', me.utilizador], ['Responsável', s.responsavel]]} />
+          <div className="rep-panels four">
             <Tile label="Resultados avaliados" value={String(s.resultados_avaliados)} sub={`${s.analitos_avaliados} analito(s)`} />
-            <Tile label="Falhas do método" value={String(s.falhas)} sub={`+ ${s.falhas_nao_imputaveis} não imputável(eis) ao método`} />
-            <Tile label="Analitos com falha" value={String(s.analitos_com_falha)} sub={`de ${s.analitos_avaliados}`} />
-            <Tile label="Percentagem de falhas" value={s.pct_falhas === null ? '—' : dec(s.pct_falhas, '%')} sub="falhas do método ÷ resultados avaliados" />
+            <Tile label="Falhas do método" value={String(s.falhas)} sub={`+ ${s.falhas_nao_imputaveis} não imputável(eis) ao método`} alert={s.falhas > 0} />
+            <Tile label="Analitos com falha" value={String(s.analitos_com_falha)} sub={`de ${s.analitos_avaliados}`} alert={s.falhas > 0} />
+            <Tile label="Percentagem de falhas" value={s.pct_falhas === null ? '—' : dec(s.pct_falhas, '%')} sub="falhas do método ÷ resultados avaliados" alert={s.falhas > 0} />
           </div>
           {s.ensaios_sem_data_tratamento.length > 0 && (
             <div className="b warn" role="note" style={{ whiteSpace: 'normal', padding: '8px 12px' }}>
@@ -152,12 +156,12 @@ export function PeriodReport() {
   )
 }
 
-function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Tile({ label, value, sub, alert }: { label: string; value: string; sub: string; alert?: boolean }) {
   return (
-    <div className="card" style={{ gap: 4 }}>
-      <div className="muted">{label}</div>
-      <div style={{ fontSize: 30, fontWeight: 700 }}>{value}</div>
-      <div className="muted">{sub}</div>
+    <div className={`rep-panel ${alert ? 'alert' : ''}`}>
+      <h3>{label}</h3>
+      <div className="v num">{value}</div>
+      <div className="l">{sub}</div>
     </div>
   )
 }

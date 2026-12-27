@@ -5,8 +5,7 @@ para que ecrã, PDF e Excel mostrem os mesmos números.
 
 PDF: A4 horizontal. Página 1 com o quadro-resumo pedido a 18/12/2026; depois a tabela de
 resultados; no fim, a lista dos documentos de origem com SHA-256 (rastreabilidade para
-auditorias). Usa as fontes base do PDF (Helvetica, Latin-1): símbolos fora desse conjunto
-(≤, ≥, −, …) são convertidos para equivalentes ASCII.
+auditorias). Cabeçalho, cores e tipo de letra comuns ao relatório mensal: ``report_style``.
 """
 
 from __future__ import annotations
@@ -16,29 +15,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
 from typing import Any
 
-_ASCII = str.maketrans(
-    {
-        "≤": "<=",
-        "≥": ">=",
-        "−": "-",
-        "–": "-",
-        "—": "-",
-        "…": "...",
-        "‰": "o/oo",
-        "×": "x",
-        "·": "-",
-        "σ": "sigma",
-        "→": "->",
-    }
-)
+from aeq.services.report_style import safe_text
 
 
 def _safe(text: Any) -> str:
-    """Texto seguro para as fontes base do PDF (Latin-1)."""
-    if text is None:
-        return ""
-    s = str(text).translate(_ASCII)
-    return s.encode("latin-1", "replace").decode("latin-1")
+    """Texto para o PDF (ver ``report_style.safe_text``)."""
+    return safe_text(text)
 
 
 def _num(value: Any, places: int | None = None) -> str:
@@ -101,6 +83,15 @@ def summary_lines(rep: dict[str, Any]) -> list[tuple[str, str]]:
     ]
 
 
+# Já estão no cabeçalho do PDF e do ecrã; no Excel, que não tem cabeçalho, ficam na lista.
+_IN_HEADER = {"Área", "Período", "Elaborado em / por"}
+
+
+def detail_lines(rep: dict[str, Any]) -> list[tuple[str, str]]:
+    """Itens da primeira página que não estão no cabeçalho (PDF e ecrã)."""
+    return [(k, v) for k, v in summary_lines(rep) if k not in _IN_HEADER]
+
+
 def exclusion_note(rep: dict[str, Any]) -> str:
     s = rep["resumo"]
     parts = [
@@ -137,26 +128,29 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         TableStyle,
     )
 
+    from aeq.services import report_style as rs
+
+    rs.register_fonts()
     s = rep["resumo"]
     base = getSampleStyleSheet()
     body = ParagraphStyle(
         "b",
         parent=base["Normal"],
-        fontName="Helvetica",
+        fontName=rs.FONT,
         fontSize=8.5,
         leading=11,
         alignment=TA_LEFT,
     )
     small = ParagraphStyle("s", parent=body, fontSize=7, leading=8.6)
-    h1 = ParagraphStyle("h1", parent=body, fontName="Helvetica-Bold", fontSize=16, leading=20)
     h2 = ParagraphStyle(
         "h2",
         parent=body,
-        fontName="Helvetica-Bold",
+        fontName=rs.FONT_BOLD,
         fontSize=11,
         leading=14,
         spaceBefore=6,
         spaceAfter=4,
+        textColor=rs.NAVY,
     )
     ink, line, soft = (
         colors.HexColor("#191919"),
@@ -169,7 +163,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
 
     def footer(canvas: Any, doc: Any) -> None:
         canvas.saveState()
-        canvas.setFont("Helvetica", 7)
+        canvas.setFont(rs.FONT, 7)
         canvas.setFillColor(colors.HexColor("#666666"))
         canvas.drawString(
             12 * mm,
@@ -182,14 +176,28 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     doc = SimpleDocTemplate(
         buf,
         pagesize=landscape(A4),
-        leftMargin=12 * mm,
-        rightMargin=12 * mm,
-        topMargin=12 * mm,
-        bottomMargin=14 * mm,
+        leftMargin=12 * mm - rs.FRAME_PAD,
+        rightMargin=12 * mm - rs.FRAME_PAD,
+        topMargin=10 * mm - rs.FRAME_PAD,
+        bottomMargin=13 * mm - rs.FRAME_PAD,
         title=_safe(title_of(rep)),
         author=_safe(s["responsavel"]),
     )
-    story: list[Any] = [Paragraph(_safe(title_of(rep)), h1), Spacer(1, 2 * mm)]
+    story: list[Any] = [
+        rs.ReportHeader(
+            273 * mm,
+            title=title_of(rep),
+            subtitle=f"Área {s['area']}",
+            right=f"{_date(s['desde'])} a {_date(s['ate'])}",
+            right_sub="pela data de tratamento",
+            meta=[
+                ("Elaborado em", _date(s["elaborado_em"])),
+                ("Gerado por", generated_by),
+                ("Responsável", s["responsavel"]),
+            ],
+        ),
+        Spacer(1, 3 * mm),
+    ]
     scope = []
     if s["programas"]:
         scope.append("Programas: " + ", ".join(s["programas"]))
@@ -198,7 +206,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     story.append(Paragraph(_safe(" | ".join(scope) or "Todos os programas e analitos"), body))
     story.append(Spacer(1, 4 * mm))
 
-    lines = summary_lines(rep)
+    lines = detail_lines(rep)
     key_rows = {
         "N.º total de resultados avaliados",
         "N.º total de falhas do método",
@@ -229,7 +237,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
         if k in key_rows:
             style += [
                 ("BACKGROUND", (0, i), (-1, i), soft),
-                ("FONTNAME", (0, i), (-1, i), "Helvetica-Bold"),
+                ("FONTNAME", (0, i), (-1, i), rs.FONT_BOLD),
             ]
     t.setStyle(TableStyle(style))
     story += [t, Spacer(1, 3 * mm), Paragraph(_safe(exclusion_note(rep)), small)]
@@ -289,7 +297,7 @@ def to_pdf(rep: dict[str, Any], *, generated_by: str) -> bytes:
     rt = Table(data, colWidths=[w * mm for w in widths], repeatRows=1)
     rstyle: list[Any] = [
         ("GRID", (0, 0), (-1, -1), 0.3, line),
-        ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
+        ("FONTNAME", (0, 1), (-1, -1), rs.FONT),
         ("FONTSIZE", (0, 1), (-1, -1), 7),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("BACKGROUND", (0, 0), (-1, 0), soft),

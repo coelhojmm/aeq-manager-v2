@@ -1,11 +1,12 @@
 // Relatório mensal de AEQ (desenho aprovado por José Coelho a 20/12/2026).
 // Página de rosto (indicadores, ensaios do mês, falhas e decisões, pendentes de meses anteriores,
-// validação) + detalhe por ensaio (amostras, resultados com «Todos» e «Peer» lado a lado,
+// com a validação no cabeçalho) + detalhe por ensaio (amostras, resultados com «Todos» e «Peer» lado a lado,
 // comparação entre equipamentos, falhas e comentários, critério e rastreabilidade).
 // O cálculo é todo do servidor: ecrã, PDF e Excel mostram os mesmos números.
 import { Fragment, useEffect, useState } from 'react'
 import { ApiError, monthReports, type Me, type MonthEnsaio, type MonthFailure, type MonthOption, type MonthReport as Rep, type MonthRow } from '../api'
 import { dec, roundDec } from '../format'
+import { ReportHeader } from './ReportHeader'
 
 const d1 = (v: string | null | undefined) => dec(roundDec(v, 1))
 const d2 = (v: string | null | undefined) => dec(roundDec(v, 2))
@@ -83,12 +84,24 @@ export function MonthReport({ me, onTreat }: Props) {
       {rep && s && pa && <>
         {/* ---------------- Página de rosto ---------------- */}
         <section className="card" aria-label="Página de rosto">
-          <div className="rep-band"><span>Avaliação Externa da Qualidade — {rep.area}</span><span>{rep.mes_nome}</span></div>
-          <div className="kpis rep-kpis">
-            {rep.indicadores.map(([label, value], i) => (
-              <div key={label} className={`kpi ${i >= 3 && i <= 5 ? 'key' : ''}`}>
-                <div className="v num">{value}</div><div className="muted">{label}</div>
-              </div>
+          <ReportHeader title="Avaliação Externa da Qualidade" subtitle={`Relatório mensal · ${rep.area}`}
+            right={rep.mes_nome} rightSub={`${dateLabel(rep.desde)} a ${dateLabel(rep.ate)}`}
+            meta={[['Elaborado em', dateLabel(rep.elaborado_em)], ['Gerado por', me.utilizador], ['Validado por', rep.validado_por]]} />
+          {/* Os mesmos três blocos do PDF (kpi_groups em month_report_export.py). */}
+          <div className="rep-panels">
+            {[
+              { title: 'Avaliação do mês', items: rep.indicadores.slice(0, 3), alert: false },
+              { title: 'Falhas', items: rep.indicadores.slice(3, 6), alert: s.falhas > 0 },
+              { title: 'Contados à parte', items: rep.indicadores.slice(6), alert: false },
+            ].map(g => (
+              <section key={g.title} className={`rep-panel ${g.alert ? 'alert' : ''}`} aria-label={g.title}>
+                <h3>{g.title}</h3>
+                <div className="rep-nums">
+                  {g.items.map(([label, value]) => (
+                    <div key={label}><div className="v num">{value}</div><div className="l">{label}</div></div>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
           <div className="muted">{rep.nota}</div>
@@ -171,11 +184,6 @@ export function MonthReport({ me, onTreat }: Props) {
                 </table>
               </div>
             )}
-
-          <div className="rep-sign">
-            <div><strong>Elaborado em:</strong> {dateLabel(rep.elaborado_em)}</div>
-            <div><strong>Validado por:</strong> {rep.validado_por}</div>
-          </div>
         </section>
 
         {/* ---------------- Detalhe por ensaio ---------------- */}
@@ -246,7 +254,7 @@ function EnsaioDetail({ e, canWrite, onTreat, onChanged }: { e: MonthEnsaio; can
   const commented = e.resultados.filter(r => r.comentarios.length > 0 && !r.falha_criterio)
   return (
     <section className="card" id={`ensaio-${e.programa}-${e.ronda}`} aria-label={`Ensaio ${e.programa} ${e.ronda}`}>
-      <div className="rep-band small"><span>{e.programa} — {e.programa_nome} · ronda {e.ronda}</span><span>{e.organizador}</span></div>
+      <div className="rep-band small"><span>{e.programa} — {e.programa_nome} · ronda {e.ronda}</span><span className="side">{e.organizador}</span></div>
       <dl className="kv rep-head">
         <dt>Subárea</dt><dd>{e.subarea}</dd><dt>Tratado em</dt><dd>{dateLabel(e.data_tratamento)}</dd>
         <dt>Avaliados</dt><dd>{e.avaliados} ({e.analitos} analitos)</dd>

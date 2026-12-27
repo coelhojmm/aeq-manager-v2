@@ -1282,7 +1282,7 @@ def period_report_json(
     return _plain(
         {
             **rep,
-            "primeira_pagina": preport_export.summary_lines(rep),
+            "primeira_pagina": preport_export.detail_lines(rep),
             "titulo": preport_export.title_of(rep),
             "nota": preport_export.exclusion_note(rep),
         }

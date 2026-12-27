@@ -237,7 +237,9 @@ def test_relatorio_periodo_e_comprovativo(client: TestClient) -> None:
     rep = client.get("/api/relatorio-periodo", params=q, headers=H).json()
     s = rep["resumo"]
     assert s["resultados_avaliados"] == 2 and s["falhas"] == 1 and s["pct_falhas"] == "50.0"
-    assert rep["titulo"].startswith("Relatório") and rep["primeira_pagina"][0] == ["Área", "CORE"]
+    assert rep["titulo"].startswith("Relatório")
+    # Área, período e responsável estão no cabeçalho: a lista começa nos totais.
+    assert rep["primeira_pagina"][0][0] == "N.º total de resultados avaliados"
     code = rep["resultados"][0]["codigo_edeia"]
     comp = client.get("/api/relatorio-periodo", params={**q, "analito": code}, headers=H).json()
     assert comp["titulo"].startswith("Comprovativo")
