@@ -63,7 +63,7 @@ uv run python -m aeq.cli analitos-programa analitos_programa.csv --actor <utiliz
 
 Editar campos, registar/alterar a inscrição de um ano, desactivar/reactivar. Tudo exige motivo
 (≥ 5 caracteres) e fica em `scheme_history` (imutável). Não há eliminação: um programa pode ter
-rondas e resultados ligados. O selector de programa no cabeçalho mostra só os programas com
+rondas e resultados ligados. O selector de programa (Visão geral e Resultados) mostra só os programas com
 resultados importados (`/api/programas`); o catálogo completo está em `/api/catalogo/programas`.
 
 ## Cobertura de critérios

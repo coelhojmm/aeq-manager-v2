@@ -54,11 +54,13 @@ interface Props {
   rows: ResultRow[]; onTreat?: (id: number) => void
   /** Abre o menu Analito a partir do nome (22/12/2026). */
   onAnalyte?: (r: ResultRow) => void
+  /** Coluna Programa, quando a tabela junta vários. */
+  showScheme?: boolean
   /** Resultado de onde se saiu para o menu Analito: ao voltar, a tabela abre nessa linha. */
   returnTo?: number | null
 }
 
-export function Results({ rows, onTreat, onAnalyte, returnTo }: Props) {
+export function Results({ rows, onTreat, onAnalyte, returnTo, showScheme = false }: Props) {
   const back = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     back.current?.scrollIntoView?.({ block: 'center' })
@@ -69,12 +71,12 @@ export function Results({ rows, onTreat, onAnalyte, returnTo }: Props) {
   const references = rows.map(referenceOf)
   // Uma ronda única mostra-se uma só vez, por cima da tabela. O equipamento fica sempre ao lado do
   // resultado, mesmo quando é único: um ensaio pode ter mais do que um (José Coelho, 22/12/2026).
-  const round = common(rows.map(r => r.round_label))
+  const round = showScheme ? null : common(rows.map(r => r.round_label))
   const withInstrument = rows.some(r => r.instrument || r.instrument_declared)
   const withTarget = references.includes('independent')
   const weakMark = rows.some((r, i) => references[i] === 'peer' && r.decision_group === null)
   const calculated = rows.some(r => r.bias_origin === 'calculado' || r.sdi_origin === 'calculado')
-  const columns = 15 + (round ? 0 : 1) + (withInstrument ? 1 : 0) + (withTarget ? 1 : 0)
+  const columns = 15 + (showScheme ? 1 : 0) + (round ? 0 : 1) + (withInstrument ? 1 : 0) + (withTarget ? 1 : 0)
   return (
     <section className="card">
       <div className="res-head">
@@ -98,6 +100,7 @@ export function Results({ rows, onTreat, onAnalyte, returnTo }: Props) {
           <thead>
             <tr>
               <th rowSpan={2} className="an">Analito</th>
+              {showScheme && <th rowSpan={2}>Programa</th>}
               {!round && <th rowSpan={2}>Ronda</th>}
               <th rowSpan={2}>Amostra</th>
               {withInstrument && <th rowSpan={2}>Equipamento</th>}
@@ -125,7 +128,7 @@ export function Results({ rows, onTreat, onAnalyte, returnTo }: Props) {
               const reference = references[i], open = openId === r.result_key_id
               const prev = rows[i - 1]
               // O nome repete-se sempre (não se perde ao deslocar), mas esbatido dentro do grupo.
-              const repeated = prev?.analyte_code === r.analyte_code && prev.round_label === r.round_label
+              const repeated = prev?.analyte_code === r.analyte_code && prev.round_label === r.round_label && prev.scheme_code === r.scheme_code
               const cls = (group: 'peer' | 'all') => `r num${group === 'peer' ? ' b0' : ''}${reference === group ? '' : ' sec'}`
               const cvFlags = r.comparison_flags.filter(f => !f.startsWith(ONLY_PEER)).join('; ')
               const toggle = () => setOpenId(open ? null : r.result_key_id)
@@ -140,6 +143,7 @@ export function Results({ rows, onTreat, onAnalyte, returnTo }: Props) {
                             title={`${r.analyte_name}: ver todas as rondas no menu Analito`} onClick={() => onAnalyte(r)}>{shortName(r.analyte_name)}</button>
                         : shortName(r.analyte_name)}<div className="sub">{r.unit ?? '—'}</div>
                     </th>
+                    {showScheme && <td>{r.scheme_code}</td>}
                     {!round && <td>{r.round_label}</td>}
                     <td>{r.sample_label}</td>
                     {withInstrument && <td title={instrumentTitle(r)}>{instrumentLabel(r)}</td>}
