@@ -285,7 +285,7 @@ function EnsaioDetail({ e, canWrite, onTreat, onChanged }: { e: MonthEnsaio; can
                   <td className={`r num ${all ? 'ug' : ''}`}>{t?.n ?? '—'}</td><td className={`r num ${all ? 'ug' : ''}`}>{lit(t?.media)}</td>
                   <td className={`r num ${all ? 'ug' : ''}`}>{lit(t?.sd_literal)}</td><td className={`r num ${all ? 'ug' : ''}`}>{d2(t?.sdi)}</td>
                   <td className={`r num ${all ? 'ug' : ''}`}>{d1(t?.bias_pct)}</td>
-                  <td className={`dim ${peer ? 'ug' : ''}`} style={{ fontSize: 12 }}>{p?.grupo ?? '—'}</td>
+                  <td className={`dim ${peer ? 'ug' : ''}`} style={{ fontSize: '.75rem' }}>{p?.grupo ?? '—'}</td>
                   <td className={`r num ${peer ? 'ug' : ''}`}>{p?.n ?? '—'}</td><td className={`r num ${peer ? 'ug' : ''}`}>{lit(r.alvo_organizador)}</td>
                   <td className={`r num ${peer ? 'ug' : ''}`}>{lit(p?.sd_literal)}</td><td className={`r num ${peer ? 'ug' : ''}`}>{d2(p?.sdi)}</td>
                   <td className={`r num ${peer ? 'ug' : ''}`}>{d1(p?.bias_pct)}</td>

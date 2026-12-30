@@ -66,7 +66,7 @@ function Detail({ picked, onTreat }: { picked: Picked | null; onTreat?: (id: num
       {picked && !c && <><h2>Sem dados</h2><div className="muted">Nenhum resultado carregado. Não significa zero falhas.</div></>}
       {c && (
         <>
-          <div className="num" style={{ fontSize: 28, fontWeight: 700 }}>{c.n ? `${c.falhas}/${c.n}` : 'Sem resultados avaliados'}</div>
+          <div className="num" style={{ fontSize: '1.75rem', fontWeight: 700 }}>{c.n ? `${c.falhas}/${c.n}` : 'Sem resultados avaliados'}</div>
           <dl className="kv">
             {c.n > 0 && <><dt>Taxa de falhas</dt><dd className="num">{pt(c.taxa_pct)} %</dd></>}
             {c.ic95_pct && <><dt>IC 95 % (Wilson)</dt><dd className="num">{pt(c.ic95_pct[0])} a {pt(c.ic95_pct[1])} %</dd></>}

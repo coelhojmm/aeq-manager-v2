@@ -130,8 +130,8 @@ export function Equipment({ me }: { me: Me }) {
                   tabIndex={0} onKeyDown={k => { if (k.key === 'Enter') setSel(e.id) }}>
                   <td style={{ whiteSpace: 'nowrap' }}><span className="mono" style={{ fontWeight: 600 }}>{e.internal_number}</span>
                     {(e.same_number ?? 1) > 1 && <span className="chip" title="Este Nr. LAB teve mais de um equipamento" style={{ marginLeft: 6 }}>↻ {e.same_number}</span>}</td>
-                  <td>{e.model}<div className="dim" style={{ fontSize: 12 }}>{e.brand ?? ''}</div></td>
-                  <td>{e.line_name ?? '—'}<div className="dim" style={{ fontSize: 12 }}>{e.designation ?? ''}</div></td>
+                  <td>{e.model}<div className="dim" style={{ fontSize: '.75rem' }}>{e.brand ?? ''}</div></td>
+                  <td>{e.line_name ?? '—'}<div className="dim" style={{ fontSize: '.75rem' }}>{e.designation ?? ''}</div></td>
                   <td>{e.area ?? <span className="dim">—</span>}</td>
                   <td className="mono">{e.serial_number ?? <span className="dim">—</span>}</td>
                   <td className="num" style={{ whiteSpace: 'nowrap' }}>{e.service_start ? day(e.service_start) : <span className="dim" title="Início de serviço não registado">s/ início</span>} → {e.service_end ? day(e.service_end) : 'actual'}</td>
@@ -186,7 +186,7 @@ function EquipmentPanel({ id, admin, reload, onChanged, onClose, onPick }: {
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
         <div>
           <div className="eyebrow">{d.internal_number}</div>
-          <h2 style={{ fontSize: 18 }}>{d.brand ? `${d.brand} ` : ''}{d.model}</h2>
+          <h2 style={{ fontSize: '1.125rem' }}>{d.brand ? `${d.brand} ` : ''}{d.model}</h2>
           <div style={{ marginTop: 4 }}><Status e={d} /> <span className="chip none">{SOURCE[d.source]}</span></div>
         </div>
         <button className="btn sec" onClick={onClose} aria-label="Fechar detalhe">✕</button>
@@ -205,7 +205,7 @@ function EquipmentPanel({ id, admin, reload, onChanged, onClose, onPick }: {
           {d.notes && <><dt>OBS</dt><dd>{d.notes}</dd></>}
         </dl>
         {d.mesmo_numero.length > 1 && <>
-          <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Equipamentos com o Nr. {d.internal_number}</h3>
+          <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Equipamentos com o Nr. {d.internal_number}</h3>
           <Timeline items={d.mesmo_numero} current={d.id} />
           {d.mesmo_numero.map(m => (
             <div key={m.id} className="muted">
@@ -214,7 +214,7 @@ function EquipmentPanel({ id, admin, reload, onChanged, onClose, onPick }: {
             </div>
           ))}
         </>}
-        <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Plano de acompanhamento</h3>
+        <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Plano de acompanhamento</h3>
         {d.plano.length === 0 ? <div className="muted">Sem plano registado.</div> : (
           <table className="t"><thead><tr><th>Actividade</th><th>Periodicidade</th><th>Executada por</th></tr></thead>
             <tbody>{d.plano.map((p, i) => (
@@ -239,11 +239,11 @@ function EquipmentPanel({ id, admin, reload, onChanged, onClose, onPick }: {
           hint="Só para registos criados por engano e sem resultados de AEQ. O registo fica guardado no histórico, mas deixa de aparecer. Para um equipamento que saiu de uso, registe antes o fim de serviço."
           submit="Eliminar" onSubmit={r => equipment.remove(d.id, r)} onDone={() => { onChanged(); onClose() }} onCancel={() => setMode('view')} />}
       </>}
-      <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Histórico</h3>
+      <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Histórico</h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {d.historico.map((h, i) => (
           <div key={i} style={{ borderLeft: '3px solid #d5d8de', paddingLeft: 8 }}>
-            <div style={{ fontSize: 13 }}>
+            <div style={{ fontSize: '.8125rem' }}>
               <b>{FIELD[h.field] ?? h.field}</b>{h.field !== '*' && h.field !== 'plano' && <>: {h.old_value ?? '—'} → {h.new_value ?? '—'}</>}
               {h.field === '*' && <> ({h.new_value})</>}
             </div>
@@ -268,7 +268,7 @@ export function ReasonForm({ title, hint, submit, date, danger, onSubmit, onDone
   }
   return (
     <form onSubmit={go} style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#fafbfc', border: '1px solid var(--line)', borderRadius: 8, padding: 12 }}>
-      <b style={{ fontSize: 13 }}>{title}</b>
+      <b style={{ fontSize: '.8125rem' }}>{title}</b>
       {hint && <div className="muted">{hint}</div>}
       {date && <label className="fld">Data de fim de serviço<input className="in" type="date" required value={dt} onChange={e => setDt(e.target.value)} /></label>}
       <label className="fld">Motivo (fica no histórico)<input className="in" required minLength={5} value={reason} onChange={e => setReason(e.target.value)} /></label>
@@ -322,7 +322,7 @@ function EquipmentForm({ current, onDone, onCancel }: { current?: EquipmentDetai
         <label className="fld">Fim de serviço<input className="in" type="date" value={str('service_end')} onChange={e => set('service_end', e.target.value || null)} /></label>
       </div>
       <label className="fld">OBS<textarea className="in" rows={2} value={str('notes')} onChange={e => set('notes', e.target.value || null)} /></label>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: '.8125rem' }}>
         <input type="checkbox" checked={!!f.aeq_relevant} onChange={e => set('aeq_relevant', e.target.checked)} /> Relevante para AEQ
       </label>
       <label className="fld">Motivo da {current ? 'alteração' : 'criação'} (fica no histórico) *<input className="in" required minLength={5} value={reason} onChange={e => setReason(e.target.value)} /></label>

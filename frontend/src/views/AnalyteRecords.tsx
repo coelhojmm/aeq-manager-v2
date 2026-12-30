@@ -50,7 +50,7 @@ function Entry({ g, onOpen }: { g: Group; onOpen: (id: number) => void }) {
       {c?.accoes.map(a => <div key={a.id} className="muted">{ACTION_KIND[a.kind]}: {a.description} · {a.done_at ? `concluída ${date(a.done_at)}` : 'por concluir'}{a.effective !== null && ` · ${a.effective ? 'eficaz' : 'não eficaz'}`}</div>)}
       {r.decisao_final_justificacao && <div className="muted">Decisão final: {r.decisao_final_justificacao}</div>}
       {comments.map(e => <div key={e.id} className="quote"><div className="body">{e.texto}</div><div className="muted">{e.where && `${e.where} · `}{e.data_facto ? e.data_facto.split('-').reverse().join('/') : date(e.em)} · {e.autor}{e.editado_por && ` · editado por ${e.editado_por}`}</div></div>)}
-      {c && c.estado === 'aguarda_ronda' && <div style={{ fontSize: 13 }}>Rondas seguintes: <NextRounds rounds={c.rondas_seguintes} /></div>}
+      {c && c.estado === 'aguarda_ronda' && <div style={{ fontSize: '.8125rem' }}>Rondas seguintes: <NextRounds rounds={c.rondas_seguintes} /></div>}
     </article>
   )
 }

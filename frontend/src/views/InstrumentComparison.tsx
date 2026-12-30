@@ -49,7 +49,7 @@ export function InstrumentComparison({ rows, instruments, eta, unit }: Props) {
       </div>
       <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }} aria-label="Legenda dos equipamentos">
         {present.map(i => (
-          <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '.8125rem' }}>
             <svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill={color(i)} /></svg>{i}
           </span>
         ))}

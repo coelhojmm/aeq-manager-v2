@@ -80,7 +80,7 @@ export function Coverage() {
               <tbody>{schemes.map(s => (
                 <tr key={s.id}>
                   <td className="mono" style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{s.code ?? <span className="chip none">a fornecer</span>}</td>
-                  <td>{s.name}<div className="dim" style={{ fontSize: 12 }}>{s.provider} {s.org ?? ''}</div></td>
+                  <td>{s.name}<div className="dim" style={{ fontSize: '.75rem' }}>{s.provider} {s.org ?? ''}</div></td>
                   <td className="r num" style={{ whiteSpace: 'nowrap' }}>{s.n.pronto}/{s.total}</td>
                   <td><div style={{ display: 'flex', gap: 1, height: 10 }} title={ORDER.filter(k => s.n[k]).map(k => `${STATE[k].label}: ${s.n[k]}`).join(' · ')}>
                     {ORDER.filter(k => s.n[k]).map(k => <span key={k} style={{ flex: s.n[k], background: FILL[k], borderRadius: 2 }} />)}

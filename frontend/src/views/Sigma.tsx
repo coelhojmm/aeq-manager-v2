@@ -86,7 +86,7 @@ export function Sigma() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 20 }}>
             <section className="card" aria-label="Resumo Sigma">
               <div className="muted">Sigma AEQ por falhas do método {s.estado === 'provisório' && <span className="b warn">Provisório</span>}</div>
-              <div className="num" style={{ fontSize: 34, fontWeight: 600 }}>{sigmaText(sg, s.N)}</div>
+              <div className="num" style={{ fontSize: '2.125rem', fontWeight: 600 }}>{sigmaText(sg, s.N)}</div>
               {s.N > 0 && <div className="num">{s.F} falhas em {s.N} respostas avaliáveis · {fmt(sg.percent)} % · {Math.round(sg.dpmo ?? 0).toLocaleString('pt-PT')} DPMO</div>}
               {sg.ci_sigma && <div className="muted">IC 95 % de Sigma {ciSigmaText(sg)} · IC da taxa {fmt((sg.ci_p?.[0] ?? 0) * 100)}–{fmt((sg.ci_p?.[1] ?? 0) * 100)} % · Wilson · escala +1,5</div>}
               <div className="muted">Cobertura {s.N}/{s.T}{s.cobertura_pct !== null ? ` (${fmt(s.cobertura_pct, 1)} %)` : ''} · {s.pendentes} pendentes · {s.excluidas} excluídas{s.falhas_nao_imputaveis ? ` · ${s.falhas_nao_imputaveis} falhas não imputáveis ao método (em N, sem falha)` : ''}</div>

@@ -25,7 +25,7 @@ export function Login({ onLogin }: { onLogin: (me: Me) => void }) {
     <div className="page" style={{ maxWidth: 420, paddingTop: 96 }}>
       <form className="card" onSubmit={submit} aria-label="Iniciar sessão" style={{ gap: 14 }}>
         <div className="eyebrow">AEQ Manager 2.0</div>
-        <h1 style={{ margin: 0, fontSize: 22 }}>Iniciar sessão</h1>
+        <h1 style={{ margin: 0, fontSize: '1.375rem' }}>Iniciar sessão</h1>
         <label className="fld">Utilizador
           <input className="in" autoComplete="username" value={username}
             onChange={e => setUsername(e.target.value)} required />

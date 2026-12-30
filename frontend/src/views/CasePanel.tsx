@@ -156,7 +156,7 @@ export function CasePanel({ c, resultKeyId, description = '', siblings = [], hyp
             <Field label="Tipo"><select className="in" value={action.kind} onChange={e => setAction({ ...action, kind: e.target.value })}>{Object.entries(ACTION_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
             <Field label="Responsável"><input className="in" required value={action.owner} onChange={e => setAction({ ...action, owner: e.target.value })} /></Field>
           </div>
-          <label style={{ fontSize: 13 }}><input type="checkbox" checked={action.done} onChange={e => setAction({ ...action, done: e.target.checked })} /> Já está concluída</label>
+          <label style={{ fontSize: '.8125rem' }}><input type="checkbox" checked={action.done} onChange={e => setAction({ ...action, done: e.target.checked })} /> Já está concluída</label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn sm" type="submit" disabled={busy}>Guardar acção</button>
             <button className="btn sec sm" type="button" onClick={() => setAction(null)}>Cancelar</button>
@@ -165,7 +165,7 @@ export function CasePanel({ c, resultKeyId, description = '', siblings = [], hyp
       )}
 
       <h3 className="step">3. Conclusão</h3>
-      {c && c.resultados.length > 0 && <div style={{ fontSize: 13 }}>Rondas seguintes: <NextRounds rounds={next} /></div>}
+      {c && c.resultados.length > 0 && <div style={{ fontSize: '.8125rem' }}>Rondas seguintes: <NextRounds rounds={next} /></div>}
       {!closed && next.some(r => r.falhas === 0 && r.aceitaveis === r.resultados) && accoes.length > 0 && (
         <div className="muted">Antes de concluir, confirme que essas amostras foram processadas depois da acção: a app não tem essa informação.</div>
       )}
@@ -222,7 +222,7 @@ function Hypotheses({ hyps, onUse }: { hyps: Hypothesis[]; onUse: (h: Hypothesis
       {hyps.map(h => (
         <div key={`${h.regra}-${h.titulo}`} style={{ borderLeft: '3px solid #9dc8f7', paddingLeft: 8, marginTop: 6 }}>
           <div><b>{h.titulo}</b> <span className="dim">· regra {h.regra}</span></div>
-          <div style={{ fontSize: 13 }}>{h.hipotese}</div>
+          <div style={{ fontSize: '.8125rem' }}>{h.hipotese}</div>
           <ul className="muted" style={{ margin: '2px 0 4px 18px', padding: 0 }}>{h.evidencia.map(e => <li key={e}>{e}</li>)}</ul>
           <button className="btn sec sm" type="button" onClick={() => onUse(h)}>Usar como ponto de partida</button>
         </div>

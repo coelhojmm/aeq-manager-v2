@@ -156,7 +156,7 @@ function Catalog({ me }: { me: Me }) {
               <option value="a_confirmar">Inscrição a confirmar</option>
               <option value="sem_codigo">Sem código interno</option>
             </select>
-            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '.8125rem' }}>
               <input type="checkbox" checked={inactive} onChange={e => setInactive(e.target.checked)} /> Mostrar inactivos
             </label>
           </div>
@@ -171,8 +171,8 @@ function Catalog({ me }: { me: Me }) {
                     tabIndex={0} onKeyDown={k => { if (k.key === 'Enter') setSel(s.id) }} style={s.active ? undefined : { opacity: .55 }}>
                     <td style={{ whiteSpace: 'nowrap' }}>{s.code ? <span className="mono" style={{ fontWeight: 600 }}>{s.code}</span> : <span className="chip none" title="Código interno a fornecer">a fornecer</span>}</td>
                     <td className="mono" style={{ whiteSpace: 'nowrap' }}>{orgCode(s)}{s.org_code_by_lab && <span className="dim" title="Código atribuído pelo laboratório (o organizador não usa código próprio)"> *</span>}</td>
-                    <td>{title(s)}{s.name_pt && s.name_pt !== s.name && <div className="dim" style={{ fontSize: 12 }}>{s.name}</div>}</td>
-                    <td>{s.provider_name}<div className="dim" style={{ fontSize: 12 }}>{s.centre ?? s.group_name ?? ''}</div></td>
+                    <td>{title(s)}{s.name_pt && s.name_pt !== s.name && <div className="dim" style={{ fontSize: '.75rem' }}>{s.name}</div>}</td>
+                    <td>{s.provider_name}<div className="dim" style={{ fontSize: '.75rem' }}>{s.centre ?? s.group_name ?? ''}</div></td>
                     <td className="r num">{s.rounds_per_year ?? '—'}</td>
                     <td className="r num">{s.analytes ? s.analytes : <span className="dim">—</span>}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
@@ -222,7 +222,7 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
         <div>
           <div className="eyebrow">{orgCode(d)} · interno {d.code ?? 'a fornecer'}</div>
-          <h2 style={{ fontSize: 18 }}>{title(d)}</h2>
+          <h2 style={{ fontSize: '1.125rem' }}>{title(d)}</h2>
           {d.name_pt && d.name_pt !== d.name && <div className="muted">{d.name}</div>}
           <div style={{ marginTop: 4, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {d.active ? <EnrolBadge s={{ ...d, enrolments: d.inscricoes }} year={year} /> : <span className="b na">Inactivo</span>}
@@ -232,10 +232,10 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
         <button className="btn sec" onClick={onClose} aria-label="Fechar detalhe" style={{ alignSelf: 'flex-start' }}>✕</button>
       </div>
       {mode === 'edit' ? <SchemeForm current={d} onDone={done} onCancel={() => setMode('view')} /> : <>
-        <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Hierarquia</h3>
+        <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Hierarquia</h3>
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
           {hierarchy.map(([k, v, note], i) => (
-            <li key={k} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 8, fontSize: 13, borderLeft: `3px solid ${i < 4 ? '#9dc8f7' : '#e3e6ea'}`, paddingLeft: 8 }}>
+            <li key={k} style={{ display: 'grid', gridTemplateColumns: '150px 1fr', gap: 8, fontSize: '.8125rem', borderLeft: `3px solid ${i < 4 ? '#9dc8f7' : '#e3e6ea'}`, paddingLeft: 8 }}>
               <span className="dim">{k}</span><span>{v}{note && <span className="chip all" style={{ marginLeft: 6 }}>{note}</span>}</span>
             </li>
           ))}
@@ -253,7 +253,7 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
           {d.website && <><dt>Website</dt><dd><a href={d.website} target="_blank" rel="noreferrer">{d.website.replace(/^https?:\/\//, '')}</a></dd></>}
         </dl>
         {d.parameters_text && <div className="muted"><b>Parâmetros:</b> {d.parameters_text}</div>}
-        <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Inscrições anuais</h3>
+        <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Inscrições anuais</h3>
         {d.inscricoes.length === 0 ? <div className="muted">Sem inscrições registadas.</div> : (
           <table className="t"><thead><tr><th>Ano</th><th>Estado</th><th className="r">Ensaios previstos</th></tr></thead>
             <tbody>{d.inscricoes.map(e => (
@@ -264,13 +264,13 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
         {d.mesmo_codigo.length > 0 && (
           <div className="muted">O código interno {d.code} agrupa também: {d.mesmo_codigo.map(o => `${o.org_code ?? '—'} ${o.name}`).join(' · ')}</div>
         )}
-        <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Analitos inscritos (código Edeia)</h3>
+        <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Analitos inscritos (código Edeia)</h3>
         {d.analitos_inscritos.length === 0 ? <div className="muted">Ainda sem analitos inscritos.</div> : (
           <table className="t"><thead><tr><th>Edeia</th><th>Parâmetro</th><th>CORE</th></tr></thead>
             <tbody>{d.analitos_inscritos.map(a => (
               <tr key={a.edeia_code} style={a.active ? undefined : { opacity: .55 }}>
                 <td className="mono">{a.edeia_code}</td>
-                <td>{a.parameter}{a.core_name && a.core_name !== a.parameter && <div className="dim" style={{ fontSize: 12 }}>{a.core_name}</div>}</td>
+                <td>{a.parameter}{a.core_name && a.core_name !== a.parameter && <div className="dim" style={{ fontSize: '.75rem' }}>{a.core_name}</div>}</td>
                 <td>{!a.active ? <span className="b na" title="Código Edeia inactivo">Inactivo</span> : a.in_core ? <span className="b ok">Na listagem</span>
                   : a.profile_code ? <span className="chip" title={`Componente do perfil ${a.profile_code} — ${a.profile_name ?? ''}`}>componente do {a.profile_code}</span>
                     : <span className="b warn" title="Código não encontrado na listagem CORE activa">Fora da listagem</span>}</td>
@@ -278,7 +278,7 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
             ))}</tbody></table>
         )}
         {d.analitos.length > 0 && <>
-          <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Nomes no relatório do organizador → analito</h3>
+          <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Nomes no relatório do organizador → analito</h3>
           <table className="t"><thead><tr><th>Edeia</th><th>Analito</th><th>Nome no organizador</th><th className="r">Resultados</th></tr></thead>
             <tbody>{d.analitos.map(a => (
               <tr key={a.provider_name}><td className="mono">{a.analyte_code}</td><td>{a.analyte_name}</td><td className="muted">{a.provider_name}</td><td className="r num">{a.results}</td></tr>
@@ -296,11 +296,11 @@ function SchemePanel({ id, admin, year, reload, onChanged, onClose }: {
           hint={d.active ? 'O programa deixa de aparecer na lista (fica no histórico, com as rondas e resultados). Para um ano sem participação, altere antes a inscrição anual.' : undefined}
           submit={d.active ? 'Desactivar' : 'Reactivar'} onSubmit={r => catalog.setActive(d.id, !d.active, r)} onDone={done} onCancel={() => setMode('view')} />}
       </>}
-      <h3 style={{ margin: '6px 0 0', fontSize: 13 }}>Histórico</h3>
+      <h3 style={{ margin: '6px 0 0', fontSize: '.8125rem' }}>Histórico</h3>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflow: 'auto' }}>
         {d.historico.map((h, i) => (
           <div key={i} style={{ borderLeft: '3px solid #d5d8de', paddingLeft: 8 }}>
-            <div style={{ fontSize: 13 }}>
+            <div style={{ fontSize: '.8125rem' }}>
               <b>{h.field.startsWith('inscricao:') ? `Inscrição ${h.field.slice(10)}` : h.field.startsWith('analito:') ? `Analito ${h.field.slice(8).replace(':', ' · ')}` : FIELD[h.field] ?? h.field}</b>
               {h.field === '*' ? <> ({h.new_value})</> : <>: {h.old_value ?? '—'} → {h.new_value ?? '—'}</>}
             </div>
@@ -327,7 +327,7 @@ function EnrolForm({ d, year, onDone, onCancel }: { d: EqaSchemeDetail; year: nu
   }
   return (
     <form onSubmit={go} aria-label="Inscrição anual" style={{ display: 'flex', flexDirection: 'column', gap: 8, background: '#fafbfc', border: '1px solid var(--line)', borderRadius: 8, padding: 12 }}>
-      <b style={{ fontSize: 13 }}>Inscrição anual</b>
+      <b style={{ fontSize: '.8125rem' }}>Inscrição anual</b>
       <div className="form2">
         <label className="fld">Ano<input className="in" type="number" min={2000} max={2100} required value={y} onChange={e => setY(e.target.value)} /></label>
         <label className="fld">Estado
@@ -402,7 +402,7 @@ function SchemeForm({ current, providers, onDone, onCancel }: {
           </select></label>
       </div>
       <label className="fld">Notas<textarea className="in" rows={2} value={str('notes')} onChange={e => set('notes', e.target.value || null)} /></label>
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
+      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: '.8125rem' }}>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={!!f.org_code_by_lab} onChange={e => set('org_code_by_lab', e.target.checked)} /> Código atribuído pelo laboratório</label>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={!!f.eqa3} onChange={e => set('eqa3', e.target.checked || null)} /> EQA 3</label>
         <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={!!f.poct} onChange={e => set('poct', e.target.checked || null)} /> POCT</label>
