@@ -75,3 +75,27 @@ description: 20 leis de UX para desenhar e rever ecrãs. Usa sempre que criares,
 20. **Peak-end rule**
     - Significa: recordamos o melhor (ou pior) momento e o fim.
     - Aplica: cuida do momento principal e do ecrã final de cada fluxo.
+
+## Verificações complementares
+
+Não são leis: confirma-as em qualquer ecrã novo ou alterado. Num ecrã que já existe, assinala o que falha e propõe a correção; não refaças o que não foi pedido.
+
+### Acessibilidade
+
+- O texto acompanha o tamanho de letra do utilizador (`rem`/`em` em vez de `px` fixos) e o ecrã continua utilizável com zoom de 200 %.
+- Respeita `prefers-reduced-motion` e `prefers-contrast`.
+- A cor nunca é o único sinal: junta-lhe texto, forma ou posição (ex.: «Falha» escrito, não só vermelho). Contraste do texto normal de pelo menos 4,5:1.
+- Tudo o que se faz com o rato faz-se com o teclado, com o foco visível.
+
+### Tipografia
+
+- Cria hierarquia com peso, tamanho e entrelinha em conjunto, não só com o tamanho.
+- Entrelinha mais apertada em títulos e tabelas densas, mais folgada em texto corrido.
+- Em colunas de números, algarismos de largura igual (`tabular-nums`) e alinhamento à direita.
+
+### Feedback de estado e de erro
+
+- Distingue quatro mensagens: estado (a carregar, a guardar), conclusão, aviso e erro. «Sem dados» não é o mesmo que «a carregar» nem que zero.
+- Valida junto do campo, assim que a pessoa o acaba de preencher, e não só ao submeter.
+- Um erro diz o que aconteceu e o que fazer a seguir, e não apaga o que a pessoa escreveu.
+- Pede confirmação só em ações destrutivas ou irreversíveis.
