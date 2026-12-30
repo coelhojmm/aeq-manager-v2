@@ -18,7 +18,7 @@ test('todos os programas: lista tudo com o programa, sem aviso; rondas iguais de
   const rows = [fail(2), fail(3, { scheme_code: 'L77' }), fail(4, { treatment: 'tratada' })]
   render(<Overview {...props} rows={rows} all={rows} scheme={null} onShowAll={() => {}} />)
   const body = screen.getAllByRole('row').slice(1)
-  expect(body.map(r => within(r).getAllByRole('cell')[0].textContent)).toEqual(['L32', 'L77'])
+  expect(body.map(r => within(r).getAllByRole('cell')[0].textContent)).toEqual(['L32 25/1', 'L77 25/1'])
   expect(screen.queryByRole('status')).toBeNull()
   expect(screen.getByText(/^2 ronda\(s\)/)).toBeInTheDocument()
 })
@@ -35,4 +35,17 @@ test('gráfico: sem SDI válido fica na faixa, com a cor da decisão, e os rótu
   expect(screen.getByText(/^Sem SDI válido \(2\)/)).toBeInTheDocument()
   expect(screen.getByText(/^Fora do gráfico \(1\)/)).toBeInTheDocument()
   expect(container.querySelectorAll('.tick-x').length).toBeLessThanOrEqual(9)
+})
+
+test('lista: ronda mais recente primeiro (25/11 antes de 25/9) e um grupo por analito e ronda, sem perder resultados', () => {
+  const rows = [
+    fail(1, { round_label: '25/11' }), fail(2, { round_label: '25/9' }),
+    fail(3, { scheme_code: 'L77', round_label: '26/1', instrument: 'CRL-511' }), fail(4, { scheme_code: 'L77', round_label: '26/1', instrument: 'CRL-512' }),
+    fail(5, { scheme_code: 'L4', round_label: '26/1' }),
+  ]
+  render(<Overview {...props} rows={rows} all={rows} scheme={null} onShowAll={() => {}} />)
+  const body = screen.getAllByRole('row').slice(1)
+  expect(body.filter(r => r.querySelector('.grp')).map(r => r.querySelector('.grp')!.textContent)).toEqual(['L4 26/1', 'L77 26/1', 'L32 25/11', 'L32 25/9'])
+  expect(body[1].querySelector('.grp')).toHaveAttribute('rowspan', '2')
+  expect(screen.getAllByRole('button', { name: /^Tratar: L77 Leucócitos 26\/1 S001 CRL-51[12]/ })).toHaveLength(2)
 })

@@ -184,3 +184,6 @@ th .sub { text-transform:none; letter-spacing:0; }
 .work td { vertical-align:top; } .work td:first-child { white-space:nowrap; } .work .note { min-width:220px; max-width:380px; }
 .clip { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; font-size:13px; line-height:1.45; }
 details.card > .card { border:0; padding:12px 0 0; }
+/* Visão geral, «A precisar de atenção»: programa, ronda e analito só uma vez por grupo. */
+.att td.grp { vertical-align:top; padding-top:12px; }
+.att td.grp, .att tr.end td { border-bottom-color:var(--line2); }
