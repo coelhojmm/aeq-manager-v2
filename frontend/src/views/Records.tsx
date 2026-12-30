@@ -155,7 +155,7 @@ function RoundEvents({ scheme, rounds, analytes, events, canWrite, onChanged }: 
       <div className="muted">Registo por ronda (imutável). O efeito declarado é o que o relatório mensal vai aplicar.</div>
       {events.length === 0 ? <div className="muted">Sem registos para este programa.</div> : events.map(ev => (
         <div key={ev.id} style={{ borderLeft: '3px solid #d5d8de', paddingLeft: 8 }}>
-          <div style={{ fontSize: 13 }}>{ev.text}</div>
+          <div style={{ fontSize: '.8125rem' }}>{ev.text}</div>
           <div className="muted">{ev.round_label} · {EVENT_KIND[ev.kind]} · {EVENT_EFFECT[ev.effect]}{ev.analyte_codes ? ` (${ev.analyte_codes.map(c => name.get(c) ?? c).join(', ')})` : ''} · {ev.author} · {when(ev.created_at)}</div>
         </div>
       ))}

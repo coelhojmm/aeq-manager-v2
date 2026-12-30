@@ -123,7 +123,7 @@ export function FailureWorkspace({ id, me, onClose, onChanged, onOpen, queue = [
           <section className="card">
             <h2>BIAS% do analito em todas as rondas</h2>
             <div className="muted">{eta === null ? 'Sem ETa definido.' : `Zona verde: |BIAS| ≤ ETa.`} O anel marca o resultado em análise.{multi ? ' Cada cor é um equipamento.' : ''}</div>
-            <div style={{ fontSize: 13 }}><b>{d.scheme_code}:</b> {evaluated.length} resultados em {roundsOfAnalyte.length} ronda(s), {nFail} falha(s) pelo critério.</div>
+            <div style={{ fontSize: '.8125rem' }}><b>{d.scheme_code}:</b> {evaluated.length} resultados em {roundsOfAnalyte.length} ronda(s), {nFail} falha(s) pelo critério.</div>
             <Trend points={points} minAbs={eta ? eta * 1.2 : 5} yLabel="BIAS %" ariaLabel="BIAS percentual do analito por resultado"
               bands={eta ? [{ from: -eta, to: eta, fill: '#e3f5e6' }] : []} limits={eta ? [eta, -eta] : []} />
           </section>
@@ -230,7 +230,7 @@ function Kpi({ label, v, sub }: { label: string; v: string; sub?: string }) {
   return (
     <div className="card kpi">
       <div className="muted">{label}</div>
-      <div className="v num" style={{ fontSize: 22 }}>{v}</div>
+      <div className="v num" style={{ fontSize: '1.375rem' }}>{v}</div>
       {sub && <div className="muted">{sub}</div>}
     </div>
   )

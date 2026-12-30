@@ -46,14 +46,14 @@ export function ResultPanel({ id, me, onChanged, onTreat, version = 0 }: { id: n
           {d.instrument_alias_note && <> → <b>{d.instrument_declared}</b> ({d.instrument_alias_note}). O relatório original não é alterado.</>}
         </div>
       )}
-      <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Valor-alvo</h3>
+      <h3 style={{ margin: '8px 0 0', fontSize: '.8125rem' }}>Valor-alvo</h3>
       <dl className="muted" style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '2px 10px', margin: 0 }}>
         <dt>Atribuição</dt><dd style={{ margin: 0 }}>{ASSIGN[d.alvo.target_assignment ?? ''] ?? d.alvo.target_assignment ?? '—'} · {d.alvo.comparison_group ?? '—'} (n={d.alvo.n_participants ?? '?'})</dd>
         <dt>Incerteza u</dt><dd style={{ margin: 0 }} title={d.alvo.target_u_basis ?? undefined}>{dec(d.alvo.target_u)} {d.unit}{d.alvo.target_u_negligible === false ? ' · não desprezável (u ≥ 0,3·σ): interpretar o z com cautela' : d.alvo.target_u_negligible ? ' · desprezável' : ''}</dd>
         <dt>Rastreabilidade</dt><dd style={{ margin: 0 }}>{LABEL[d.alvo.target_traceability ?? ''] ?? '—'}</dd>
         <dt>Comutabilidade</dt><dd style={{ margin: 0 }}>{LABEL[d.alvo.commutability ?? ''] ?? '—'}</dd>
       </dl>
-      <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>Histórico de decisões</h3>
+      <h3 style={{ margin: '8px 0 0', fontSize: '.8125rem' }}>Histórico de decisões</h3>
       {d.decisoes.map(x => (
         <div key={x.id} className="muted" style={{ opacity: x.is_current ? 1 : 0.6 }}>
           {when(x.created_at)} · v{x.version_no} · {OUTCOME[x.outcome].label} · ETa {dec(x.eta_pct, '%')} · {x.eta_file}{x.is_current ? ' (vigente)' : ''}

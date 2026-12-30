@@ -108,8 +108,8 @@ export function Performance({ onAnalyte, onTreat, version = 0 }: { onAnalyte?: (
         <>
           <section className="card">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28 }}>
-              <div><div className="muted">Falhas do método / avaliados</div><div className="num" style={{ fontSize: 22 }}>{rate(t)}</div><div className="muted">IC 95 % {ci(t.ic95_pct)}</div></div>
-              <div><div className="muted">{DIMS.find(d => d.id === perf.dimensao)?.label} com falha</div><div className="num" style={{ fontSize: 22 }}>{t.grupos_com_falha} de {t.grupos}</div></div>
+              <div><div className="muted">Falhas do método / avaliados</div><div className="num" style={{ fontSize: '1.375rem' }}>{rate(t)}</div><div className="muted">IC 95 % {ci(t.ic95_pct)}</div></div>
+              <div><div className="muted">{DIMS.find(d => d.id === perf.dimensao)?.label} com falha</div><div className="num" style={{ fontSize: '1.375rem' }}>{t.grupos_com_falha} de {t.grupos}</div></div>
               {t.por_ano.length > 1 && (
                 <div><div className="muted">Por ano (lado a lado)</div>
                   <div className="num" style={{ display: 'flex', gap: 14 }}>{t.por_ano.map(a => <span key={a.ano}><b>{a.ano}</b> {rate(a)}</span>)}</div>

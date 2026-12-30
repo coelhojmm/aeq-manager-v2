@@ -122,7 +122,7 @@ export default function App() {
       <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div className="eyebrow">AEQ Manager 2.0</div>
-          <h1 style={{ margin: 0, fontSize: 26 }}>Avaliação Externa da Qualidade — Core</h1>
+          <h1 style={{ margin: 0, fontSize: '1.625rem' }}>Avaliação Externa da Qualidade — Core</h1>
           <div className="muted">{failure !== null ? 'Página do resultado' : view === 'analyte' ? 'Todos os programas com resultados do analito' : view === 'records' ? 'Falhas e comentários de todos os programas' : '\u00a0'}</div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 440px', justifyContent: 'flex-end' }}>
@@ -132,7 +132,7 @@ export default function App() {
         </div>
       </header>
 
-      <nav aria-label="Vistas" style={{ display: 'flex', gap: 4, borderBottom: '1px solid #d5d8de' }}>
+      <nav aria-label="Vistas" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, borderBottom: '1px solid #d5d8de' }}>
         {VIEWS.map(v => (
           <button key={v.id} className={`nav ${view === v.id ? 'on' : ''}`} onClick={() => { if (mayLeave()) { setFailure(null); setView(v.id) } }}>{v.label}{v.id === 'records' && queue.length > 0 && <span className="count" title="Por tratar">{queue.length}</span>}</button>
         ))}

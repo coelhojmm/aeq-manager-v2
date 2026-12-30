@@ -137,7 +137,7 @@ export function Trend({ points, bands, limits = [], yLabel, ariaLabel, minAbs, m
         <text x={14} y={(T + B) / 2} textAnchor="middle" fontSize="12" fill="#4a4f57" transform={`rotate(-90 14 ${(T + B) / 2})`}>{yLabel}</text>
       </svg>
       {grouped && levels.length > 0 && (
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12, color: '#4a4f57' }} aria-label="Legenda dos níveis">
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: '.75rem', color: '#4a4f57' }} aria-label="Legenda dos níveis">
           {levels.map((lv, i) => (
             <span key={lv} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <svg width="12" height="12" aria-hidden="true">

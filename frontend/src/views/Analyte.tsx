@@ -122,7 +122,7 @@ export function AnalyteDetail({ version, rows: everything, origin, dates, me, on
       <section className="card" aria-label="Últimas rondas">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <h2 style={{ fontSize: 22 }}>{shortName(name)}</h2>
+            <h2 style={{ fontSize: '1.375rem' }}>{shortName(name)}</h2>
             <div className="facts">
               <span>Edeia <b>{code}</b></span><span>Programa <b>{programs.join(', ')}</b></span>
               {equipment.length > 0 && <span>Equipamento <b>{equipment.join(', ')}</b></span>}
@@ -131,7 +131,7 @@ export function AnalyteDetail({ version, rows: everything, origin, dates, me, on
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end', maxWidth: 360 }}>
             {proof
-              ? <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', fontSize: 13 }} href={periodReports.pdfUrl(proof)}>{shown.length === 1 ? 'Comprovativo PDF desta ronda' : 'Comprovativo PDF destas rondas'}</a>
+              ? <a className="btn" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', fontSize: '.8125rem' }} href={periodReports.pdfUrl(proof)}>{shown.length === 1 ? 'Comprovativo PDF desta ronda' : 'Comprovativo PDF destas rondas'}</a>
               : <button className="btn" disabled>Comprovativo PDF</button>}
             {proofNotes.length > 0 && <div className="muted" style={{ textAlign: 'right' }}>Inclui {proofNotes.join(' e ')}.</div>}
           </div>
@@ -207,7 +207,7 @@ export function AnalyteDetail({ version, rows: everything, origin, dates, me, on
           {/* Por programa: a mesma ronda («25/3») existe em programas diferentes, com amostras diferentes. */}
           {compared.map(p => (
             <div key={p} style={{ marginBottom: 20 }}>
-              {multiProg && <h3 style={{ margin: '8px 0', fontSize: 15 }}>Programa {p}</h3>}
+              {multiProg && <h3 style={{ margin: '8px 0', fontSize: '.9375rem' }}>Programa {p}</h3>}
               <InstrumentComparison rows={all.filter(r => r.scheme_code === p)} instruments={instruments} eta={eta} unit={all.find(r => r.scheme_code === p && r.unit)?.unit ?? ''} />
             </div>
           ))}

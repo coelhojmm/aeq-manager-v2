@@ -147,6 +147,9 @@ Actualizado: 2026-12-15
   sem SDI válido (não publicado, ou alvo de consenso com n < 10) têm faixa própria, só com o BIAS, e a
   cor é a da decisão. «A precisar de atenção» agrupa por programa, ronda e analito, com a ronda mais
   recente primeiro. Só apresentação: decisões e contagens não mudam.
+- Acessibilidade da interface (30/12/2026): letras em rem (acompanham o tamanho definido no browser), menu
+  em várias linhas com zoom de 200 %, e gráfico da Visão geral percorrido com Tab, setas e Enter. Os
+  números dentro dos gráficos crescem com o gráfico, não com o tamanho de letra.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas
