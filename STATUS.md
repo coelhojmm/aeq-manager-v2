@@ -142,6 +142,10 @@ Actualizado: 2026-12-15
   AEQ_REAL_PDF_DIR_L32.
 - Tratamento de falhas revisto (27/12/2026): estado único por resultado, menu «Tratamento», comentários em
   qualquer resultado e editáveis com registo (migração 0016). Ver `docs/TRATAMENTO_FALHAS.md`.
+- Visão geral revista (30/12/2026, skill `leis-ux`): abre em «Todos os programas» e avisa dos pendentes fora
+  da selecção; programa e ronda só se mostram na Visão geral e em Resultados; no gráfico, os resultados
+  sem SDI válido (não publicado, ou alvo de consenso com n < 10) têm faixa própria, só com o BIAS, e a
+  cor é a da decisão. Só apresentação: decisões e contagens não mudam.
 - Total: 225 testes backend + 24 frontend (vitest) (14 dependem de PDFs reais via AEQ_REAL_PDF_DIR e são saltados na CI).
 
 ## Decisões aprovadas

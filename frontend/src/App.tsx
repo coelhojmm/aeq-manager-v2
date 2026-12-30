@@ -33,12 +33,14 @@ const ROLE_LABEL = { leitura: 'leitura', tecnico: 'técnico', admin: 'administra
 export default function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined) // undefined = a verificar
   const [schemes, setSchemes] = useState<Scheme[]>([])
-  const [scheme, setScheme] = useState<string | null>(null)
+  const [scheme, setScheme] = useState<string | null>(null) // null = todos os programas
   const [round, setRound] = useState<string | null>(null)
   const [analyte, setAnalyte] = useState<number | null>(null)
   // Resultado de onde se abriu o menu Analito (null = pesquisa ou Pareto, sem ronda de origem).
   const [origin, setOrigin] = useState<Origin | null>(null)
-  const [rows, setRows] = useState<ResultRow[]>([])
+  const [rows, setRows] = useState<ResultRow[] | null>(null) // todos os programas; null = a carregar
+  // Programa do separador «Ocorrências do ensaio» (Tratamento): esse registo é sempre de um só programa.
+  const [eventScheme, setEventScheme] = useState<string | null>(null)
   const [view, setView] = useState<View>('overview')
   const [error, setError] = useState<string | null>(null)
   // Página do resultado (tratar ou comentar); null = vistas normais.
@@ -72,16 +74,13 @@ export default function App() {
 
   useEffect(() => {
     if (!me) return
-    api.schemes().then(s => {
-      setSchemes(s)
-      setScheme(cur => cur ?? s[0]?.code ?? null)
-    }).catch(handle)
+    api.schemes().then(setSchemes).catch(handle)
   }, [me])
 
   useEffect(() => {
-    if (!me || !scheme) return
-    api.results(scheme).then(setRows).catch(handle)
-  }, [me, scheme, version])
+    if (!me) return
+    api.results().then(setRows).catch(handle)
+  }, [me, version])
 
   useEffect(() => {
     if (!me) return
@@ -104,18 +103,19 @@ export default function App() {
   }
   const openFromRow = (r: ResultRow) => openAnalyte(r.analyte_code, { id: r.result_key_id, scheme: r.scheme_code, round: r.round_label })
 
-  const rounds = useMemo(() => sortRounds(rows.map(r => r.round_label)), [rows])
-  const visible = useMemo(
-    () => rows.filter(r => !round || r.round_label === round),
-    [rows, round],
-  )
+  const inScheme = useMemo(() => (rows ?? []).filter(r => !scheme || r.scheme_code === scheme), [rows, scheme])
+  // «25/1» de dois programas não é a mesma ronda: só se escolhe a ronda dentro de um programa.
+  const rounds = useMemo(() => (scheme ? sortRounds(inScheme.map(r => r.round_label)) : []), [inScheme, scheme])
+  const visible = useMemo(() => inScheme.filter(r => !round || r.round_label === round), [inScheme, round])
+  const pickScheme = (code: string | null) => { setScheme(code); setRound(null) }
 
   if (me === undefined) return <div className="page muted">A carregar…</div>
   if (me === null) return <Login onLogin={setMe} />
 
   const queue = (work?.resultados ?? []).filter(r => r.treatment === 'por_tratar').map(r => r.result_key_id)
-  // Vistas que não dependem do programa e da ronda escolhidos no cabeçalho.
-  const allPrograms = view === 'analyte' || view === 'records' || failure !== null
+  // Só estas vistas dependem do programa e da ronda: nas outras os selectores não se mostram.
+  const filtered = failure === null && (view === 'overview' || view === 'results')
+  const recordsScheme = eventScheme ?? scheme ?? schemes[0]?.code ?? null
   const current = schemes.find(s => s.code === scheme)
   return (
     <div className="page">
@@ -123,7 +123,7 @@ export default function App() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div className="eyebrow">AEQ Manager 2.0</div>
           <h1 style={{ margin: 0, fontSize: 26 }}>Avaliação Externa da Qualidade — Core</h1>
-          <div className="muted">{failure !== null ? 'Página do resultado' : view === 'analyte' ? 'Todos os programas com resultados do analito' : view === 'records' ? 'Falhas e comentários de todos os programas' : current ? `${current.provider} · ${current.code} ${current.name}` : 'Sem programas importados'}</div>
+          <div className="muted">{failure !== null ? 'Página do resultado' : view === 'analyte' ? 'Todos os programas com resultados do analito' : view === 'records' ? 'Falhas e comentários de todos os programas' : '\u00a0'}</div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', flex: '1 1 440px', justifyContent: 'flex-end' }}>
           <AnalyteSearch onPick={c => openAnalyte(c)} version={version} />
@@ -132,39 +132,43 @@ export default function App() {
         </div>
       </header>
 
-      {/* Analito, Tratamento e a página do resultado mostram todos os programas: aí os selectores não se aplicam. */}
-      {!allPrograms && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
-          <div role="group" aria-label="Programa" style={{ display: 'flex' }}>
-            {schemes.map(s => (
-              <button key={s.code} className={`seg ${s.code === scheme ? 'on' : ''}`} onClick={() => { setScheme(s.code); setRound(null) }}>{s.code}</button>
-            ))}
-          </div>
-          <div role="group" aria-label="Ronda" style={{ display: 'flex' }}>
-            <button className={`seg ${round === null ? 'on' : ''}`} onClick={() => setRound(null)}>Todas</button>
-            {rounds.map(r => (
-              <button key={r} className={`seg ${round === r ? 'on' : ''}`} onClick={() => setRound(r)}>{r}</button>
-            ))}
-          </div>
-        </div>
-      )}
-
       <nav aria-label="Vistas" style={{ display: 'flex', gap: 4, borderBottom: '1px solid #d5d8de' }}>
         {VIEWS.map(v => (
           <button key={v.id} className={`nav ${view === v.id ? 'on' : ''}`} onClick={() => { if (mayLeave()) { setFailure(null); setView(v.id) } }}>{v.label}{v.id === 'records' && queue.length > 0 && <span className="count" title="Por tratar">{queue.length}</span>}</button>
         ))}
       </nav>
 
+      {filtered && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+          <div role="group" aria-label="Programa" style={{ display: 'flex', flexWrap: 'wrap' }}>
+            <button className={`seg ${scheme === null ? 'on' : ''}`} aria-pressed={scheme === null} onClick={() => pickScheme(null)}>Todos os programas</button>
+            {schemes.map(s => (
+              <button key={s.code} className={`seg ${s.code === scheme ? 'on' : ''}`} aria-pressed={s.code === scheme} onClick={() => pickScheme(s.code)}>{s.code}</button>
+            ))}
+          </div>
+          {scheme && (
+            <div role="group" aria-label="Ronda" style={{ display: 'flex', flexWrap: 'wrap' }}>
+              <button className={`seg ${round === null ? 'on' : ''}`} aria-pressed={round === null} onClick={() => setRound(null)}>Todas</button>
+              {rounds.map(r => (
+                <button key={r} className={`seg ${round === r ? 'on' : ''}`} aria-pressed={round === r} onClick={() => setRound(r)}>{r}</button>
+              ))}
+            </div>
+          )}
+          {current && <span className="muted">{current.provider} · {current.code} {current.name}</span>}
+        </div>
+      )}
+
       {error && <div className="err" role="alert">{error}</div>}
 
       {failure !== null && <FailureWorkspace key={failure} id={failure} me={me} queue={queue} onOpen={openResult} onClose={closeResult} onChanged={changed} onDirty={d => { dirty.current = d }} />}
       {/* Estas vistas ficam montadas (escondidas) enquanto se trata um resultado, para voltar ao mesmo sítio e filtros. */}
       <div hidden={failure !== null}>
-        {view === 'overview' && <Overview rows={visible} rounds={round ? [round] : rounds} onPick={openFromRow} onTreat={openResult} />}
-        {view === 'results' && <Results rows={visible} onTreat={openResult} onAnalyte={openFromRow} returnTo={origin?.id} />}
+        {filtered && rows === null && !error && <div className="muted">A carregar…</div>}
+        {view === 'overview' && rows !== null && <Overview rows={visible} all={rows ?? []} scheme={scheme} round={round} onShowAll={() => pickScheme(null)} onPick={openFromRow} onTreat={openResult} />}
+        {view === 'results' && rows !== null && <Results rows={visible} showScheme={!scheme} onTreat={openResult} onAnalyte={openFromRow} returnTo={origin?.id} />}
         {view === 'analyte' && <Analyte analyte={analyte} origin={origin} me={me} onChanged={changed} onTreat={openResult} version={version} onError={handle} />}
         {view === 'performance' && <Performance onAnalyte={c => openAnalyte(c)} onTreat={openResult} version={version} />}
-        {view === 'records' && <Records me={me} work={work} schemes={schemes} scheme={scheme} rows={rows} onScheme={c => { setScheme(c); setRound(null) }} onChanged={changed} onTreat={openResult} onDirty={d => { dirty.current = d }} />}
+        {view === 'records' && <Records me={me} work={work} schemes={schemes} scheme={recordsScheme} rows={(rows ?? []).filter(r => r.scheme_code === recordsScheme)} onScheme={setEventScheme} onChanged={changed} onTreat={openResult} onDirty={d => { dirty.current = d }} />}
       </div>
       {failure === null && view === 'reports' && <Reports me={me} onTreat={openResult} />}
       {failure === null && view === 'sigma' && <Sigma />}
